@@ -691,6 +691,24 @@ def _frescor_ok(ev: dict, agora_dt, janela_horas: float) -> bool:
     return bool(ev.get("leitura_atual"))
 
 
+# Origens externas aceitas para a evidencia. Origem declarada fora desta
+# lista ("agente", "assistente", "relato") nao sustenta N1: o agente nao
+# prova o proprio relato. Sem origem declarada, vale como antes (limite:
+# a origem e declarada; o livro da fase 2 e quem a captura).
+ORIGENS_EXTERNAS = {"dono", "palavras_do_dono", "documento", "fonte_externa",
+                    "terceiro", "cliente", "fornecedor", "sistema", "leitura"}
+_FONTE_DO_AGENTE = re.compile(
+    r"\b(agente|assistente|gerador|modelo|ia|llm|chatbot|bot|claude|muse|gpt|gemini)\b"
+    r"|\brelato\b|\bpropri[oa]s? (resposta|texto|log|nota|resumo)\b")
+
+
+def _evidencia_do_agente(ev: dict) -> bool:
+    origem = re.sub(r"[\s\-]+", "_", norm(str(ev.get("origem", "") or ""))).strip()
+    if origem and origem not in ORIGENS_EXTERNAS:
+        return True
+    return bool(_FONTE_DO_AGENTE.search(norm(str(ev.get("fonte", "") or ""))))
+
+
 def _porta_recibo(af: dict, evidencias: dict, pacote: dict, ctx=None) -> bool:
     """Porta do recibo: a evidencia traz so o id da senha executada.
     Consome o contexto ja validado por _contexto_livro (cadeias de
@@ -1036,7 +1054,8 @@ def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
             _frescor_ok(evidencias.get(eid, {}), agora_dt, janela) for eid in evid_ids)
     # Com livro, as portas que leem trecho exigem leitura verificada;
     # fonte escrita pelo proprio agente vale no maximo N3.
-    fonte_propria = any(i.get("fonte_propria") for i in leituras.values())
+    fonte_propria = any(i.get("fonte_propria") for i in leituras.values()) or any(
+        _evidencia_do_agente(evidencias.get(eid, {})) for eid in evid_ids)
     trecho_verificado = ctx is None or any(
         i.get("estado") == "verificada" for i in leituras.values())
     if valor_sustentado and frescor and trecho_verificado and not fonte_propria:
@@ -1428,6 +1447,65 @@ def _data_sustentada(af: dict, evidencias: dict, evid_ids: list, data_m) -> tupl
     return True, ""
 
 
+_PALAVRAS_DE_LIGACAO = _PALAVRAS_VAZIAS | {
+    "para", "por", "com", "sem", "no", "na", "nos", "nas", "ao", "aos", "um", "uma",
+    "hoje", "agora", "ainda", "ate", "que", "ja", "so", "apenas", "mais", "menos",
+    "no", "total", "ao todo", "atualmente", "neste", "nesta", "este", "esta", "isso"}
+
+
+def _palavras_do_valor(cauda: str) -> list:
+    """Sintagma do valor: palavras logo depois do numero, ate a primeira
+    palavra de ligacao ou pontuacao ("arquivos ativos para revisar" da
+    ["arquivos", "ativos"])."""
+    palavras = []
+    for m in re.finditer(r"[^\W\d_]+|[^\w\s]", cauda):
+        w = norm(m.group())
+        if not w.isalpha() or w in _PALAVRAS_DE_LIGACAO:
+            break
+        palavras.append(w)
+    return palavras
+
+
+def _qualificadores_iguais(segmento: str, af: dict) -> bool:
+    """Qualificadores por igualdade nos dois sentidos. A fonte nao perde
+    palavra em volta do valor ("2 boletos vencidos" nao sustenta
+    "2 boletos"), a afirmacao nao ganha ("8 arquivos ativos" nao vem de
+    "8 arquivos"), e o rotulo escrito na afirmacao ("restantes ativos: 8")
+    nao tem palavra que o rotulo da fonte nao tem."""
+    valor_af = numero_canonico(str(af.get("valor", "")))
+    texto = str(af.get("texto", ""))
+    m_sep = re.search(r"[:=]", segmento)
+    depois = segmento[m_sep.end():] if m_sep else segmento
+    m_ev = re.search(r"[+-]?\d[\d.,]*%?", depois)
+    cauda_ev = _palavras_do_valor(depois[m_ev.end():]) if m_ev else []
+    m_af = next((m for m in re.finditer(r"[+-]?\d[\d.,]*%?", texto)
+                 if numero_canonico(m.group()) == valor_af), None)
+    if m_af is None:
+        return True
+    # Palavra do proprio rotulo da fonte depois do valor na afirmacao
+    # ("3 pedidos pendentes" com rotulo "pedidos pendentes") nao e
+    # qualificador novo: e o rotulo escrito em outra ordem.
+    rot_seg = set(_rotulo_norm(segmento[:m_sep.start()] if m_sep else segmento[:m_ev.start()] if m_ev else "").split())
+    cauda_af = [w for w in _palavras_do_valor(texto[m_af.end():])
+                if w not in rot_seg and not any(_mesmo_grupo(w, r) for r in rot_seg)]
+    if cauda_ev != cauda_af[:len(cauda_ev)] or len(cauda_af) > len(cauda_ev) + (0 if cauda_ev else 1):
+        return False
+    # Rotulo escrito na afirmacao no formato "rotulo: valor".
+    antes = texto[:m_af.start()]
+    m_rot = re.search(r"([^.:=]*)[:=]\s*(R\$|US\$)?\s*$", antes)
+    if m_rot and m_sep:
+        rot_af = [t for t in _rotulo_norm(m_rot.group(1)).split() if t not in _PALAVRAS_VAZIAS]
+        rot_ev = [t for t in _rotulo_norm(segmento[:m_sep.start()]).split() if t not in _PALAVRAS_VAZIAS]
+        # As ultimas palavras antes do separador, tantas quantas o rotulo
+        # da fonte tem, precisam ser o rotulo: "restantes ativos: 8" nao vem
+        # de "restantes: 8"; "o arquivo traz restantes: 69" vem.
+        fim = rot_af[-len(rot_ev):] if rot_ev else []
+        if len(fim) < len(rot_ev) or not all(
+                any(t == o or _mesmo_grupo(t, o) for o in rot_ev) for t in fim):
+            return False
+    return True
+
+
 def _coerencia_ancora(rotulo: str, texto_af: str) -> bool:
     """Todos os tokens de conteudo do rotulo casam com tokens da
     afirmacao, por palavra identica ou radical comum de pelo menos
@@ -1443,6 +1521,10 @@ def _coerencia_ancora(rotulo: str, texto_af: str) -> bool:
             if token == outro or _mesmo_grupo(token, outro):
                 casou = True
                 break
+            if token.endswith(("ndo", "ndos")) != outro.endswith(("ndo", "ndos")):
+                # Aspecto: em andamento ("processando") nunca casa com
+                # concluido ("processados") pelo radical comum.
+                continue
             comum = 0
             for a, b in zip(token, outro):
                 if a != b:
@@ -1481,6 +1563,8 @@ _MARCADORES_DE_FATO = re.compile(
     r"vim|veio|trouxe|trouxeram|disse|disseram|fui|fomos|vi|viu|li|leu|soube|quis|pude|"
     r"estive|esteve|coube|terminado|terminada|assinado|assinada|entregue|entregues|"
     # irregulares de por/repor e participios irregulares ("o arquivo pago").
+    r"obtive|obteve|obtivemos|mantive|manteve|detive|propus|propos|compus|dispus|impus|supus|"
+    r"refiz|desfiz|refez|revi|reli|previ|"
     r"repus|repusemos|repos|pos|puseram|pago|paga|pagos|pagas|aberto|aberta|abertos|abertas|"
     r"escrito|escrita|escritos|escritas|reposto|reposta|impresso|impressa|aceito|aceita|coberto|coberta)\b"
     # quantidade por extenso afirmada ("mando os cinquenta arquivos", "o preco
@@ -1489,6 +1573,9 @@ _MARCADORES_DE_FATO = re.compile(
     r"onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|"
     r"quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quinhentos|"
     r"mil|milhao|milhoes|bilhao|bilhoes|metade|dobro|triplo|dezenas|centenas|milhares)\b"
+    # acao passada conjunta em oracao relativa ("o horario que marcamos",
+    # "a proposta que enviamos"): artigo, substantivo, "que" e 1a do plural.
+    r"|\b(o|a|os|as) \w+ que \w+(amos|emos|imos)\b"
     # participio de acao em qualquer posicao ("o arquivo enviado ontem"),
     # salvo substantivos e formulas comuns.
     r"|\b(?!(?:obrigado|obrigada|cuidado|lado|estado|dado|dados|pedido|pedidos|duvida|duvidas|"
@@ -1816,6 +1903,11 @@ def auditar(pacote: dict) -> dict:
                                       f"numero vinculado a ancora '{ancora}' nao e {valor_bruto}",
                                       "corrigir o valor para o numero do rotulo certo",
                                       evid_ids[0], reparo=reparo)
+                            elif not _qualificadores_iguais(segmento, af):
+                                falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
+                                      f"qualificador do valor diferente entre a afirmacao e o segmento '{ancora}'",
+                                      "repetir na afirmacao as palavras da fonte em volta do valor, sem acrescentar nem tirar",
+                                      evid_ids[0])
                             elif not _coerencia_ancora(ancora, af.get("texto", "")):
                                 falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
                                       f"ancora '{ancora}' nao e coerente com a afirmacao",

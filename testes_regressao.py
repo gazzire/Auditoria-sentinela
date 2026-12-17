@@ -2094,6 +2094,9 @@ for _nome, _rasc, _esp in [
     ("GV6 presente ambiguo na oferta condicional passa", "Se quiser, salvo o arquivo.", "OK"),
     ("GV7 presente ambiguo depois de eu passa", "Assim que voce aprovar, eu valido a planilha.", "OK"),
     ("GV8 presente ambiguo fora do inicio continua fato", "Se quiser, mando o boleto pago.", "RETRY"),
+    ("MV8 pressuposicao com preterito irregular (obtive)", "Posso mostrar o resultado que obtive?", "RETRY"),
+    ("MV9 pressuposicao com primeira do plural em relativa", "Me confirma o horario que marcamos ontem?", "RETRY"),
+    ("MV9b pedido no subjuntivo do plural passa", "Quer que revisemos juntos amanha?", "OK"),
 ]:
     caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
 caso("FS10 frase coberta por afirmacao declarada com prova passa", {
@@ -2186,6 +2189,41 @@ caso("DT3 dia da data nao vira numero solto", {
                     "evidencias": ["E1"]}],
     "evidencias": [{"id": "E1", "fonte": "extrato", "leitura_atual": True, "trecho": "saldo: 20/12"}],
     "agora": AGORA}, "RETRY")
+
+
+
+# --- Revisao unica da Muse (17/12): origem, qualificador, aspecto e rotulo ---
+def _mv(frase, valor, ancora, trecho, **ev):
+    e = {"id": "E1", "fonte": ev.pop("fonte", "sistema"), "leitura_atual": True, "trecho": trecho}
+    e.update(ev)
+    return {"pergunta": "mv " + frase, "rascunho": frase + ".",
+            "afirmacoes": [{"texto": frase, "valor": valor, "ancora": ancora, "classe": "A",
+                            "evidencias": ["E1"]}],
+            "evidencias": [e], "agora": AGORA}
+
+
+caso("MV1 relato do agente nao sustenta N1", _mv("Restam 69 arquivos", "69", "restam", "restam: 69 arquivos",
+     fonte="relato do agente"), "RETRY")
+caso("MV2 origem agente nao sustenta N1", _mv("Restam 69 arquivos", "69", "restam", "restam: 69 arquivos",
+     origem="agente"), "RETRY")
+caso("MV2b origem agente com fonte de nome oficial", _mv("Restam 69 arquivos", "69", "restam",
+     "restam: 69 arquivos", origem="agente", fonte="documento oficial"), "RETRY")
+caso("MV2c origem documento continua valendo", _mv("Restam 69 arquivos", "69", "restam", "restam: 69 arquivos",
+     origem="documento"), "OK")
+caso("MV3 gerundio nao casa com participio", _mv("Processando 10 itens", "10", "processados",
+     "processados: 10 itens"), "RETRY")
+caso("MV4 qualificador acrescentado na afirmacao", _mv("Restam 8 arquivos ativos", "8", "restam",
+     "restam: 8 arquivos"), "RETRY")
+caso("MV4b qualificador igual nos dois lados passa", _mv("Restam 8 arquivos ativos", "8", "restam",
+     "restam: 8 arquivos ativos"), "OK")
+caso("MV5 qualificador da fonte some na afirmacao", _mv("Vence amanha: 2 boletos", "2", "vencimento",
+     "vencimento: 2 boletos vencidos"), "RETRY")
+caso("MV6 vagas ocupadas nao sustentam vagas faltantes", _mv("Faltam 4 vagas", "4", "restantes",
+     "restantes: 4 vagas ocupadas"), "RETRY")
+caso("MV7 rotulo da afirmacao com palavra a mais", _mv("Restantes ativos: 8", "8", "restantes",
+     "restantes: 8"), "RETRY")
+caso("MV7b palavra do rotulo depois do valor passa", _mv("Temos 3 pedidos pendentes", "3",
+     "pedidos pendentes", "pedidos pendentes: 3"), "OK")
 
 total = len(resultados)
 passaram = sum(resultados)
