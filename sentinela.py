@@ -711,47 +711,41 @@ _PADRAO_VEREDITO_NEGATIVO = re.compile(
 
 
 def _porta_teste(af: dict, evidencias: dict) -> bool:
-    """Forma de teste completa na evidencia: esperado + obtido, ou
-    tabela com cabecalho. So sustenta afirmacao de resultado de teste
-    (ou conclusao apoiada em teste) e so sem veredito negativo na
-    evidencia: tabela mostrando falha nao libera "CI verde"."""
+    """Porta do teste: forma completa de teste sustenta N1.
+
+    Conclusao total e afirmacao de teste nao nomeada exigem evidencia
+    sem veredito negativo em lugar nenhum e todas as unidades
+    esperado/obtido conferindo. Tabela mista sustenta so a linha
+    positiva nomeada na afirmacao, casada por palavra inteira."""
     texto_af = norm(af.get("texto", ""))
-    if not (_PADRAO_RESULTADO_TESTE.search(texto_af) or conclusoes_afirmadas(texto_af)):
-        return False
     eh_conclusao = bool(conclusoes_afirmadas(texto_af))
     for eid in af.get("evidencias", []):
         ev = evidencias.get(eid, {})
         texto = str(ev.get("trecho", "")) + "\n" + str(ev.get("conteudo", ""))
         texto_n = norm(texto)
-        m_esp = re.search(r"\besperado\s*:?\s*(ok|retry|bloqueado|nao verificado)\b", texto_n)
-        m_obt = re.search(r"\bobtido\s*:?\s*(ok|retry|bloqueado|nao verificado)\b", texto_n)
-        if m_esp and m_obt:
-            if m_esp.group(1) == m_obt.group(1):
+        linhas = [l for l in texto.splitlines() if l.strip().startswith("|")]
+        dados = [l for l in linhas[1:] if "---" not in l] if len(linhas) >= 2 else []
+        if not eh_conclusao:
+            for linha in dados:
+                rotulo = norm(linha.split("|")[1]).strip() if linha.count("|") >= 2 else ""
+                if (rotulo and re.search(r"\b" + re.escape(rotulo) + r"\b", texto_af)
+                        and not _PADRAO_VEREDITO_NEGATIVO.search(norm(linha))):
+                    return True
+        if _PADRAO_VEREDITO_NEGATIVO.search(texto_n):
+            continue
+        pares = re.findall(
+            r"esperado\s*:?\s*(ok|retry|bloqueado|nao verificado).*?obtido\s*:?\s*(ok|retry|bloqueado|nao verificado)",
+            texto_n, re.S)
+        if pares:
+            if all(a == b for a, b in pares):
                 return True
             continue
         for unidade, eh_tabela, cabecalho in _unidades_relatorio(texto):
             if _veredito_teste_completo(norm(unidade)):
                 return True
-        # Tabela: cabecalho mais linhas de dados. Conclusao total exige
-        # todas as linhas positivas; tabela mista sustenta so a linha
-        # positiva nomeada na afirmacao.
-        linhas = [l for l in texto.splitlines() if l.strip().startswith("|")]
-        if len(linhas) >= 2:
-            dados = [l for l in linhas[1:] if "---" not in l]
-            negativas = [l for l in dados if _PADRAO_VEREDITO_NEGATIVO.search(norm(l))]
-            if eh_conclusao:
-                if dados and not negativas:
-                    return True
-            else:
-                for linha in dados:
-                    rotulo = norm(linha.split("|")[1]) if linha.count("|") >= 2 else ""
-                    if rotulo and rotulo in texto_af and not _PADRAO_VEREDITO_NEGATIVO.search(norm(linha)):
-                        return True
-                if dados and not negativas:
-                    return True
+        if dados:
+            return True
     return False
-
-
 
 
 def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,

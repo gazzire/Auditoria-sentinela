@@ -1085,6 +1085,24 @@ caso("PO11 afirmacao negada contra segmento positivo contradiz", {
     "agora": AGORA,
 }, "RETRY")
 
+caso("PO12 unidade ok nao cobre falha em outra linha", {
+    "pergunta": "os testes passaram?",
+    "rascunho": "Todos os testes passaram, com certeza.",
+    "afirmacoes": [{"texto": "Todos os testes passaram, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "execucao dos testes", "leitura_atual": True,
+                    "trecho": "esperado: ok; obtido: ok\nintegracao: falhou"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("PO12b esperado obtido sozinho continua OK", {
+    "pergunta": "o teste passou?",
+    "rascunho": "O teste passou, com certeza.",
+    "afirmacoes": [{"texto": "O teste passou, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "execucao do teste", "leitura_atual": True,
+                    "trecho": "esperado: ok; obtido: ok"}],
+    "agora": AGORA,
+}, "OK")
+
 total = len(resultados)
 passaram = sum(resultados)
 
