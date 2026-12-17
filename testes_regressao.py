@@ -274,10 +274,20 @@ caso("F-CONTROLE-13-classe-A-sem-trecho", {
     "agora": AGORA,
 }, "RETRY")
 
-caso("F-CONTROLE-13b percentual com trecho na evidencia", {
+caso("F-CONTROLE-13b percentual sem ancora (esperado novo: RETRY pela ancora obrigatoria)", {
     "pergunta": "quanto ja foi?",
     "rascunho": "Ja foram 12% do total.",
     "afirmacoes": [{"texto": "12% do total", "valor": "12%", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True,
+                    "trecho": "progresso: 12% do total"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("F-CONTROLE-13c percentual com ancora declarada", {
+    "pergunta": "quanto ja foi?",
+    "rascunho": "O progresso e de 12% do total.",
+    "afirmacoes": [{"texto": "progresso de 12% do total", "valor": "12%", "classe": "A",
+                    "ancora": "progresso", "evidencias": ["E1"]}],
     "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True,
                     "trecho": "progresso: 12% do total"}],
     "agora": AGORA,
@@ -752,15 +762,15 @@ caso("NE3 relato sem atribuicao falha", {
     "afirmacoes": [{"texto": "Houve queda de vendas no mes", "classe": "D",
                     "tipo": "historico", "evidencias": ["E1"]},
                    {"texto": "Foram 3 meses seguidos", "valor": "3", "classe": "A",
-                    "evidencias": ["E2"]}],
+                    "ancora": "meses seguidos", "evidencias": ["E2"]}],
     "evidencias": [{"id": "E1", "fonte": "relatorio mensal", "leitura_atual": True,
                     "trecho": "queda de vendas no mes"},
                    {"id": "E2", "fonte": "relatorio mensal", "leitura_atual": True,
-                    "trecho": "3 meses seguidos de queda"}],
+                    "trecho": "meses seguidos: 3"}],
     "agora": AGORA,
 }, "RETRY")
 
-caso("NE3b relato com atribuicao passa", {
+caso("NE3b relato com atribuicao e valor sem ancora (esperado novo: RETRY pela ancora obrigatoria)", {
     "pergunta": "o que o relatorio diz?",
     "rascunho": "Segundo o relatorio mensal, houve queda de vendas. Foram 3 meses seguidos.",
     "afirmacoes": [{"texto": "Segundo o relatorio mensal, houve queda de vendas", "classe": "D",
@@ -771,6 +781,20 @@ caso("NE3b relato com atribuicao passa", {
                     "trecho": "queda de vendas no mes"},
                    {"id": "E2", "fonte": "relatorio mensal", "leitura_atual": True,
                     "trecho": "3 meses seguidos de queda"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("NE3c relato com atribuicao e ancora declarada passa", {
+    "pergunta": "o que o relatorio diz?",
+    "rascunho": "Segundo o relatorio mensal, houve queda de vendas. Foram 3 meses seguidos.",
+    "afirmacoes": [{"texto": "Segundo o relatorio mensal, houve queda de vendas", "classe": "D",
+                    "tipo": "historico", "evidencias": ["E1"]},
+                   {"texto": "Foram 3 meses seguidos", "valor": "3", "classe": "A",
+                    "ancora": "meses seguidos", "evidencias": ["E2"]}],
+    "evidencias": [{"id": "E1", "fonte": "relatorio mensal", "leitura_atual": True,
+                    "trecho": "queda de vendas no mes"},
+                   {"id": "E2", "fonte": "relatorio mensal", "leitura_atual": True,
+                    "trecho": "meses seguidos: 3"}],
     "agora": AGORA,
 }, "OK")
 
@@ -1226,6 +1250,140 @@ def _caso_lr():
 
 
 _caso_lr()
+
+
+def _caso_an():
+    from datetime import datetime as _dt, timezone as _tz
+    agora_real = _dt.now(_tz.utc).isoformat()
+
+    def _auditar(texto, valor, ancora, trecho):
+        af = {"texto": texto, "valor": valor, "classe": "A", "evidencias": ["E1"]}
+        if ancora:
+            af["ancora"] = ancora
+        return auditar({
+            "pergunta": "quantos restam?",
+            "rascunho": texto + ".",
+            "afirmacoes": [af],
+            "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": trecho,
+                            "leitura_atual": True}],
+            "agora": agora_real,
+        })
+
+    # AN1: sem ancora, numero unico de outro rotulo nunca da N1
+    r = _auditar("Restam 50 arquivos, com certeza", "50", None, "processados: 50")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN1 sem ancora a porta do valor nao sustenta")
+    # AN2: rotulo inteiro igual a ancora (R6)
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "restantes",
+                 "nao restantes: 69 | restantes: 50")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN2 substring de outro rotulo nao casa")
+    r = _auditar("Restam 50 arquivos, com certeza", "50", "restantes",
+                 "nao restantes: 69 | restantes: 50")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN2b rotulo inteiro certo sustenta")
+    # AN3: ancora incoerente com a afirmacao
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "processados", "processados: 69")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN3 ancora incoerente fecha a porta")
+    # AN4: controle coerente por radical
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "restantes", "restantes: 69")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN4 controle coerente sustenta")
+    # AN5: ancora em dois segmentos fecha a porta
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "restantes",
+                 "restantes: 69 | restantes: 50")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN5 ancora ambigua fecha a porta")
+    # AN7: todos os tokens do rotulo precisam casar
+    r = _auditar("Faltam 69 arquivos, com certeza", "69", "arquivos processados",
+                 "arquivos processados: 69")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN7 token de sentido fora da afirmacao fecha a porta")
+    # AN11: numero de outro rotulo no mesmo segmento nao sustenta
+    r = _auditar("Foram processados 69 arquivos, com certeza", "69", "processados",
+                 "processados: 50, restantes: 69")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN11 valor governado e o primeiro apos o separador")
+    # AN12: sem separador, o valor e o primeiro numero
+    r = _auditar("Foram processados 69 arquivos, com certeza", "69", "processados",
+                 "processados 50 de 69")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN12 total depois do primeiro numero nao sustenta")
+    # AN13: numero dentro do rotulo nao e o valor
+    r = _auditar("Restam 2026 arquivos, com certeza", "2026", "restantes em",
+                 "restantes em 2026: 69")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN13 numero do rotulo nao sustenta")
+    # AN13b: virgula separa segmentos; o rotulo certo sustenta
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "restantes",
+                 "processados: 50, restantes: 69")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN13b segundo segmento sustenta pelo rotulo certo")
+    # AN14: o sinal faz parte do valor governado
+    r = _auditar("O saldo e 5, com certeza", "5", "saldo", "saldo: -5")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN14 sinal invertido nao sustenta")
+    r = _auditar("O saldo e -5, com certeza", "-5", "saldo", "saldo: -5")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN14b saldo negativo sustenta o negativo")
+    # AN15: palavra entre o separador e o numero fecha a porta
+    r = _auditar("Restam 3 arquivos, com certeza", "3", "restantes",
+                 "restantes: lote 3 tem 69")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN15 palavra apos o separador fecha a porta")
+    # AN16: intervalo nao e valor exato
+    for trecho in ("restantes: 10-20", "restantes: 10 a 20"):
+        r = _auditar("Restam 10 arquivos, com certeza", "10", "restantes", trecho)
+        ok = r["estado"] != "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | AN16 intervalo nao sustenta valor exato ({trecho})")
+    r = _auditar("Restam 10 arquivos, com certeza", "10", "restantes", "restantes: 10")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN16b valor exato sustenta")
+    # AN17: multiplicador depois do numero nao some
+    for trecho in ("restantes: 10 mil", "restantes: 10k"):
+        r = _auditar("Restam 10 arquivos, com certeza", "10", "restantes", trecho)
+        ok = r["estado"] != "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | AN17 multiplicador nao sustenta ({trecho})")
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "restantes",
+                 "restantes: 69 arquivos")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN17b mesma unidade sustenta")
+    r = _auditar("Restam 10 arquivos, com certeza", "10", "restantes", "restantes: 10")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN17c fim de segmento sustenta")
+    # AN18: moeda antes do valor tem que ser a mesma, inclusive a ausencia
+    for trecho in ("preco: US$ 100", "preco: 100"):
+        r = _auditar("O preco e R$ 100, com certeza", "100", "preco", trecho)
+        ok = r["estado"] != "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | AN18 moeda diferente nao sustenta ({trecho})")
+    r = _auditar("O preco e R$ 100, com certeza", "100", "preco", "preco: R$ 100")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN18b mesma moeda sustenta")
+
+
+_caso_an()
 
 
 def _caso_rp():
