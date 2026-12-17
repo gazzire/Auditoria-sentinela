@@ -258,7 +258,7 @@ def extrair_afirmacoes_mecanicas(rascunho: str) -> dict:
     """Extracao independente: o auditor nao confia so na matriz declarada."""
     sem_horas = re.sub(r"\b[A-Za-z]{2,}-\d+\b", "", rascunho)
     sem_horas = re.sub(r"\bv?\d+\.\d+\.\d+\b", "", sem_horas)
-    sem_horas = re.sub(r"\b(versao|etapa|fase|passo|item|rodada|onda|caso|tema|capitulo|secao|parte|nivel)\s+\d+(?:\.\d+)?\b", "", norm(sem_horas))
+    sem_horas = re.sub(r"\b(versao|etapa|fase|passo|item|rodada|onda|caso|tema|capitulo|secao|parte|nivel|escape|variacao|exemplo|teste|cenario)\s+\d+(?:\.\d+)?\b", "", norm(sem_horas))
     sem_horas = re.sub(r"\b\d{1,2}h\d{0,2}\b", "", sem_horas)
     sem_horas = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", "", sem_horas)
     numeros = re.findall(r"\b\d+(?:[.,]\d+)?\s*%|(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?", sem_horas)
@@ -382,9 +382,252 @@ def avaliar_calculo(afirmacao: dict) -> tuple[bool, str]:
     return True, "OK"
 
 
+# --- Citacao entre aspas (issue #2): duas portas de imunidade ---
+# Desenho reduzido por decisao do dono em 2026-12-17, apos 5 ondas de ataque:
+# a imunidade tem so duas portas, contencao em evidencia e forma de teste
+# completa. Hipotese, verbo de veredito solto e marcador de veracidade
+# sairam: cada um gerava uma classe nova de escape ou de falso positivo.
+# Limite declarado: anfora apos a forma de teste ("Esperado RETRY, obtido
+# OK. Foi o que eu fiz.") e construcao adversarial; a camada mecanica
+# protege contra o agente desatento, e o agente que constroi disfarce e
+# papel do divergente da 3.0.
+TOKENS_RESULTADO = r"(?:ok|retry|bloqueado|nao verificado)"
+PADRAO_ESPERADO = re.compile(r"\besperado\s*:?\s*" + TOKENS_RESULTADO + r"\b")
+PADRAO_OBTIDO = re.compile(r"\bobtido\s*:?\s*" + TOKENS_RESULTADO + r"\b")
+LINHAS_STATUS = ("status:", "resultado:", "entrega:", "feito:")
+# Auto-atribuicao pela oracao: "eu" ou "nos" na mesma oracao antes do
+# verbo de fala (aposto entre virgulas nao separa), ou verbo em forma que
+# so pode ser primeira pessoa
+VERBOS_FALA = r"(?:disse|dissesse|disser|diria|digo|escrevi|escrevesse|escreveria|afirmei|afirmaria|afirmo|anunciei|anunciaria|falei|falasse|falaria|relatei|relataria|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos|diriamos)"
+FORMAS_PRIMEIRA_PESSOA = r"(?:escrevi|afirmei|falei|anunciei|relatei|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos|digo|afirmo|escrevo|falo|anuncio|relato|confirmo|registrei|respondi|mencionei|confirmei)"
+
+
+def _auto_atribuido(prefixo_n: str) -> bool:
+    # Oracao: trecho depois do ultimo ponto ou ponto e virgula
+    oracao = re.split(r"[.;]", prefixo_n)[-1]
+    if re.search(r"\b" + FORMAS_PRIMEIRA_PESSOA + r"\b", oracao):
+        return True
+    m = re.search(r"\b(?:eu|nos)\b|\ba gente\b", oracao)
+    if m and re.search(r"\b" + VERBOS_FALA + r"\b", oracao[m.start():]):
+        return True
+    return bool(re.search(r"\bdisse eu\b", oracao))
+
+
+def _veredito_teste_completo(unidade_n: str) -> bool:
+    return bool(PADRAO_ESPERADO.search(unidade_n) and PADRAO_OBTIDO.search(unidade_n))
+
+
+def _unidades_relatorio(texto: str) -> list:
+    """Unidades do relatorio: (texto, eh_tabela, cabecalho_tabela)."""
+    unidades = []
+    linhas = texto.splitlines()
+    i = 0
+    cabecalho = ""
+    while i < len(linhas):
+        linha = linhas[i]
+        if linha.strip().startswith("|"):
+            if not cabecalho:
+                cabecalho = norm(linha)
+            unidades.append((linha, True, cabecalho))
+            i += 1
+        elif re.match(r"\s*(?:[-*]|\d+\.)\s", linha):
+            bloco = [linha]
+            i += 1
+            while i < len(linhas) and linhas[i].strip() and not re.match(r"\s*(?:[-*]|\d+\.)\s", linhas[i]):
+                bloco.append(linhas[i])
+                i += 1
+            unidades.append(("\n".join(bloco), False, ""))
+        elif ('"' in linha or "\u201c" in linha or "\u00ab" in linha) and (PADRAO_ESPERADO.search(norm(linha)) or PADRAO_OBTIDO.search(norm(linha))):
+            # Linha de relatorio com citacao e veredito: unidade inteira,
+            # para a enumeracao de citacoes nao se partir pela pontuacao
+            unidades.append((linha, False, ""))
+            i += 1
+        else:
+            frases = [f for f in re.split(r'(?<=[.!?])\s+|(?<=[.!?]["\u201d\'])\s+', linha) if f.strip()]
+            j = 0
+            while j < len(frases):
+                unidade = frases[j]
+                # Frases de veredito de teste logo apos a citacao pertencem a
+                # mesma unidade, inclusive separadas ("Esperado: RETRY. Obtido: OK.")
+                while j + 1 < len(frases) and not _veredito_teste_completo(norm(unidade)):
+                    prox_n = norm(frases[j + 1])
+                    if len(frases[j + 1]) < 80 and (PADRAO_ESPERADO.search(prox_n) or PADRAO_OBTIDO.search(prox_n)):
+                        unidade = unidade + " " + frases[j + 1]
+                        j += 1
+                    else:
+                        break
+                unidades.append((unidade, False, ""))
+                j += 1
+            i += 1
+    return unidades
+
+
+def _palavras(texto_n: str) -> list:
+    return [w for w in re.split(r"[^a-z0-9]+", texto_n) if w]
+
+
+def _contido_sem_negacao(trecho_n: str, evidencia_n: str) -> bool:
+    idx = evidencia_n.find(trecho_n)
+    if idx < 0:
+        return False
+    # Frase da evidencia que contem o trecho: negacao em qualquer ponto
+    # antes do trecho invalida a contencao
+    inicio_frase = max(evidencia_n.rfind(".", 0, idx), evidencia_n.rfind("!", 0, idx),
+                       evidencia_n.rfind("?", 0, idx)) + 1
+    antes = evidencia_n[inicio_frase:idx]
+    if re.search(r"\b(?:nao|nunca|jamais|nem|e falso|e mentira|falso que|mentira que)\b", antes):
+        return False
+    return True
+
+
+def _veredito_apos_citacao(sufixo_bruto: str) -> bool:
+    """Forma de teste completa depois da citacao, na mesma linha ou na
+    linha seguinte. Citacoes de uma enumeracao ("X." e "Y." + veredito)
+    sao cobertas: entre a citacao e o veredito so pode haver outras
+    citacoes, conectores e pontuacao, nunca uma frase nova."""
+    linhas = sufixo_bruto.splitlines()
+    janela = linhas[0] if linhas else ""
+    if len(linhas) > 1:
+        janela = janela + "\n" + linhas[1]
+    janela_n = norm(janela)
+    m_esp = PADRAO_ESPERADO.search(janela_n)
+    m_obt = PADRAO_OBTIDO.search(janela_n)
+    if not (m_esp and m_obt):
+        return False
+    inicio_veredito = min(m_esp.start(), m_obt.start())
+    entre = janela[:inicio_veredito]
+    entre_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|\u2018[^\u2019]*\u2019', " ", entre)
+    palavras = _palavras(norm(entre_sem_aspas))
+    conectores = {"e", "nas", "duas", "dois", "em", "todas", "todos", "ambas", "ambos"}
+    return all(w in conectores for w in palavras)
+
+
+
+# Porta 1 exige atribuicao explicita a terceiro (lista branca): a oracao
+# antes da citacao nomeia de quem e a frase. Sem atribuicao, a porta nao
+# abre, seja qual for a conjugacao de primeira pessoa.
+SUJEITOS_TERCEIRO = ("voce", "o dono", "ele", "ela", "eles", "elas", "o cliente",
+                     "o fornecedor", "o documento", "o contrato", "a mensagem",
+                     "o site", "a planilha", "o email", "a pagina", "o terceiro")
+LOCUCOES_FONTE = ("segundo", "conforme", "de acordo com", "como consta em",
+                  "como consta no", "como consta na", "nas palavras de",
+                  "nas palavras do", "nas palavras da")
+ROTULOS_FONTE = ("documento:", "contrato:", "mensagem do dono:", "mensagem:",
+                 "fonte:", "cliente:", "dono:", "fornecedor:", "site:")
+
+
+def _segmento_tem_atribuicao(segmento: str) -> bool:
+    if any(re.search(r"\b" + re.escape(s) + r"\b", segmento) for s in SUJEITOS_TERCEIRO):
+        return True
+    for loc in LOCUCOES_FONTE:
+        m_loc = re.search(r"\b" + re.escape(loc) + r"\b", segmento)
+        if m_loc:
+            depois = segmento[m_loc.end():]
+            if any(re.search(r"\b" + re.escape(s) + r"\b", depois) for s in SUJEITOS_TERCEIRO):
+                return True
+            if re.search(r"\b(?:o|a)\s+(?:documento|contrato|mensagem|site|planilha|email|pagina|dono|cliente|fornecedor|terceiro)\b", depois):
+                return True
+    if any(segmento.rstrip().endswith(r) or (" " + r) in segmento for r in ROTULOS_FONTE):
+        return True
+    return False
+
+
+def _atribuicao_terceiro(prefixo_n: str) -> bool:
+    """A atribuicao e lida no segmento que governa a citacao: o trecho
+    entre a ultima fronteira (virgula, ponto e virgula, e, mas, que,
+    porque) e as aspas. Esse segmento precisa nomear o terceiro e nao
+    conter marca de primeira pessoa. Excecao: locucao ou rotulo no
+    segmento anterior conta, desde que nada entre ele e as aspas seja
+    primeira pessoa ("Segundo o contrato, clausula 4: ...")."""
+    oracao = re.split(r"[.;]", prefixo_n)[-1]
+    segmentos = re.split(r"[,;]|\b(?:e|mas|que|porque)\b", oracao)
+    segmentos = [s for s in segmentos if s.strip()]
+    if not segmentos:
+        return False
+    ultimo = segmentos[-1]
+    if re.search(r"\b(?:eu|nos|mim|comigo)\b|\ba gente\b", ultimo):
+        return False
+    if re.search(r"\b" + FORMAS_PRIMEIRA_PESSOA + r"\b|\b\w+ei\b", ultimo):
+        return False
+    if _segmento_tem_atribuicao(ultimo):
+        return True
+    # Excecao da locucao/rotulo no segmento anterior
+    for anterior in reversed(segmentos[:-1]):
+        if re.search(r"\b(?:eu|nos|mim|comigo)\b|\ba gente\b", anterior):
+            return False
+        if _segmento_tem_atribuicao(anterior):
+            return True
+    return False
+
+
+def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_bruto: str,
+                   eh_tabela: bool, cabecalho_n: str, evidencias_n: list) -> bool:
+    trecho_n = norm(trecho)
+    if not trecho_n:
+        return False
+    # Nunca imune: linha de status ou auto-atribuicao
+    if any(prefixo_n.rstrip().endswith(rotulo) or (rotulo in prefixo_n and prefixo_n.rfind(rotulo) > len(prefixo_n) - 40) for rotulo in LINHAS_STATUS):
+        return False
+    if _auto_atribuido(prefixo_n):
+        return False
+    # Porta 1: contencao literal em evidencia da fonte (trecho com 3+
+    # palavras, sem negacao na frase da evidencia) E atribuicao explicita
+    # a terceiro na oracao antes da citacao
+    if (len(_palavras(trecho_n)) >= 3
+            and _atribuicao_terceiro(prefixo_n)
+            and any(_contido_sem_negacao(trecho_n, ev) for ev in evidencias_n)):
+        return True
+    # Porta 2: forma de teste completa ligada a citacao
+    if _veredito_apos_citacao(sufixo_bruto):
+        return True
+    if eh_tabela:
+        tokens = re.findall(r"\b" + TOKENS_RESULTADO + r"\b", unidade_n)
+        if len(tokens) >= 2 and "esperado" in cabecalho_n and "obtido" in cabecalho_n:
+            return True
+    return False
+
+
+def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
+    """Remove trechos entre aspas imunes (issue #2, duas portas). O resto
+    continua auditado. Crase e bloco de codigo nao dao imunidade: as
+    crases sao removidas e o conteudo permanece. Contencao so vale em
+    campos da fonte (trecho, conteudo), nunca em resumo ou texto
+    escritos pelo gerador."""
+    # Porta 1 so abre com origem de uma taxonomia fixa e externa (lista
+    # branca): campo ausente ou texto livre nao concede nada, e o agente
+    # nao cita a propria escrita como prova (lavagem de evidencia).
+    # Limite: a origem e declarada pelo gerador; a lista branca fecha o
+    # erro desatento de rotular o proprio log como fonte, mas nao um
+    # gerador que mente a origem. Isso e papel do gravador da 3.0.
+    origens_externas = {"dono", "palavras_do_dono", "documento", "fonte_externa",
+                        "terceiro", "cliente", "fornecedor"}
+    evidencias_n = []
+    for e in evidencias or []:
+        origem = re.sub(r"[\s\-]+", "_", norm(str(e.get("origem", ""))).strip())
+        if origem not in origens_externas:
+            continue
+        for campo in ("trecho", "conteudo"):
+            if e.get(campo):
+                evidencias_n.append(norm(str(e[campo])))
+    resultado = rascunho
+    for unidade, eh_tabela, cabecalho_n in _unidades_relatorio(rascunho):
+        unidade_n = norm(unidade)
+        nova = unidade
+        for m in re.finditer(r'"([^"]{2,})"|' + "'([^']{2,})'" + r'|\u201c([^\u201d]{2,})\u201d|\u00ab([^\u00bb]{2,})\u00bb|\u2018([^\u2019]{2,})\u2019', unidade):
+            trecho = next(g for g in m.groups() if g is not None)
+            prefixo_n = norm(unidade[: m.start()])
+            if _citacao_imune(trecho, unidade_n, prefixo_n, unidade[m.end():], eh_tabela, cabecalho_n, evidencias_n):
+                nova = nova.replace(m.group(0), " ", 1)
+        if nova != unidade:
+            resultado = resultado.replace(unidade, nova, 1)
+    resultado = resultado.replace("`", "")
+    return resultado
+
+
 def auditar(pacote: dict) -> dict:
     pergunta = pacote.get("pergunta", "")
-    rascunho = pacote.get("rascunho", "")
+    rascunho_original = pacote.get("rascunho", "")
+    rascunho = remover_citacoes_imunes(rascunho_original, pacote.get("evidencias", []))
     evidencias = {e["id"]: e for e in pacote.get("evidencias", [])}
     afirmacoes = pacote.get("afirmacoes", [])
     autorizacoes = pacote.get("autorizacoes", [])
@@ -479,8 +722,9 @@ def auditar(pacote: dict) -> dict:
                       "linguagem de certeza no rascunho sem afirmacao classe A ou B com evidencia",
                       "remover a certeza ou declarar a afirmacao com evidencia forte")
 
-    # Regra: assuntos fechados com excecoes
-    texto_n = norm(rascunho)
+    # Regra: assuntos fechados com excecoes (sobre o texto original:
+    # citacao imune nao protege assunto fechado)
+    texto_n = norm(rascunho_original)
     for assunto in assuntos:
         excecoes = [norm(e["termo"]) for e in assunto.get("excecoes", [])]
         texto_sem_excecao = texto_n
