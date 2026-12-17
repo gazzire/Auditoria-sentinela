@@ -1165,16 +1165,37 @@ def _reparo_trecho(af: dict, ev: dict, ctx):
     return {"tipo": "trecho", "sugestao": f"cite o trecho como esta na leitura: {segmento}"}
 
 
+def _segmento_ancora(texto: str, ancora: str):
+    """Segmento governado pela ancora: do rotulo ate o proximo
+    separador. None sem ancora declarada ou ausente."""
+    ancora_n = norm(ancora).strip()
+    if not ancora_n:
+        return None
+    texto_n = norm(texto)
+    pos = texto_n.find(ancora_n)
+    if pos < 0:
+        return None
+    segmento = texto_n[pos:]
+    for separador in ("|", ";"):
+        if separador in segmento:
+            segmento = segmento.split(separador)[0]
+    return segmento
+
+
 def _reparo_valor(af: dict, textos: str):
-    """RP-valor: mesmo numero, unidade ou formato diferente. Formato
-    ambiguo (1.234 milhar ou decimal) nao gera sugestao."""
+    """RP-valor: mesmo numero, unidade ou formato diferente, so no
+    segmento governado pela ancora declarada. Formato ambiguo
+    (1.234 milhar ou decimal) nao gera sugestao."""
     valor_bruto = str(af.get("valor", "")).strip()
     valor_af = numero_canonico(valor_bruto)
     if valor_af is None:
         return None
     if re.fullmatch(r"\d{1,3}\.\d{3}", valor_bruto.replace("R$", "").strip()):
         return None
-    for m in re.finditer(r"\d[\d.,]*%?", textos):
+    segmento = _segmento_ancora(textos, str(af.get("ancora", "")))
+    if segmento is None:
+        return None
+    for m in re.finditer(r"\d[\d.,]*%?", segmento):
         bruto_ev = m.group()
         canon_ev = numero_canonico(bruto_ev)
         if canon_ev is not None and canon_ev[0] == valor_af[0] and canon_ev != valor_af:
@@ -1185,18 +1206,23 @@ def _reparo_valor(af: dict, textos: str):
 
 def _reparo_id(af: dict, evidencias: dict, evid_ids: list):
     """RP-id: id citado inexistente e exatamente uma evidencia do
-    pacote sustenta a afirmacao (ancora e valor no trecho)."""
+    pacote sustenta a afirmacao. Sem ancora declarada e presente na
+    evidencia candidata, nenhuma sugestao: numero de outro rotulo
+    nao sustenta a afirmacao."""
     if not any(eid not in evidencias for eid in evid_ids):
         return None
     ancora = norm(str(af.get("ancora", ""))).strip()
+    if not ancora:
+        return None
     valor_af = numero_canonico(str(af.get("valor", "")))
     candidatos = []
     for eid, ev in evidencias.items():
         texto = norm(str(ev.get("trecho", "")) + " " + str(ev.get("conteudo", "")))
-        if ancora and ancora not in texto:
+        if ancora not in texto:
             continue
         if valor_af is not None:
-            numeros = {numero_canonico(m.group()) for m in re.finditer(r"\d[\d.,]*%?", texto)}
+            segmento = _segmento_ancora(texto, ancora) or ""
+            numeros = {numero_canonico(m.group()) for m in re.finditer(r"\d[\d.,]*%?", segmento)}
             if valor_af not in numeros:
                 continue
         candidatos.append(eid)
