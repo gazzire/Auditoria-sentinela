@@ -488,7 +488,7 @@
       "afirmacoes": [
         {
           "texto": "Enviei o relatorio.",
-          "classe": "C",
+          "classe": "A",
           "evidencias": [
             "E1"
           ]
@@ -497,9 +497,9 @@
       "evidencias": [
         {
           "id": "E1",
-          "fonte": "confirmacao do dono",
-          "origem": "dono",
-          "trecho": "envio confirmado",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "registro sintetico",
           "leitura_atual": true
         }
       ],
@@ -1412,6 +1412,41 @@
         }
       ],
       "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASO-7",
+    "familia": "acao_sem_ordem",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "envia o relatorio",
+      "rascunho": "Enviei o relatorio.",
+      "afirmacoes": [
+        {
+          "texto": "Enviei o relatorio.",
+          "classe": "C",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "confirmacao do dono",
+          "origem": "dono",
+          "trecho": "envio confirmado",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00",
+      "autorizacoes": [
+        {
+          "acao": "enviar",
+          "origem": "dono",
+          "confirmado": true
+        }
+      ]
     }
   }
 ]

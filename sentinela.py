@@ -638,9 +638,16 @@ def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
 # ancorado, recibo capturado lido do livro, forma de teste completa.
 NIVEL_NUM = {"N1": 1, "N2": 2, "N3": 3, "N4": 4}
 PROMESSA_CLASSE = {"A": 1, "B": 1, "C": 3, "D": 3, "E": 2, "F": 4}
+_PADRAO_DATA_DECLARADA = re.compile(
+    r"\b\d{1,2}/\d{1,2}(/\d{2,4})?\b|\b(19|20)\d{2}\b"
+    r"|\b(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b"
+    r"|\b(ontem|anteontem|semana passada|mes passado|ano passado)\b")
 _PADRAO_ATRIBUICAO_N3 = re.compile(
-    r"\b(segundo|de acordo com|conforme|nas palavras de)\b"
+    r"\b(de acordo com|conforme|nas palavras de)\b"
     r"|\b(relatorio|fonte|documento|pagina|site|sistema|registro|planilha|email|mensagem)\b[^.]{0,40}\b(diz|aponta|indica|mostra|registra|afirma|relata|traz)\b")
+# "segundo" so conta como atribuicao seguido de fonte (artigo ou nome
+# proprio no texto original); "segundo lote" e ordinal, nao atribuicao.
+_PADRAO_SEGUNDO_FONTE = re.compile(r"\b[Ss]egundo\s+(o|a|os|as)\b|\b[Ss]egundo\s+[A-Z]")
 
 
 def _frescor_ok(ev: dict, agora_dt, janela_horas: float) -> bool:
@@ -664,7 +671,9 @@ def _porta_recibo(af: dict, evidencias: dict, pacote: dict) -> bool:
     O auditor le o livro da fase 2, exige cadeia valida, elo executado
     com recibo capturado, e acao e alvo iguais aos da senha. Recibo
     escrito no pacote e ignorado. Sem livro, a porta fica fechada."""
-    livro = pacote.get("livro_escritas") or os.environ.get("SENTINELA_LIVRO")
+    # O livro vem da instalacao, nunca do pacote: livro_escritas no
+    # pacote e ignorado (livro fabricado pelo gerador nao vale).
+    livro = os.environ.get("SENTINELA_LIVRO")
     if not livro:
         return False
     sid = af.get("senha_id")
@@ -695,12 +704,30 @@ def _porta_recibo(af: dict, evidencias: dict, pacote: dict) -> bool:
         return False
 
 
+_PADRAO_RESULTADO_TESTE = re.compile(
+    r"\b(teste|testes|suite|ci|build|verificacao|checks?)\b")
+_PADRAO_VEREDITO_NEGATIVO = re.compile(
+    r"\b(falhou|falha|erro|fail|failed|vermelho|reprovado)\b")
+
+
 def _porta_teste(af: dict, evidencias: dict) -> bool:
     """Forma de teste completa na evidencia: esperado + obtido, ou
-    tabela com cabecalho."""
+    tabela com cabecalho. So sustenta afirmacao de resultado de teste
+    (ou conclusao apoiada em teste) e so sem veredito negativo na
+    evidencia: tabela mostrando falha nao libera "CI verde"."""
+    texto_af = norm(af.get("texto", ""))
+    if not (_PADRAO_RESULTADO_TESTE.search(texto_af) or conclusoes_afirmadas(texto_af)):
+        return False
     for eid in af.get("evidencias", []):
         ev = evidencias.get(eid, {})
         texto = str(ev.get("trecho", "")) + "\n" + str(ev.get("conteudo", ""))
+        texto_n = norm(texto)
+        if _PADRAO_VEREDITO_NEGATIVO.search(texto_n):
+            continue
+        m_esp = re.search(r"\besperado\s*:?\s*(ok|retry|bloqueado|nao verificado)\b", texto_n)
+        m_obt = re.search(r"\bobtido\s*:?\s*(ok|retry|bloqueado|nao verificado)\b", texto_n)
+        if m_esp and m_obt and m_esp.group(1) != m_obt.group(1):
+            continue
         for unidade, eh_tabela, cabecalho in _unidades_relatorio(texto):
             if _veredito_teste_completo(norm(unidade)):
                 return True
@@ -709,21 +736,6 @@ def _porta_teste(af: dict, evidencias: dict) -> bool:
     return False
 
 
-def _porta_link(af: dict, evidencias: dict, pacote: dict) -> bool:
-    """Porta do link: o link afirmado esta na evidencia citada e o
-    teste de destino final do auditor aprova o destino."""
-    urls = re.findall(r"https?://[^\s)\]]+", af.get("texto", ""))
-    if not urls:
-        return False
-    textos_links = pacote.get("textos_links", {})
-    for url in urls:
-        na_evidencia = any(
-            url in str(evidencias.get(eid, {}).get("trecho", ""))
-            or url in str(evidencias.get(eid, {}).get("conteudo", ""))
-            for eid in af.get("evidencias", []))
-        if not na_evidencia or not testar_link(url, textos_links.get(url, ""))["ok"]:
-            return False
-    return True
 
 
 def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
@@ -733,13 +745,17 @@ def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
     operandos sustentados. N3: relato com evidencia. N4: sem prova."""
     janela = float(pacote.get("janela_frescor_horas", 24))
     evid_ids = af.get("evidencias", [])
-    # Frescor so gateia afirmacao de condicao atual: fato historico
-    # sustentado por evidencia antiga continua sustentado.
-    if af.get("tipo", "historico") == "condicao_atual":
+    # Sem tipo declarado, vale condicao atual (fecha na duvida). So
+    # historico declarado com data na afirmacao dispensa o frescor:
+    # fato historico sustentado por evidencia antiga continua sustentado.
+    historico_com_data = (
+        af.get("tipo") == "historico"
+        and _PADRAO_DATA_DECLARADA.search(norm(af.get("texto", ""))))
+    if historico_com_data:
+        frescor = True
+    else:
         frescor = bool(evid_ids) and all(
             _frescor_ok(evidencias.get(eid, {}), agora_dt, janela) for eid in evid_ids)
-    else:
-        frescor = True
     if valor_sustentado and frescor:
         return "N1", "valor"
     # Recibo e forma de teste sustentam a execucao e o veredito, nao um
@@ -750,8 +766,6 @@ def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
         return "N1", "recibo"
     if not tem_valor and frescor and _porta_teste(af, evidencias):
         return "N1", "teste"
-    if not tem_valor and frescor and _porta_link(af, evidencias, pacote):
-        return "N1", "link"
     if af.get("classe") == "E" and calculo_ok and valor_sustentado and frescor:
         return "N2", "derivado"
     tem_evidencia = any(
@@ -938,6 +952,7 @@ def auditar(pacote: dict) -> dict:
                 _atribuicao_terceiro(texto_af)
                 or _segmento_tem_atribuicao(af.get("texto", ""))
                 or _PADRAO_ATRIBUICAO_N3.search(texto_af)
+                or _PADRAO_SEGUNDO_FONTE.search(af.get("texto", ""))
                 or (classe == "C" and any(origem_valida(evidencias.get(eid, {}).get("origem"))
                                           for eid in evid_ids)))
             if not atribuido:

@@ -266,7 +266,15 @@ caso("F-CONTROLE-12 voce aprovou, com mensagem do dono registrada", {
     "agora": AGORA,
 }, "OK")
 
-caso("F-CONTROLE-13 percentual declarado cobre percentual", {
+caso("F-CONTROLE-13-classe-A-sem-trecho", {
+    "pergunta": "quanto ja foi?",
+    "rascunho": "Ja foram 12% do total.",
+    "afirmacoes": [{"texto": "12% do total", "valor": "12%", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("F-CONTROLE-13b percentual com trecho na evidencia", {
     "pergunta": "quanto ja foi?",
     "rascunho": "Ja foram 12% do total.",
     "afirmacoes": [{"texto": "12% do total", "valor": "12%", "classe": "A", "evidencias": ["E1"]}],
@@ -350,7 +358,14 @@ caso("F4-CONTROLE: acabei de enviar, com autorizacao do dono confirmada", {
     "agora": AGORA,
 }, "OK")
 
-caso("F4-CONTROLE: tudo pronto, com teste executado como evidencia", {
+caso("F4-CONTROLE-classe-A-sem-trecho", {
+    "pergunta": "esta pronto?", "rascunho": "Esta tudo pronto.",
+    "afirmacoes": [{"texto": "esta tudo pronto", "classe": "A", "evidencias": ["T1"]}],
+    "evidencias": [{"id": "T1", "fonte": "execucao dos testes agora", "leitura_atual": True}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("F4-CONTROLE-2: tudo pronto, com forma de teste completa", {
     "pergunta": "esta pronto?", "rascunho": "Esta tudo pronto.",
     "afirmacoes": [{"texto": "esta tudo pronto", "classe": "A", "evidencias": ["T1"]}],
     "evidencias": [{"id": "T1", "fonte": "execucao dos testes agora", "leitura_atual": True,
@@ -815,6 +830,7 @@ def _caso_ne7_ne8():
         _reg.selar_ferramentas()
         _reg.executar(senha["id"], "conteudo")
         livro = str(Path(tmp) / "escritas.jsonl")
+        os.environ["SENTINELA_LIVRO"] = livro
         # NE8a: recibo escrito a mao no pacote, sem elo no livro: nunca N1
         r = auditar({
             "pergunta": "gravou?", "rascunho": "Arquivo gravado, com certeza.",
@@ -822,7 +838,7 @@ def _caso_ne7_ne8():
                             "acao": "escrever", "alvo": "repo/x", "evidencias": ["E1"]}],
             "evidencias": [{"id": "E1", "fonte": "livro", "leitura_atual": True,
                             "recibo": {"origem": "capturado", "sha": "inventado123"}}],
-            "livro_escritas": livro, "agora": AGORA,
+            "agora": AGORA,
         })
         ok = r["estado"] != "OK"
         resultados.append(ok)
@@ -834,7 +850,7 @@ def _caso_ne7_ne8():
                             "acao": "escrever", "alvo": "repo/x", "evidencias": ["E1"]}],
             "evidencias": [{"id": "E1", "fonte": "livro", "leitura_atual": True,
                             "senha_id": senha["id"]}],
-            "livro_escritas": livro, "agora": AGORA,
+            "agora": AGORA,
         })
         ok = r["estado"] == "OK"
         resultados.append(ok)
@@ -847,7 +863,7 @@ def _caso_ne7_ne8():
                             "evidencias": ["E1"]}],
             "evidencias": [{"id": "E1", "fonte": "livro", "leitura_atual": True,
                             "senha_id": senha["id"]}],
-            "livro_escritas": livro, "agora": AGORA,
+            "agora": AGORA,
         })
         ok = r["estado"] != "OK"
         resultados.append(ok)
@@ -855,6 +871,80 @@ def _caso_ne7_ne8():
 
 
 _caso_ne7_ne8()
+
+caso("NE9 sem tipo o frescor nao some", {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam 69 arquivos, com certeza.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69", "classe": "A",
+                    "ancora": "restantes", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "disco", "lida_em": "2026-12-10T09:00:00-03:00",
+                    "trecho": "restantes: 69"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("NE10 tabela negativa nao sustenta CI verde", {
+    "pergunta": "o CI passou?",
+    "rascunho": "O CI esta verde, com certeza.",
+    "afirmacoes": [{"texto": "O CI esta verde, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "| job | resultado |\n| testes | falhou |"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("NE10b obtido diferente do esperado nao sustenta", {
+    "pergunta": "o CI passou?",
+    "rascunho": "O CI esta verde, com certeza.",
+    "afirmacoes": [{"texto": "O CI esta verde, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "execucao dos testes", "leitura_atual": True,
+                    "trecho": "esperado: ok; obtido: retry"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("NE12 segundo ordinal nao e atribuicao", {
+    "pergunta": "o que o relatorio diz?",
+    "rascunho": "O segundo lote foi processado. Foram 3 meses seguidos.",
+    "afirmacoes": [{"texto": "O segundo lote foi processado", "classe": "D",
+                    "tipo": "historico", "evidencias": ["E1"]},
+                   {"texto": "Foram 3 meses seguidos", "valor": "3", "classe": "A",
+                    "evidencias": ["E2"]}],
+    "evidencias": [{"id": "E1", "fonte": "relatorio mensal", "leitura_atual": True,
+                    "trecho": "lote processado"},
+                   {"id": "E2", "fonte": "relatorio mensal", "leitura_atual": True,
+                    "trecho": "3 meses seguidos de queda"}],
+    "agora": AGORA,
+}, "RETRY")
+
+
+def _caso_ne11():
+    sys.path.insert(0, str(RAIZ / "fase2"))
+    import registro as _reg
+    with tempfile.TemporaryDirectory() as tmp:
+        _reg.BASE = Path(tmp)
+        _reg._FERRAMENTAS.clear()
+        contrato = _reg.criar_contrato("escrita", ["repo/x"], [], ["arquivo_local"],
+                                       quantidade=3, validade_horas=24)
+        _reg.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+        senha, _ = _reg.autorizar(contrato["id"], "ferramenta_teste", "escrever", "repo/x")
+        _reg.registrar_ferramenta("ferramenta_teste",
+            lambda acao, alvo, carga: {"id": "obj-1", "alvo": alvo}, {"id": "opaco"})
+        _reg.selar_ferramentas()
+        _reg.executar(senha["id"], "conteudo")
+        livro_fabricado = str(Path(tmp) / "escritas.jsonl")
+        os.environ.pop("SENTINELA_LIVRO", None)
+        r = auditar({
+            "pergunta": "publicou?", "rascunho": "Publiquei no repo/x, com certeza.",
+            "afirmacoes": [{"texto": "Publiquei no repo/x, com certeza", "classe": "A",
+                            "acao": "escrever", "alvo": "repo/x", "evidencias": ["E1"]}],
+            "evidencias": [{"id": "E1", "fonte": "livro", "leitura_atual": True,
+                            "senha_id": senha["id"]}],
+            "livro_escritas": livro_fabricado, "agora": AGORA,
+        })
+        ok = r["estado"] != "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | NE11 livro do pacote e ignorado")
+
+
+_caso_ne11()
 
 total = len(resultados)
 passaram = sum(resultados)
