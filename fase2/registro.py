@@ -18,7 +18,9 @@ Limite declarado: sem hook de bloqueio, o agente ainda pode escrever sem
 pedir a senha. A reconciliacao independente garante que isso sempre aparece.
 """
 import hashlib
+import hmac
 import json
+import secrets
 import os
 import re
 import uuid
@@ -40,33 +42,194 @@ def _ler_jsonl(caminho):
     return [json.loads(l) for l in caminho.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
+def _dir_chaves():
+    d = BASE / "chaves"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _kid_atual():
+    ponteiro = BASE / "chave_atual.txt"
+    return ponteiro.read_text(encoding="utf-8").strip() if ponteiro.exists() else None
+
+
+def _ler_chave(kid):
+    caminho = _dir_chaves() / f"{kid}.key"
+    if not caminho.exists():
+        return None
+    return bytes.fromhex(caminho.read_text(encoding="utf-8").strip())
+
+
+def _nova_chave():
+    kid = secrets.token_hex(4)
+    caminho = _dir_chaves() / f"{kid}.key"
+    caminho.write_text(secrets.token_bytes(32).hex(), encoding="utf-8")
+    try:
+        os.chmod(caminho, 0o600)
+    except OSError:
+        pass
+    (BASE / "chave_atual.txt").write_text(kid, encoding="utf-8")
+    return kid
+
+
+def _tem_elo_assinado():
+    for arquivo in ("ancoras.jsonl", "senhas.jsonl", "livro.jsonl"):
+        if any(r.get("assinatura") for r in _ler_jsonl(BASE / arquivo)):
+            return True
+    return False
+
+
+def _chave():
+    """Chave local de assinatura (HMAC-SHA256, biblioteca padrao).
+
+    Cada elo guarda o identificador da chave (kid) que o assinou, e as
+    chaves antigas ficam guardadas so para verificacao. Chave nova nunca
+    nasce em silencio quando ja existe elo assinado: a perda registra
+    quebra_de_chave, e o trecho sem chave fica nao verificado com
+    anomalia, nunca invalido em silencio nem valido."""
+    kid = _kid_atual()
+    if kid and _ler_chave(kid) is not None:
+        return kid, _ler_chave(kid)
+    if _tem_elo_assinado():
+        kid = _nova_chave()
+        _anexar(BASE / "ancoras.jsonl", {"tipo": "quebra_de_chave",
+                                         "quando": _agora().isoformat(),
+                                         "motivo": "chave anterior ausente"})
+        return kid, _ler_chave(kid)
+    kid = _nova_chave()
+    return kid, _ler_chave(kid)
+
+
+def _hmac(chave, hash_cadeia):
+    return hmac.new(chave, hash_cadeia.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _hash_elo(registro):
+    """Hash do elo. O kid entra no hash: trocar o kid de um elo quebra o
+    hash, e portanto a assinatura. So cadeia e assinatura ficam fora."""
+    copia = {k: v for k, v in registro.items() if k not in ("cadeia", "assinatura")}
+    return hashlib.sha256(json.dumps(copia, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
 def _anexar(caminho, registro):
-    """Anexa com cadeia de hashes: cada registro guarda o hash do anterior.
-    Adulterar ou apagar um registro antigo quebra a cadeia."""
+    """Anexa com cadeia de hashes assinada: cada registro guarda o hash
+    do anterior, o kid da chave que o assina (dentro do hash) e a
+    assinatura HMAC do seu proprio hash."""
     caminho.parent.mkdir(parents=True, exist_ok=True)
+    kid, chave = _chave()  # resolve a chave antes: uma quebra registrada entra antes deste elo
     anteriores = _ler_jsonl(caminho)
     registro = dict(registro)
     registro["anterior"] = anteriores[-1]["cadeia"] if anteriores else "GENESIS"
-    registro["cadeia"] = hashlib.sha256(
-        json.dumps(registro, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    registro["kid"] = kid
+    registro["cadeia"] = _hash_elo(registro)
+    registro["assinatura"] = _hmac(chave, registro["cadeia"])
     with caminho.open("a", encoding="utf-8") as f:
         f.write(json.dumps(registro, ensure_ascii=False) + "\n")
     return registro
 
 
 def verificar_cadeia(caminho):
-    """Reconfere a cadeia de hashes de um arquivo do registro."""
+    """Reconfere hash, kid e assinatura de cada elo.
+
+    - O kid esta dentro do hash: trocar o kid quebra o elo.
+    - So vale kid registrado: o do primeiro elo assinado, o kid_novo de
+      uma transicao_de_chave verificada e o kid de uma quebra_de_chave
+      assinada por chave presente. Kid desconhecido e falha.
+    - Elo com kid registrado cuja chave sumiu so vira "trecho nao
+      verificado" (anomalia) se houver, depois dele, uma quebra_de_chave
+      verificavel. Sem essa quebra, e falha.
+    - Elo sem assinatura so e legado antes do primeiro elo assinado.
+    Adulteracao por quem nao tem a chave nunca vira "chave ausente"."""
+    elos = _ler_jsonl(caminho)
+
+    def _assinatura_ok(elo):
+        chave = _ler_chave(elo.get("kid", ""))
+        return chave is not None and hmac.compare_digest(elo.get("assinatura", ""), _hmac(chave, elo["cadeia"]))
+
+    # Posicoes das quebras verificaveis (assinadas por chave presente, hash integro)
+    quebras = [i for i, e in enumerate(elos)
+               if e.get("tipo") == "quebra_de_chave" and e.get("assinatura")
+               and _hash_elo(e) == e.get("cadeia") and _assinatura_ok(e)]
+
     anterior = "GENESIS"
-    for registro in _ler_jsonl(caminho):
-        if registro.get("anterior") != anterior:
-            return False
-        copia = {k: v for k, v in registro.items() if k != "cadeia"}
-        esperado = hashlib.sha256(
-            json.dumps(copia, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
-        if esperado != registro.get("cadeia"):
-            return False
-        anterior = registro["cadeia"]
-    return True
+    assinado_visto = False
+    registrados = set()
+    anomalias = []
+    nao_verificado = False
+
+    def falha(motivo):
+        return {"valida": False, "anomalias": anomalias, "motivo": motivo}
+
+    for i, elo in enumerate(elos):
+        if elo.get("anterior") != anterior:
+            return falha("elo anterior nao confere")
+        assinatura = elo.get("assinatura")
+        if not assinatura:
+            if assinado_visto:
+                return falha("elo sem assinatura depois de elo assinado")
+            # Legado (antes da assinatura): hash calculado sem kid
+            if _hash_elo(elo) != elo.get("cadeia"):
+                return falha("hash do elo nao confere")
+            anterior = elo["cadeia"]
+            continue
+        if _hash_elo(elo) != elo.get("cadeia"):
+            return falha("hash do elo nao confere")
+        kid = elo.get("kid", "")
+        if not assinado_visto:
+            registrados.add(kid)  # o primeiro elo assinado define a chave inicial
+            assinado_visto = True
+        if elo.get("tipo") == "quebra_de_chave":
+            if i not in quebras:
+                return falha("quebra de chave sem assinatura verificavel")
+            registrados.add(kid)
+            anomalias.append({"quando": elo.get("quando"), "motivo": elo.get("motivo", "")})
+            nao_verificado = True
+        if kid not in registrados:
+            return falha(f"chave desconhecida: {kid}")
+        if _ler_chave(kid) is None:
+            if not any(q > i for q in quebras):
+                return falha(f"chave {kid} ausente sem quebra de chave registrada depois")
+            nao_verificado = True
+            anomalias.append({"quando": elo.get("quando"), "motivo": f"chave {kid} ausente"})
+            if elo.get("tipo") == "transicao_de_chave" and elo.get("kid_novo"):
+                registrados.add(elo["kid_novo"])
+        elif not _assinatura_ok(elo):
+            return falha("assinatura nao confere")
+        elif elo.get("tipo") == "transicao_de_chave" and elo.get("kid_novo"):
+            registrados.add(elo["kid_novo"])
+        anterior = elo["cadeia"]
+    return {"valida": True, "anomalias": anomalias,
+            "trecho_anterior_verificado": not nao_verificado}
+
+
+def registrar_perda_de_chave(motivo):
+    """Registra quebra_de_chave assinada pela chave atual quando uma chave
+    antiga da cadeia sumiu. O trecho anterior passa a nao verificado."""
+    _anexar(BASE / "ancoras.jsonl", {"tipo": "quebra_de_chave",
+                                     "quando": _agora().isoformat(),
+                                     "motivo": motivo})
+
+
+def rotacionar_chave(motivo="rotacao programada"):
+    """Cria chave nova mantendo a antiga so para verificacao. O elo de
+    transicao e assinado pela chave antiga e registra o kid novo."""
+    kid_antigo = _kid_atual()
+    antiga_presente = kid_antigo is not None and _ler_chave(kid_antigo) is not None
+    if antiga_presente:
+        kid_novo = _nova_chave()
+        (BASE / "chave_atual.txt").write_text(kid_antigo, encoding="utf-8")
+        _anexar(BASE / "ancoras.jsonl", {"tipo": "transicao_de_chave",
+                                         "quando": _agora().isoformat(),
+                                         "motivo": motivo, "kid_novo": kid_novo})
+        (BASE / "chave_atual.txt").write_text(kid_novo, encoding="utf-8")
+        return {"rotacionada": True, "transicao_assinada": True,
+                "quebra_registrada": False, "kid_novo": kid_novo}
+    kid_novo = _nova_chave()
+    _anexar(BASE / "ancoras.jsonl", {"tipo": "quebra_de_chave",
+                                     "quando": _agora().isoformat(),
+                                     "motivo": motivo})
+    return {"rotacionada": True, "transicao_assinada": False,
+            "quebra_registrada": True, "kid_novo": kid_novo}
 
 
 def politica():
