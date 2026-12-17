@@ -11,7 +11,8 @@ Diferencas para a CLI (declaradas no README):
   da mesma pergunta normalizada numa janela de tempo (24 horas por
   padrao, SENTINELA_JANELA_HORAS). Todo resultado leva o auditoria_id,
   as reprovacoes anteriores da mesma pergunta e as reprovacoes da
-  janela inteira. Da quarta tentativa em diante, BLOQUEADO.
+  janela inteira. A terceira tentativa reprovada sai BLOQUEADO (tres
+  ciclos de correcao).
 """
 
 import json

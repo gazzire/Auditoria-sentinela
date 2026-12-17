@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->493/493<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->495/495<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; publicação no PyPI preparada e adiada (PR #20) |
 
@@ -239,7 +239,7 @@ Tres canais, o mesmo auditor:
   no log as auditorias da mesma pergunta normalizada numa janela de 24
   horas (`SENTINELA_JANELA_HORAS`). Todo resultado leva o
   `auditoria_id`, as reprovacoes anteriores da pergunta e as
-  reprovacoes da janela. Da quarta tentativa em diante, BLOQUEADO. O
+  reprovacoes da janela. A terceira tentativa reprovada sai BLOQUEADO (tres ciclos de correcao), e a mesma falha repetida em duas versoes seguidas tambem bloqueia. O
   relogio e do servidor: o `agora` do pacote e sobrescrito e fica
   registrado so como `agora_declarado`; divergencia maior que 5
   minutos sai como anomalia no resultado. Uma
