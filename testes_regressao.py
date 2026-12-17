@@ -1296,6 +1296,20 @@ def _caso_rp():
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | RP5 id inexistente sugere a evidencia unica")
 
+    # RP9: sem ancora declarada, nenhuma sugestao de valor
+    r = auditar({
+        "pergunta": "quantos restam?",
+        "rascunho": "Restam 69 arquivos, com certeza.",
+        "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69",
+                        "classe": "A", "evidencias": ["E1"]}],
+        "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": "processados: 50",
+                        "leitura_atual": True}],
+        "agora": agora_real,
+    })
+    ok = r["estado"] != "OK" and _reparo_de(r, "divergencia") is None
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | RP9 sem ancora nenhuma sugestao de valor")
+
     # RP6: pacote aprovado nao traz reparo
     r = auditar({
         "pergunta": "quantos restam?",
