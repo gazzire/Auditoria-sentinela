@@ -227,12 +227,16 @@ def numero_canonico(texto: str):
     t = bruto.replace("R$", "").replace("US$", "").replace("%", "").strip()
     if not t:
         return None
+    sinal = 1.0
+    if t[0] in "+-":
+        sinal = -1.0 if t[0] == "-" else 1.0
+        t = t[1:].strip()
     if "," in t:
         t = t.replace(".", "").replace(",", ".")
     elif re.fullmatch(r"\d{1,3}(\.\d{3})+", t):
         t = t.replace(".", "")
     try:
-        return (float(t), percentual)
+        return (sinal * float(t), percentual)
     except ValueError:
         return None
 
@@ -265,7 +269,16 @@ def extrair_afirmacoes_mecanicas(rascunho: str) -> dict:
     sem_horas = re.sub(r"\b\d{1,2}h\d{0,2}\b", "", sem_horas)
     sem_horas = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", "", sem_horas)
     sem_horas = re.sub(r"(?m)^\s*\d+\.\s", "", sem_horas)
-    numeros = re.findall(r"\b\d+(?:[.,]\d+)?\s*%|(?<![\w/])\d{4,}(?:,\d+)?|(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?", sem_horas)
+    numeros = []
+    for m in re.finditer(r"\b\d+(?:[.,]\d+)?\s*%|(?<![\w/])\d{4,}(?:,\d+)?|(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?", sem_horas):
+        numero = m.group()
+        # Sinal colado ao numero, precedido de espaco ou separador,
+        # faz parte do numero: "-5" nao e "5". Intervalo "10-20"
+        # nao vira negativo porque o sinal ali segue um digito.
+        if m.start() >= 1 and sem_horas[m.start() - 1] in "+-" and (
+                m.start() == 1 or sem_horas[m.start() - 2] in " \t:(="):
+            numero = sem_horas[m.start() - 1] + numero
+        numeros.append(numero)
     datas = re.findall(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", rascunho)
     precos = re.findall(r"R\$\s?[\d.,]+|US\$\s?[\d.,]+", rascunho)
     links = re.findall(r"https?://[^\s)\]]+", rascunho)
@@ -1191,11 +1204,15 @@ def _reparo_valor(af: dict, textos: str):
     segmento = _segmento_ancora(textos, str(af.get("ancora", "")))
     if segmento is None:
         return None
-    m = re.search(r"[:=]\s*(\d[\d.,]*%?)", segmento) or re.search(r"(\d[\d.,]*%?)", segmento)
-    if not m:
+    m_sep = re.search(r"[:=]", segmento)
+    if m_sep:
+        canon_ev, bruto_ev = _valor_apos_separador(segmento[m_sep.end():])
+    else:
+        m_num = re.search(r"[+-]?\d[\d.,]*%?", segmento)
+        canon_ev = numero_canonico(m_num.group()) if m_num else None
+        bruto_ev = m_num.group() if m_num else None
+    if canon_ev is None:
         return None
-    bruto_ev = m.group(1)
-    canon_ev = numero_canonico(bruto_ev)
     if canon_ev is not None and canon_ev[0] == valor_af[0] and canon_ev != valor_af:
         return {"tipo": "valor",
                 "sugestao": f"declare o valor na forma da evidencia: {bruto_ev}"}
@@ -1222,8 +1239,13 @@ def _reparo_id(af: dict, evidencias: dict, evid_ids: list):
             segmento = _segmento_ancora(texto, ancora)
             if segmento is None:
                 continue
-            m = re.search(r"[:=]\s*(\d[\d.,]*%?)", segmento) or re.search(r"(\d[\d.,]*%?)", segmento)
-            if not m or numero_canonico(m.group(1)) != valor_af:
+            m_sep = re.search(r"[:=]", segmento)
+            if m_sep:
+                governado, _b = _valor_apos_separador(segmento[m_sep.end():])
+            else:
+                m_num = re.search(r"[+-]?\d[\d.,]*%?", segmento)
+                governado = numero_canonico(m_num.group()) if m_num else None
+            if governado != valor_af:
                 continue
         candidatos.append(eid)
     if len(candidatos) == 1:
@@ -1236,6 +1258,16 @@ _PALAVRAS_VAZIAS = {"de", "a", "o", "em", "da", "do", "das", "dos", "e"}
 
 def _rotulo_norm(texto: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", norm(texto))).strip()
+
+
+def _valor_apos_separador(texto: str):
+    """Valor governado logo depois do separador: entre os dois so
+    pode haver espaco, sinal e simbolo de moeda. Palavra no meio
+    fecha a porta (sem valor governado). O sinal faz parte do valor."""
+    m = re.match(r"\s*(?:R\$|US\$)?\s*([+-]?\d[\d.,]*%?)", texto)
+    if not m:
+        return None, None
+    return numero_canonico(m.group(1)), m.group(1)
 
 
 def _segmentos_com_rotulo(textos: str):
@@ -1253,11 +1285,11 @@ def _segmentos_com_rotulo(textos: str):
         m_sep = re.search(r"[:=]", parte)
         if m_sep:
             rotulo = parte[:m_sep.start()]
-            m_num = re.search(r"\d[\d.,]*%?", parte[m_sep.end():])
+            valor, _bruto = _valor_apos_separador(parte[m_sep.end():])
         else:
-            m_num = re.search(r"\d[\d.,]*%?", parte)
+            m_num = re.search(r"[+-]?\d[\d.,]*%?", parte)
             rotulo = parte[:m_num.start()] if m_num else parte
-        valor = numero_canonico(m_num.group()) if m_num else None
+            valor = numero_canonico(m_num.group()) if m_num else None
         segmentos.append((_rotulo_norm(rotulo), valor, parte))
     return segmentos
 
