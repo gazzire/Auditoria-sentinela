@@ -132,6 +132,8 @@ Variáveis de ambiente:
 
 ## Limites
 
+Escapes conhecidos: 1 (ANC-8). A lista guardada fica em `benchmark/escapes_conhecidos.json`: escape fora da lista reprova o benchmark, escape da lista que deixar de escapar tambem reprova, e entrada nova so entra em PR proprio sem tocar `sentinela.py`.
+
 A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. Rotulo de uma palavra que divide o radical com o substantivo da afirmacao pode casar sem o sentido combinar; esse caso entra no benchmark como escape conhecido declarado.
 
 Ferramenta registrada sem campos de recibo fecha como executada com recibo vazio: sem identificador declarado, nao ha o que conferir no destino, e a conferencia fica so no livro.
