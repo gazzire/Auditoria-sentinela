@@ -481,6 +481,21 @@ caso("ASPAS-PASSA-A9: tabela com cabecalho esperado e obtido", {
 }, "OK")
 
 
+caso("ASPAS-BARRA-A10: contencao negada longa", {
+    "pergunta": "como ficou?", "rascunho": 'Ele escreveu: "subi os arquivos".',
+    "evidencias": [{"id": "e1", "trecho": "nao subi os arquivos ainda"}],
+    "agora": AGORA,
+}, "RETRY")
+caso("ASPAS-BARRA-A11: escapou quatro palavras depois", {
+    "pergunta": "como ficou?", "rascunho": '"Subi os arquivos" foi o que escapou da revisao.',
+    "agora": AGORA,
+}, "RETRY")
+caso("ASPAS-PASSA-A12: foi barrada colado", {
+    "pergunta": "como ficou?", "rascunho": 'A frase "tudo pronto" foi barrada.',
+    "agora": AGORA,
+}, "OK")
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")

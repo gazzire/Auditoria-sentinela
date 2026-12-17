@@ -472,6 +472,14 @@ def _hipotese_governa(prefixo_n: str) -> bool:
     return False
 
 
+def _contido_sem_negacao(trecho_n: str, evidencia_n: str) -> bool:
+    idx = evidencia_n.find(trecho_n)
+    if idx < 0:
+        return False
+    antes = _palavras(evidencia_n[:idx])[-3:]
+    return not any(w in ("nao", "nunca", "sem", "nem", "jamais") for w in antes)
+
+
 def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str,
                    eh_tabela: bool, cabecalho_n: str, evidencias_n: list) -> bool:
     trecho_n = norm(trecho)
@@ -482,8 +490,9 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str,
         return False
     if AUTO_ATRIBUICAO.search(prefixo_n):
         return False
-    # Caso 1: contencao literal em evidencia da fonte (trecho com 3+ palavras)
-    if len(_palavras(trecho_n)) >= 3 and any(trecho_n in ev for ev in evidencias_n):
+    # Caso 1: contencao literal em evidencia da fonte (trecho com 3+ palavras,
+    # sem negacao colada antes do trecho na evidencia)
+    if len(_palavras(trecho_n)) >= 3 and any(_contido_sem_negacao(trecho_n, ev) for ev in evidencias_n):
         return True
     # Caso 2: veredito de teste
     if PADRAO_VEREDITO_TESTE.search(unidade_n):
