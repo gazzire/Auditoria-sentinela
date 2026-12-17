@@ -2198,6 +2198,138 @@ caso("DT3 dia da data nao vira numero solto", {
     "evidencias": [{"id": "E1", "fonte": "extrato", "leitura_atual": True, "trecho": "saldo: 20/12"}],
     "agora": AGORA}, "RETRY")
 
+# --- Portao de entrega, hook Stop, HMAC sensivel, fonte desatualizada, sugestao de ancora, relatorio ---
+import json as _json_g
+import subprocess as _sp_g
+_log_gate = Path(tempfile.mkdtemp()) / "gate.jsonl"
+_env_gate = {k: v for k, v in os.environ.items() if k != "SENTINELA_MODO"}
+_env_gate["SENTINELA_LOG"] = str(_log_gate)
+
+def _gate(texto):
+    p = _sp_g.run([sys.executable, str(RAIZ / "mcp" / "servidor.py"), "gate"], input=texto,
+                  capture_output=True, text=True, env=_env_gate)
+    return p.returncode
+
+def _registra(nome, ok):
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | {nome}")
+
+_registra("GT1 portao: acao sem prova sai com codigo 1", _gate("Fundi o PR.") == 1)
+_registra("GT2 portao: oferta passa com codigo 0", _gate("Se quiser, mando em PDF.") == 0)
+_registra("GT3 portao: entrada vazia nunca e 0", _gate("") == 3)
+_registra("GT7 portao: pacote com rascunho vazio nunca e 0", _gate('{"rascunho": ""}') == 3)
+_registra("GT8 portao: pacote com rascunho so de espacos nunca e 0", _gate('{"rascunho": "   "}') == 3)
+_registra("GT9 portao: rascunho que nao e texto nunca e 0", _gate('{"rascunho": null}') == 3)
+_pac_gate = _json_g.dumps({"pergunta": "gt4", "rascunho": "Restam 69 arquivos.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}]})
+_registra("GT4 portao: pacote com prova passa com codigo 0", _gate(_pac_gate) == 0)
+_codigos = [_gate("Problema resolvido.") for _ in range(4)]
+_registra("GT5 portao: insistir na mesma resposta chega a BLOQUEADO (codigo 2)", _codigos[-1] == 2)
+_registra("GT6 portao: uma resposta bloqueada nao trava outra resposta", _gate("Quer que eu tente de outro jeito?") == 0)
+
+def _hook(evento):
+    p = _sp_g.run([sys.executable, str(RAIZ / "adaptadores" / "claude_code_stop_hook.py")],
+                  input=_json_g.dumps(evento), capture_output=True, text=True, env=_env_gate)
+    return p.returncode, (_json_g.loads(p.stdout) if p.stdout.strip() else {})
+
+_cwd_hook = tempfile.mkdtemp()
+_rc, _out = _hook({"last_assistant_message": "Fundi o PR.", "session_id": "h1", "cwd": _cwd_hook})
+_registra("HK1 hook Stop bloqueia acao sem prova", _rc == 0 and _out.get("decision") == "block")
+_rc, _out = _hook({"last_assistant_message": "Quer que eu envie agora?", "session_id": "h2", "cwd": _cwd_hook})
+_registra("HK2 hook Stop deixa encerrar resposta permitida", _rc == 0 and _out == {})
+(Path(_cwd_hook) / ".sentinela").mkdir()
+(Path(_cwd_hook) / ".sentinela" / "pacote.json").write_text(_pac_gate, encoding="utf-8")
+_rc, _out = _hook({"last_assistant_message": "Restam 69 arquivos.", "session_id": "h3", "cwd": _cwd_hook})
+_registra("HK3 hook usa o pacote declarado quando o rascunho bate", _out == {})
+_rc, _out = _hook({"last_assistant_message": "Restam 70 arquivos.", "session_id": "h4", "cwd": _cwd_hook})
+_registra("HK4 pacote de outra resposta nao vale", _out.get("decision") == "block")
+for _ in range(3):
+    _hook({"last_assistant_message": "Backup realizado.", "session_id": "h5", "cwd": _cwd_hook})
+_rc, _out = _hook({"last_assistant_message": "Backup realizado.", "session_id": "h5", "cwd": _cwd_hook})
+_registra("HK5 hook encerra o turno no BLOQUEADO, sem girar sem fim", _out.get("continue") is False)
+_auto = [_sp_g.run([sys.executable, str(RAIZ / "adaptadores" / "claude_code_stop_hook.py"), "--autoteste"],
+                   capture_output=True, text=True, env=_env_gate).returncode for _ in range(4)]
+_registra("HK10 autoteste repetido continua OK (nao acumula tentativas)", _auto == [0, 0, 0, 0])
+
+sys.path.insert(0, str(RAIZ / "fase2"))
+import hashlib as _hl_g
+import registro as _reg_g
+with tempfile.TemporaryDirectory() as _tmp_g:
+    _reg_g.BASE = Path(_tmp_g)
+    _kid, _h1 = _reg_g._hash_sensivel("pessoa@exemplo.com")
+    _kid2, _h2 = _reg_g._hash_sensivel("pessoa@exemplo.com")
+    _registra("HM1 campo sensivel com chave: nao e SHA-256 puro e e estavel",
+              _h1 != _hl_g.sha256(b"pessoa@exemplo.com").hexdigest() and _h1 == _h2 and len(_h1) == 64)
+
+_ev_fd = [{"id": "E1", "fonte": "Planilha", "lida_em": "2026-12-17T08:00:00-03:00", "trecho": "restantes: 69"},
+          {"id": "E2", "fonte": "planilha", "lida_em": "2026-12-17T11:00:00-03:00", "trecho": "restantes: 50"}]
+caso("FD1 cita leitura antiga com leitura mais nova da mesma fonte no pacote", {
+    "pergunta": "quantos?", "rascunho": "Restam 69 arquivos.", "agora": "2026-12-17T12:00:00-03:00",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": _ev_fd}, "RETRY")
+caso("FD2 cita a leitura mais nova", {
+    "pergunta": "quantos?", "rascunho": "Restam 50 arquivos.", "agora": "2026-12-17T12:00:00-03:00",
+    "afirmacoes": [{"texto": "Restam 50 arquivos", "valor": "50", "ancora": "restantes", "classe": "A", "evidencias": ["E2"]}],
+    "evidencias": _ev_fd}, "OK")
+
+def _sugestoes(pacote):
+    return [f.get("reparo", {}).get("sugestao") for f in auditar(pacote)["falhas"] if f.get("reparo")]
+_ev_ra = [{"id": "E1", "fonte": "x", "leitura_atual": True, "trecho": "processados: 86 | restantes: 69"}]
+_registra("RA1 sem ancora: sugere a ancora coerente da fonte",
+          _sugestoes({"pergunta": "q", "rascunho": "Restam 69 arquivos.", "agora": AGORA, "evidencias": _ev_ra,
+                      "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "classe": "A", "evidencias": ["E1"]}]})
+          == ["declare a ancora 'restantes' na afirmacao"])
+_registra("RA2 nunca sugere ancora de outro sentido (restam 86 com processados: 86)",
+          not _sugestoes({"pergunta": "q", "rascunho": "Restam 86 arquivos.", "agora": AGORA, "evidencias": _ev_ra,
+                          "afirmacoes": [{"texto": "Restam 86 arquivos", "valor": "86", "classe": "A", "evidencias": ["E1"]}]}))
+_registra("RA3 nunca sugere ancora pelo radical (limite ANC-8)",
+          not _sugestoes({"pergunta": "q", "rascunho": "Restam 69 processos.", "agora": AGORA,
+                          "evidencias": [{"id": "E1", "fonte": "x", "leitura_atual": True, "trecho": "processados: 69 | total: 100"}],
+                          "afirmacoes": [{"texto": "Restam 69 processos", "valor": "69", "classe": "A", "evidencias": ["E1"]}]}))
+
+_ev_fd3 = [{"id": "E1", "fonte": "documento oficial", "lida_em": "2026-12-17T08:00:00-03:00", "trecho": "restantes: 69"},
+           {"id": "E2", "fonte": "documento oficial atualizado", "lida_em": "2026-12-17T11:00:00-03:00",
+            "trecho": "restantes: 50"}]
+caso("FD3 renomear a fonte da leitura nova nao esconde a desatualizacao", {
+    "pergunta": "quantos?", "rascunho": "Restam 69 arquivos.", "agora": "2026-12-17T12:00:00-03:00",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": _ev_fd3}, "RETRY")
+
+_rc, _out = _hook({"session_id": "h6", "cwd": _cwd_hook})
+_registra("HK6 evento sem last_assistant_message bloqueia, nunca libera em silencio", _out.get("decision") == "block")
+_dir_quebrado = Path(tempfile.mkdtemp())
+(_dir_quebrado / "adaptadores").mkdir()
+import shutil as _sh_g
+_sh_g.copy(RAIZ / "adaptadores" / "claude_code_stop_hook.py", _dir_quebrado / "adaptadores")
+_p = _sp_g.run([sys.executable, str(_dir_quebrado / "adaptadores" / "claude_code_stop_hook.py")],
+               input=_json_g.dumps({"last_assistant_message": "Fundi o PR.", "session_id": "h7"}),
+               capture_output=True, text=True, env=_env_gate)
+_registra("HK7 Sentinela que nao carrega bloqueia com aviso", '"decision": "block"' in _p.stdout)
+_p = _sp_g.run([sys.executable, str(RAIZ / "adaptadores" / "claude_code_stop_hook.py"), "--autoteste"],
+               capture_output=True, text=True, env=_env_gate)
+_registra("HK8 autoteste do hook", _p.returncode == 0 and "AUTOTESTE: OK" in _p.stdout)
+_cwd_livro = tempfile.mkdtemp()
+(Path(_cwd_livro) / ".sentinela").mkdir()
+(Path(_cwd_livro) / ".sentinela" / "pacote.json").write_text(_pac_gate, encoding="utf-8")
+(Path(_cwd_livro) / ".sentinela" / "escritas.jsonl").write_text('{"quebrado": true}\n', encoding="utf-8")
+_rc, _out = _hook({"last_assistant_message": "Restam 69 arquivos.", "session_id": "h9", "cwd": _cwd_livro})
+_registra("HK9 livro do projeto vale por padrao no hook (livro invalido bloqueia)", _out.get("decision") == "block")
+
+from datetime import datetime as _dt_r, timezone as _tz_r
+_log_rel = Path(tempfile.mkdtemp()) / "rel.jsonl"
+_agora_rel = _dt_r.now(_tz_r.utc).isoformat()
+_log_rel.write_text("\n".join(_json_g.dumps(r) for r in [
+    {"data_hora": _agora_rel, "resultado": "OK", "tentativa": 1, "regras_violadas": [], "origem": "real"},
+    {"data_hora": _agora_rel, "resultado": "BLOQUEADO", "tentativa": 4, "regras_violadas": ["FRASE-SEM-PROVA"], "origem": "real"},
+    {"data_hora": _agora_rel, "resultado": "OK", "tentativa": 1, "regras_violadas": [], "origem": "teste"}]) + "\n", encoding="utf-8")
+_rel = _sp_g.run([sys.executable, str(RAIZ / "relatorio_semanal.py")], capture_output=True, text=True,
+                 env=dict(os.environ, SENTINELA_LOG=str(_log_rel))).stdout
+_registra("RL1 relatorio mostra esgotamento, primeira tentativa e testes fora da conta",
+          "Bloqueios por esgotamento de tentativas: 1" in _rel and "Aprovadas na primeira tentativa: 1/1" in _rel
+          and "Auditorias de teste fora da conta: 1" in _rel)
+
+
 
 
 # --- Revisao unica da Muse (17/12): origem, qualificador, aspecto e rotulo ---

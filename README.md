@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->466/466<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->493/493<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento |
 
@@ -143,7 +143,7 @@ Evidencia com origem declarada fora da lista externa (agente, assistente, relato
 Ferramenta registrada sem campos de recibo fecha como executada com recibo vazio: sem identificador declarado, nao ha o que conferir no destino, e a conferencia fica so no livro.
 
 
-Campo sensivel do recibo e guardado como hash SHA-256 sem sal: valor de baixa entropia, como e-mail ou telefone, pode ser revertido por dicionario. O hash protege contra leitura direta, nao contra adivinhacao.
+Campo sensivel do recibo e guardado como HMAC-SHA256 com uma subchave derivada da chave local (nao mais SHA-256 puro): sem a chave, um dicionario de e-mails ou telefones nao reverte o valor. Limite: quem tem acesso a chave local (quem controla a maquina) consegue conferir um palpite.
 
 
 A assinatura local (HMAC-SHA256, chave gerada na maquina) detecta alteracao por quem nao tem a chave. Contra quem controla a maquina, so a ancora externa da cabeca da cadeia protege, como adaptador opcional desligado por padrao.
@@ -248,6 +248,28 @@ Tres canais, o mesmo auditor:
   afirmacao de conhecimento geral sem fonte tambem e barrada; perguntas
   sobre causa ("por que o deploy falhou?") e negacoes indiretas ("nao e
   verdade que publiquei") sao barradas (falso positivo, nunca escape).
+- **Portao de entrega:** `python3 mcp/servidor.py gate [arquivo]` (ou
+  pela entrada padrao) recebe o pacote JSON ou o texto puro da resposta,
+  audita pelo mesmo caminho do MCP e sai com codigo 0 so com OK (1
+  RETRY ou nao verificado, 2 BLOQUEADO, 3 entrada invalida). Use antes
+  de mostrar a resposta: ela so sai com 0. Exemplos desligados por
+  padrao: `adaptadores/portao_api.py` (para quem monta o agente por API)
+  e `adaptadores/claude_code_stop_hook.py` (hook Stop do Claude Code:
+  resposta reprovada faz o Claude continuar e corrigir; no BLOQUEADO o
+  turno encerra com aviso). Para afirmar fatos no hook, o agente grava o
+  pacote em `.sentinela/pacote.json` com o mesmo rascunho da resposta.
+  Hook quebrado nunca e passe livre: erro de carga, erro interno ou
+  evento sem a resposta viram bloqueio com aviso. Depois de registrar o
+  hook, confira com `python3 adaptadores/claude_code_stop_hook.py
+  --autoteste`. Se o projeto tiver o livro da fase 2 em
+  `.sentinela/escritas.jsonl`, o hook o usa por padrao.
+  Limites declarados: no Claude Code o texto ja esta na tela quando o
+  hook roda (o hook obriga a correcao, nao esconde); em aplicativo de
+  conversa sem hook, o agente ainda pode responder sem passar pelo
+  portao; sem o livro, o trecho e o horario da evidencia sao declarados
+  pelo agente (limite da 2.x), inclusive na regra de fonte
+  desatualizada, que compara a fonte pelo nome e pelo rotulo do
+  segmento.
 - **CLI:** `python3 sentinela.py pacote.json`. No repositorio, o teste
   de link vem ligado; `SENTINELA_REDE=0` desliga. A CLI aceita o
   `agora` do pacote (caminho do dono e dos testes); o MCP nao.
