@@ -1557,7 +1557,22 @@ def _frases_sem_cobertura(rascunho: str, afirmacoes: list) -> list:
         limpa = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", frase)).strip()
         if not limpa:
             continue
-        if any(d and (d in limpa or limpa in d) for d in declaradas):
+        if any(d and limpa in d for d in declaradas):
+            continue
+        coberta = [d for d in declaradas if d and d in limpa]
+        if coberta:
+            # Cobertura parcial: o que sobra da frase depois de tirar as
+            # afirmacoes declaradas tambem precisa ser forma permitida.
+            # "Restam 69 arquivos e o backup foi concluido" nao passa so
+            # porque "restam 69 arquivos" tem prova.
+            resto = limpa
+            for d in sorted(coberta, key=len, reverse=True):
+                resto = resto.replace(d, " ")
+            resto = re.sub(r"\b(e|mas|porem|alem disso|tambem)\b", " ", resto)
+            resto = re.sub(r"\s+", " ", resto).strip()
+            if not resto or _frase_permitida(resto):
+                continue
+            faltando.append(frase)
             continue
         if _frase_permitida(frase):
             continue
