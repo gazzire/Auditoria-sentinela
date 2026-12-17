@@ -24,7 +24,7 @@ import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSAO = "SENTINELA-2.2"
+VERSAO = "SENTINELA-2.3"
 BASE = Path(__file__).resolve().parent
 # O log pode ser desviado por variavel de ambiente (os testes usam isso para
 # nao contaminar a linha de base com auditorias de teste).
