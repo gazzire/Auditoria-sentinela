@@ -1479,7 +1479,10 @@ _MARCADORES_DE_FATO = re.compile(
     r"aprovado|aprovada|enviado|enviada|salvo|salva|publicado|publicada|"
     r"fiz|fizemos|fez|fizeram|pus|pusemos|tive|tivemos|teve|houve|deu|deram|dei|demos|"
     r"vim|veio|trouxe|trouxeram|disse|disseram|fui|fomos|vi|viu|li|leu|soube|quis|pude|"
-    r"estive|esteve|coube|terminado|terminada|assinado|assinada|entregue|entregues)\b"
+    r"estive|esteve|coube|terminado|terminada|assinado|assinada|entregue|entregues|"
+    # irregulares de por/repor e participios irregulares ("o arquivo pago").
+    r"repus|repusemos|repos|pos|puseram|pago|paga|pagos|pagas|aberto|aberta|abertos|abertas|"
+    r"escrito|escrita|escritos|escritas|reposto|reposta|impresso|impressa|aceito|aceita|coberto|coberta)\b"
     # quantidade por extenso afirmada ("mando os cinquenta arquivos", "o preco
     # e de cinquenta reais"); "dividir em duas etapas" descreve o plano.
     r"|\b(os|as|dos|das|nos|nas|de|e|sao|com) (dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|"
@@ -1507,6 +1510,16 @@ def _modo_fechado() -> bool:
 _ACAO_PROPRIA_NA_PERGUNTA = re.compile(r"\bja\b|\b\w+[^r\W]ei\b")
 _CONSEQUENTE_ACAO = re.compile(
     r"^(eu |te |lhe |posso |podemos |a gente )|^\w{3,}(amos|emos|imos)\b|^\w{2,}o\b(?<!\bno)(?<!\bdo)(?<!\bao)(?<!\bisso)(?<!\bisto)")
+# 1a pessoa do presente que coincide com participio ou adjetivo ("se quiser,
+# salvo o arquivo"; "eu pago a conta"). So vale como verbo logo no inicio do
+# consequente da condicional; em qualquer outra posicao continua sendo fato.
+_PRESENTE_AMBIGUO = re.compile(r"^((?:eu |te |lhe )?)(salvo|pago|valido|aceito|imprimo)\b")
+
+
+def _sem_presente_ambiguo(oracao: str) -> str:
+    return _PRESENTE_AMBIGUO.sub(r"\1", oracao, count=1)
+
+
 _CONDICIONAIS = ("se quiser", "se preferir", "se voce", "caso ", "assim que ", "quando voce")
 
 
@@ -1536,7 +1549,7 @@ def _frase_permitida(frase_n: str) -> bool:
         limpa = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", o)).strip()
         if not limpa:
             continue
-        if anterior_condicional and not _MARCADORES_DE_FATO.search(limpa) \
+        if anterior_condicional and not _MARCADORES_DE_FATO.search(_sem_presente_ambiguo(limpa)) \
                 and _CONSEQUENTE_ACAO.match(limpa):
             # So a acao oferecida em primeira pessoa ("mando em PDF",
             # "eu envio"), nunca um estado do mundo ("o site roda").

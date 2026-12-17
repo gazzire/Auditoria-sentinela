@@ -2086,6 +2086,14 @@ for _nome, _rasc, _esp in [
     ("FS7 oferta condicional passa", "Se quiser, mando em PDF.", "OK"),
     ("FS8 negacao da propria acao com pendencia passa", "Nao fiz o deploy: falta a sua aprovacao.", "OK"),
     ("FS9 pergunta e reconhecimento passam", "Entendi. Quer que eu envie agora?", "OK"),
+    ("GV1 preterito irregular de repor", "Sabia que repus o arquivo?", "RETRY"),
+    ("GV2 preterito irregular de por na terceira pessoa", "Sabia que o cliente repôs o contrato?", "RETRY"),
+    ("GV3 participio irregular como adjetivo (pago)", "Vou te mandar o boleto pago.", "RETRY"),
+    ("GV4 participio irregular como adjetivo (aberto)", "Posso te passar o PR aberto?", "RETRY"),
+    ("GV5 participio irregular como adjetivo (escrito)", "Vou te mandar o contrato escrito.", "RETRY"),
+    ("GV6 presente ambiguo na oferta condicional passa", "Se quiser, salvo o arquivo.", "OK"),
+    ("GV7 presente ambiguo depois de eu passa", "Assim que voce aprovar, eu valido a planilha.", "OK"),
+    ("GV8 presente ambiguo fora do inicio continua fato", "Se quiser, mando o boleto pago.", "RETRY"),
 ]:
     caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
 caso("FS10 frase coberta por afirmacao declarada com prova passa", {

@@ -25,5 +25,7 @@ jobs:
         run: python3 benchmark/benchmark.py
       - name: Benchmark de uso real no modo fechado (falha se houver escape)
         run: python3 benchmark/uso_real.py
+      - name: Gerador de variacoes por familia no modo fechado (falha se houver escape)
+        run: python3 benchmark/gerador_variacoes.py
       - name: Invariantes do ESCOPO (I1, I2, I3) e CASO-015, repositorio inteiro
         run: python3 fase2/testes_invariantes.py --repo

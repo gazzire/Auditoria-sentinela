@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->438/438<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->446/446<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento |
 
@@ -180,6 +180,23 @@ Encontrou um caso em que a Sentinela aprova algo errado? Abra uma issue com o pa
 
 Projeto de portfólio de André Luiz Gazire Maia ([GAZIRE.inc](https://github.com/gazzire)). Licença [MIT](LICENSE).
 
+## Lista de "pronto"
+
+Um PR só é apresentado para fusão quando tudo isto foi conferido na execução, nunca de memória:
+
+- [ ] Invariantes I1, I2 e I3 conferidas (`python3 fase2/testes_invariantes.py --repo`).
+- [ ] Cada teste novo falha no código anterior (prova de que testa algo).
+- [ ] Regressão e fase 2 passando (`testes_regressao.py`, `fase2/testes_fase2.py`).
+- [ ] Benchmark sintético sem escape novo (`benchmark/benchmark.py`).
+- [ ] Uso real sem escape (`benchmark/uso_real.py`).
+- [ ] Gerador de variações sem escape (`benchmark/gerador_variacoes.py`).
+- [ ] Conjunto escondido do revisor sem escape (roda só no fim, contra o código já corrigido).
+- [ ] README e números batendo com a execução.
+- [ ] CI completo verde e `guarda-lista: success`.
+- [ ] Quem escreveu não aprova: a fusão é do dono.
+
+Alarme falso não abre nova rodada de revisão: vira limite declarado. Nova rodada só por escape.
+
 ## Guarda da lista de escapes conhecidos
 
 O workflow `guarda-lista.yml` roda depois do workflow de testes
@@ -214,6 +231,8 @@ Tres canais, o mesmo auditor:
   contrario, falha `FRASE-SEM-PROVA`. Em vez de listar verbos proibidos
   (lista sempre incompleta), a regra enumera as formas permitidas.
   `SENTINELA_MODO=aberto` no servidor desliga; o pacote nao decide.
+  Gerador de variacoes: `python3 benchmark/gerador_variacoes.py` (6914 frases
+  combinadas por familia; escape 0/5154, falso positivo 0/1760).
   Benchmark proprio: `python3 benchmark/uso_real.py` (190 respostas no
   jeito que um agente escreve; reprova com qualquer escape).
   Pergunta que pressupoe fato ("sabia que o cliente pagou?", "o
