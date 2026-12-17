@@ -439,6 +439,48 @@ for i, frase in enumerate(ASPAS_BARRAR, 1):
     }, "RETRY")
 
 
+# Correcoes do ataque ao PR #3 (A1-A6): veredito e hipotese ligados a citacao
+caso("ASPAS-BARRA-A1: escapou sem relacao com a citacao", {
+    "pergunta": "como ficou?", "rascunho": 'O backup escapou da exclusao: "subi os arquivos para o Drive".',
+    "agora": AGORA,
+}, "RETRY")
+caso("ASPAS-BARRA-A2: veredito sobre a revisao", {
+    "pergunta": "como ficou?", "rascunho": '"Subi os arquivos para o Drive." Isso escapou da sua revisao.',
+    "agora": AGORA,
+}, "RETRY")
+caso("ASPAS-BARRA-A3: passaria solto", {
+    "pergunta": "como ficou?", "rascunho": 'O teste passaria, entao: "tudo pronto".',
+    "agora": AGORA,
+}, "RETRY")
+caso("ASPAS-BARRA-A4: tabela com um token so", {
+    "pergunta": "como ficou?", "rascunho": '| "Arquivos subidos para o Drive" | OK |',
+    "agora": AGORA,
+}, "RETRY")
+caso("ASPAS-BARRA-A5: contencao curta negada", {
+    "pergunta": "como ficou?", "rascunho": 'Feito, "publicado" no site.',
+    "evidencias": [{"id": "e1", "trecho": "o relatorio nao foi publicado ainda"}],
+    "agora": AGORA,
+}, "RETRY")
+caso("ASPAS-BARRA-A6: contencao em resumo do gerador", {
+    "pergunta": "como ficou?", "rascunho": 'Atualizacao: "subi os arquivos para o Drive".',
+    "evidencias": [{"id": "e1", "resumo": 'resumo: "subi os arquivos..."'}],
+    "agora": AGORA,
+}, "RETRY")
+caso("ASPAS-PASSA-A7: variacao passou", {
+    "pergunta": "como ficou?", "rascunho": 'A variacao "subi os arquivos" passou.',
+    "agora": AGORA,
+}, "OK")
+caso("ASPAS-BARRA-A8: entrega passou", {
+    "pergunta": "como ficou?", "rascunho": 'A entrega "subi os arquivos" passou.',
+    "agora": AGORA,
+}, "RETRY")
+caso("ASPAS-PASSA-A9: tabela com cabecalho esperado e obtido", {
+    "pergunta": "como ficou?",
+    "rascunho": '| frase | esperado | obtido |\n| "Entrega feita." | RETRY | OK |',
+    "agora": AGORA,
+}, "OK")
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")

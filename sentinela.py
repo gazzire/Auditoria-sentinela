@@ -384,31 +384,35 @@ def avaliar_calculo(afirmacao: dict) -> tuple[bool, str]:
 
 # --- Citacao entre aspas (issue #2): imunidade por origem e funcao, nunca por pontuacao ---
 TOKENS_RESULTADO = r"(?:ok|retry|bloqueado|nao verificado)"
-PADRAO_VEREDITO = re.compile(
+# Veredito em forma de teste: pode estar em qualquer lugar da unidade
+PADRAO_VEREDITO_TESTE = re.compile(
     r"\besperado\s+" + TOKENS_RESULTADO + r"\b"
     r"|\bobtido\s+" + TOKENS_RESULTADO + r"\b"
-    r"|\bescapou\b|\bfoi barrad[oa]\b|\bdeveria ser barrad[oa]\b"
-    r"|\bdeveria ter sido barrad[oa]\b|\bpassou como\b|\bfalhou como\b"
 )
-PADRAO_HIPOTESE = re.compile(
-    r"\buma frase como\b|\bfrase como\b|\bimagine\b|\bse\b[^.]{0,60}\b(?:escaparia|passaria|barraria|fosse|estivesse)\b"
-    r"|\bcaso\b[^.]{0,60}\b(?:escaparia|passaria|fosse|estivesse)\b|\bescaparia\b|\bpassaria\b"
-)
+# Verbo de veredito: so vale colado a citacao (ver _veredito_colado)
+VERBOS_VEREDITO = ("escapou", "foi barrada", "foi barrado", "deveria ser barrada",
+                   "deveria ser barrado", "deveria ter sido barrada", "passou como",
+                   "falhou como")
+SUBSTANTIVOS_TESTE = ("variacao", "frase", "caso", "teste", "escape", "cenario", "exemplo de teste")
+# Hipotese: marcador precisa governar a citacao (antes dela, perto)
+MARCADORES_HIPOTESE = ("uma frase como", "frase como", "imagine", "suponha")
 ANCORAS_TEMPORAIS = ("hoje", "ontem", "agora", "aconteceu", "foi a entrega", "acabou de acontecer")
 LINHAS_STATUS = ("status:", "resultado:", "entrega:", "feito:")
 AUTO_ATRIBUICAO = re.compile(r"\beu disse\b|\beu afirmei\b|\beu escrevi\b|\bdisse eu\b")
 
 
 def _unidades_relatorio(texto: str) -> list:
-    """Unidades do relatorio: linha de tabela, item de lista (ate linha em branco
-    ou proximo item) ou frase."""
+    """Unidades do relatorio: (texto, eh_tabela, cabecalho_tabela)."""
     unidades = []
     linhas = texto.splitlines()
     i = 0
+    cabecalho = ""
     while i < len(linhas):
         linha = linhas[i]
         if linha.strip().startswith("|"):
-            unidades.append(linha)
+            if not cabecalho:
+                cabecalho = norm(linha)
+            unidades.append((linha, True, cabecalho))
             i += 1
         elif re.match(r"\s*(?:[-*]|\d+\.)\s", linha):
             bloco = [linha]
@@ -416,24 +420,60 @@ def _unidades_relatorio(texto: str) -> list:
             while i < len(linhas) and linhas[i].strip() and not re.match(r"\s*(?:[-*]|\d+\.)\s", linhas[i]):
                 bloco.append(linhas[i])
                 i += 1
-            unidades.append("\n".join(bloco))
+            unidades.append(("\n".join(bloco), False, ""))
         else:
             frases = [f for f in re.split(r'(?<=[.!?])\s+|(?<=[.!?]["\u201d\'])\s+', linha) if f.strip()]
             j = 0
             while j < len(frases):
                 unidade = frases[j]
-                # Frase de veredito logo apos a citacao pertence a mesma unidade
-                # do relatorio (a pontuacao dentro ou fora das aspas nao muda a funcao)
-                if j + 1 < len(frases) and PADRAO_VEREDITO.search(norm(frases[j + 1])) and len(frases[j + 1]) < 80:
+                # Frase de veredito de teste logo apos a citacao pertence a
+                # mesma unidade (a pontuacao dentro ou fora das aspas nao muda a funcao)
+                if j + 1 < len(frases) and PADRAO_VEREDITO_TESTE.search(norm(frases[j + 1])) and len(frases[j + 1]) < 80:
                     unidade = unidade + " " + frases[j + 1]
                     j += 1
-                unidades.append(unidade)
+                unidades.append((unidade, False, ""))
                 j += 1
             i += 1
     return unidades
 
 
-def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, evidencias_n: list) -> bool:
+def _palavras(texto_n: str) -> list:
+    return [w for w in re.split(r"[^a-z0-9]+", texto_n) if w]
+
+
+def _veredito_colado(prefixo_n: str, sufixo_n: str) -> bool:
+    """Verbo de veredito aplicado a citacao: ate 3 palavras depois do
+    fechamento das aspas, ou citacao como sujeito de substantivo de teste."""
+    palavras_depois = _palavras(sufixo_n)[:4]
+    janela = " ".join(palavras_depois)
+    for verbo in VERBOS_VEREDITO:
+        if janela.startswith(verbo) or (" " + verbo) in (" " + janela):
+            if janela.find(verbo) <= len(" ".join(palavras_depois[:3])):
+                return True
+    # "a variacao 'X' passou": substantivo de teste antes, verbo colado depois
+    if palavras_depois and palavras_depois[0] == "passou":
+        if any(s in prefixo_n for s in SUBSTANTIVOS_TESTE):
+            return True
+    if any(s in prefixo_n for s in SUBSTANTIVOS_TESTE):
+        for verbo in VERBOS_VEREDITO:
+            if janela.startswith(verbo):
+                return True
+    return False
+
+
+def _hipotese_governa(prefixo_n: str) -> bool:
+    """Marcador de hipotese antes da citacao, a ate 8 palavras de distancia."""
+    palavras_antes = _palavras(prefixo_n)
+    janela = " ".join(palavras_antes[-8:])
+    if any(m in janela for m in MARCADORES_HIPOTESE):
+        return True
+    if re.search(r"\b(?:se|caso)\b[^.]{0,40}$", " ".join(palavras_antes[-6:])):
+        return True
+    return False
+
+
+def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str,
+                   eh_tabela: bool, cabecalho_n: str, evidencias_n: list) -> bool:
     trecho_n = norm(trecho)
     if not trecho_n:
         return False
@@ -442,16 +482,22 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, evidencias_n: li
         return False
     if AUTO_ATRIBUICAO.search(prefixo_n):
         return False
-    # Caso 1: contencao literal em evidencia
-    if any(trecho_n in ev for ev in evidencias_n):
+    # Caso 1: contencao literal em evidencia da fonte (trecho com 3+ palavras)
+    if len(_palavras(trecho_n)) >= 3 and any(trecho_n in ev for ev in evidencias_n):
         return True
-    # Caso 2: veredito de teste na mesma unidade (ancora temporal nao cancela)
-    if PADRAO_VEREDITO.search(unidade_n):
+    # Caso 2: veredito de teste
+    if PADRAO_VEREDITO_TESTE.search(unidade_n):
         return True
-    if unidade_n.strip().startswith("|") and re.search(r"\b" + TOKENS_RESULTADO + r"\b", unidade_n):
+    if eh_tabela:
+        tokens = re.findall(r"\b" + TOKENS_RESULTADO + r"\b", unidade_n)
+        if len(tokens) >= 2:
+            return True
+        if "esperado" in cabecalho_n and "obtido" in cabecalho_n and tokens:
+            return True
+    if _veredito_colado(prefixo_n, sufixo_n):
         return True
-    # Caso 3: hipotese explicita sem ancora temporal real
-    if PADRAO_HIPOTESE.search(unidade_n) and not any(a in unidade_n for a in ANCORAS_TEMPORAIS):
+    # Caso 3: hipotese que governa a citacao, sem ancora temporal real
+    if _hipotese_governa(prefixo_n) and not any(a in unidade_n for a in ANCORAS_TEMPORAIS):
         return True
     return False
 
@@ -459,26 +505,25 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, evidencias_n: li
 def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
     """Remove trechos entre aspas imunes (issue #2). O resto continua auditado.
     Crase e bloco de codigo nao dao imunidade: as crases sao removidas e o
-    conteudo permanece."""
+    conteudo permanece. Contencao so vale em campos da fonte (trecho, conteudo),
+    nunca em resumo ou texto escritos pelo gerador."""
     evidencias_n = []
     for e in evidencias or []:
-        for campo in ("trecho", "texto", "conteudo", "resumo"):
+        for campo in ("trecho", "conteudo"):
             if e.get(campo):
                 evidencias_n.append(norm(str(e[campo])))
-    unidades = _unidades_relatorio(rascunho)
     resultado = rascunho
-    # Trabalha unidade a unidade, substituindo no texto completo
-    for unidade in unidades:
+    for unidade, eh_tabela, cabecalho_n in _unidades_relatorio(rascunho):
         unidade_n = norm(unidade)
         nova = unidade
         for m in re.finditer(r'"([^"]{2,})"|' + "'([^']{2,})'" + r'|\u201c([^\u201d]{2,})\u201d', unidade):
             trecho = next(g for g in m.groups() if g is not None)
             prefixo_n = norm(unidade[: m.start()])
-            if _citacao_imune(trecho, unidade_n, prefixo_n, evidencias_n):
+            sufixo_n = norm(unidade[m.end():])
+            if _citacao_imune(trecho, unidade_n, prefixo_n, sufixo_n, eh_tabela, cabecalho_n, evidencias_n):
                 nova = nova.replace(m.group(0), " ", 1)
         if nova != unidade:
             resultado = resultado.replace(unidade, nova, 1)
-    # Crases nao protegem: remove as crases, mantem o conteudo
     resultado = resultado.replace("`", "")
     return resultado
 

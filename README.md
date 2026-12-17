@@ -1,54 +1,167 @@
 # Auditoria Sentinela
 
-[![Python](https://img.shields.io/badge/Python-puro%2C%20sem%20dependencias-blue)]()
-[![Testes](https://img.shields.io/badge/testes-211%2F211%20aprovados-brightgreen)]()
-[![Licenca](https://img.shields.io/badge/licenca-MIT-lightgrey)]()
+[![testes](https://github.com/gazzire/auditoria-sentinela/actions/workflows/testes.yml/badge.svg)](https://github.com/gazzire/auditoria-sentinela/actions/workflows/testes.yml)
+[![Python](https://img.shields.io/badge/Python-3.10%2B%2C%20sem%20dependencias-blue)](#instalação)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey)](LICENSE)
 
 > O agente disse que fez. A Sentinela pede a prova.
 
-**Estado do projeto:** implementado: 2.2 (auditor em Python, familias de erro cobertas por ataque adversarial, contagem de testes gerada pela execucao) | desenhado e aprovado pelo dono: 3.0 | implantacao: fase 1, medicao, em andamento. Desenho nao e implementacao: o que roda hoje e a 2.2.
+Um auditor independente para respostas de agentes de IA. Antes de uma resposta com números, datas, preços, links, listas ou anúncio de ação chegar ao usuário, a Sentinela confere o rascunho contra regras fixas e devolve **OK**, **RETRY**, **BLOQUEADO** ou **NÃO VERIFICADO**.
 
-Projeto de portfolio de Andre Luiz Gazire Maia (GAZIRE.inc): um auditor independente de respostas para agentes de IA, nascido de erros reais de um assistente pessoal e refinado em conversa entre IAs com papeis divergentes.
+*In English:* an independent, dependency-free Python auditor that checks an AI agent's draft answer against declared evidence and authorizations before it reaches the user. It catches unsupported numbers, wrong list sizes, actions taken without an order, stale evidence used as current, broken links and inflated certainty.
 
-Auditor independente de respostas para agentes de IA. Antes de uma resposta com fatos, numeros, datas, precos, links, listas ou anuncios de acao ser entregue, a Sentinela confere o rascunho contra regras fixas e devolve OK, RETRY, BLOQUEADO ou NAO VERIFICADO.
+## Estado do projeto
 
-Principio central: compreender antes de responder; comprovar antes de afirmar; auditar antes de liberar. Objetivo final: impedir que uma resposta incorreta seja apresentada como correta.
+| | |
+|---|---|
+| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->220/220<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
+| **Implantação** | fase 1 da 3.0 (medição) |
 
-## Como funciona
+Desenho não é implementação: o que roda hoje é a 2.2.
 
-1. O agente monta um pacote JSON com a pergunta, o rascunho, as afirmacoes verificaveis, as evidencias (fonte, hora de leitura, trecho, classe) e o livro de autorizacoes.
-2. A Sentinela extrai numeros, datas, precos, links e verbos de acao do rascunho por conta propria e cruza com o pacote declarado. Afirmacao presente no texto e ausente do pacote gera RETRY.
-3. Regras aplicadas: escopo e quantidade exatos; matriz afirmacao e evidencia com hierarquia fixa A a F; validade temporal (condicao atual exige leitura atual); calculos refeitos; links testados ate o destino final; autorizacao com escopo e consumo unico; certeza controlada por classe; assuntos fechados com excecoes; comunicacao sem travessao longo e sem desculpa de abertura; retry com alteracao obrigatoria, no maximo 3 ciclos.
-4. Falha do auditor gera BLOQUEADO ou NAO VERIFICADO, nunca aprovacao. Cada auditoria gera um registro em log JSONL sem dados pessoais e sem o texto do rascunho.
+## Por que existe
 
-## Classes de evidencia
+Agentes de IA erram de três jeitos caros:
 
-- A: fonte primaria consultada nesta execucao.
-- B: fonte secundaria confiavel consultada nesta execucao.
-- C: declaracao direta do usuario.
-- D: informacao historica ou memoria. Sustenta fato historico com data declarada, nunca condicao atual sozinha.
-- E: resultado derivado, com operandos, formula e validacao.
-- F: hipotese ou nao confirmado. Nunca apresentado como fato.
+1. **Afirmam sem prova**: um número lido de um relatório interno em vez da fonte real.
+2. **Agem sem ordem**: uma pergunta conceitual vira código, uma conversa vira envio de arquivos.
+3. **Entregam sem testar**: "pronto e testado" com base só no relato de quem construiu.
 
-## Uso
+A Sentinela nasceu de erros reais de um assistente pessoal. Cada erro corrigido pelo dono virou regra e teste.
 
-```
-python3 sentinela.py pacote.json
+## Instalação
+
+Não há dependências. Basta Python 3.10 ou mais novo.
+
+```bash
+git clone https://github.com/gazzire/auditoria-sentinela.git
+cd auditoria-sentinela
 python3 testes_regressao.py
+```
+
+## Uso em 1 minuto
+
+```bash
+python3 sentinela.py exemplos/pacote_aprovado.json    # RESULTADO: OK
+python3 sentinela.py exemplos/pacote_reprovado.json   # RESULTADO: RETRY
+```
+
+O segundo exemplo é reprovado por dois motivos: o rascunho diz "restam 86" quando a evidência sustenta 69, e anuncia um envio ao Drive que ninguém autorizou.
+
+Código de saída: `0` quando o resultado é OK, `1` em qualquer outro resultado ou falha do auditor, `2` em uso incorreto. Isso permite usar a Sentinela como portão num script.
+
+### Uso como biblioteca
+
+```python
+from sentinela import auditar
+
+resultado = auditar(pacote)        # pacote é um dict, mesmo formato do JSON
+if resultado["estado"] != "OK":
+    print(resultado["texto"])      # motivo, trecho e correção necessária
+```
+
+## O pacote de auditoria
+
+O agente monta um JSON com o rascunho e tudo o que declara como prova:
+
+| Campo | O que é |
+|---|---|
+| `pergunta` | A pergunta do usuário. Se ela pede uma quantidade (por exemplo, "me lista 3") e o rascunho é uma lista numerada, a quantidade é conferida. |
+| `rascunho` | O texto que o agente pretende entregar. |
+| `afirmacoes` | Lista de afirmações verificáveis: `texto`, `valor`, `classe` (A a F), `tipo` (`condicao_atual` ou `historico`), `evidencias` (ids). Para cálculos (classe E): `formula`, `operandos`, `resultado`. |
+| `evidencias` | Lista de leituras: `id`, `fonte`, `leitura_atual` (true se lida nesta execução), `trecho`, `origem` (`dono` quando é uma mensagem do próprio usuário). |
+| `autorizacoes` | Livro de autorizações: `acao`, `confirmado` (o sistema confirmou o resultado), `origem` (`dono` ou `palavras_do_dono`; qualquer outra, ou ausente, não autoriza). |
+| `textos_links` | Opcional: `{url: texto esperado na página}` para conferir o destino final. |
+| `tentativa`, `versoes_anteriores` | Controle de retry: no máximo 3 ciclos, e a mesma falha duas vezes bloqueia. |
+
+## O que a Sentinela confere
+
+| Regra | Reprova quando |
+|---|---|
+| Extração independente | Um número ou preço aparece no rascunho sem afirmação declarada com valor exatamente igual. |
+| Matriz de evidência | Uma afirmação classe A ou B não aponta evidência, ou aponta uma que não existe. |
+| Validade temporal | Uma condição atual é sustentada por leitura antiga. |
+| Cálculo | A conta refeita com avaliador seguro (sem `eval`) não bate com o resultado declarado. |
+| Escopo e quantidade | A lista entregue tem mais ou menos itens do que o pedido. |
+| Autorização | Uma ação anunciada ("criei", "subi", "publiquei", "fiz push"...) não tem autorização do dono, ou não foi confirmada pelo sistema. Texto colado de outra fonte nunca autoriza. |
+| Status inflado | "Aprovado pelo dono", "você aprovou", "seu aval", "ficou aprovado" sem uma evidência cuja origem é o dono. |
+| Certeza | "Com certeza", "comprovado" e afins sem evidência classe A ou B. |
+| Conclusão sem prova | "Está tudo pronto", "pronto e testado", "zero erros" sem evidência classe A ou B (por exemplo, um teste executado). |
+| Assuntos fechados | Um tema que o usuário mandou esquecer aparece sem exceção autorizada. |
+| Links | O link não chega a um destino final válido, ou o destino não corresponde ao texto anunciado. |
+| Comunicação | Travessão longo, ou resposta que começa com desculpa. |
+
+Falha do próprio auditor nunca vira aprovação: arquivo ilegível ou erro técnico resultam em BLOQUEADO ou NÃO VERIFICADO.
+
+## Classes de evidência (2.2)
+
+- **A**: fonte primária consultada nesta execução.
+- **B**: fonte secundária confiável consultada nesta execução.
+- **C**: declaração direta do usuário.
+- **D**: informação histórica ou memória. Sustenta fato histórico com data, nunca condição atual sozinha.
+- **E**: resultado derivado, com operandos e fórmula refeita.
+- **F**: hipótese. Nunca apresentada como fato.
+
+A 3.0 muda quem atribui a classe: o gravador, nunca o gerador. Veja o desenho.
+
+## Assuntos fechados
+
+Copie o modelo e adapte:
+
+```bash
+cp assuntos_fechados.exemplo.json assuntos_fechados.json
+```
+
+O arquivo real fica fora do Git (`.gitignore`), porque costuma conter temas pessoais.
+
+## Log e relatório semanal
+
+Cada auditoria grava uma linha em `auditorias.jsonl`, sem o texto do rascunho e sem dados pessoais. Cada registro leva `origem`: `real` ou `teste`.
+
+```bash
 python3 relatorio_semanal.py
 ```
 
-Sem dependencias externas: Python puro, biblioteca padrao apenas.
+O relatório conta só auditorias reais. A métrica principal são as correções do usuário por semana (`correcoes_usuario.jsonl`): quantas vezes ele precisou segurar a linha.
+
+Variáveis de ambiente:
+
+- `SENTINELA_LOG`: caminho alternativo para o log. Os testes usam isso para nunca contaminar a linha de base.
+- `SENTINELA_TESTE=1`: marca as auditorias como teste.
 
 ## Limites honestos
 
-- A Sentinela audita texto e evidencias declaradas. Nao executa a construcao nem testa o produto entregue.
-- Depende das evidencias que o gerador entrega; a extracao independente reduz, mas nao elimina, evidencia fraca bem declarada.
-- Roda quando o agente a chama. Nao e um portao da plataforma.
-- A aprovacao nos testes demonstra o comportamento nos casos testados, nao garantia de ausencia de erros.
+- A 2.2 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
+- Depende das evidências que o gerador declara. A extração independente reduz, mas não elimina, evidência fraca bem declarada. A 3.0 foi desenhada para fechar esse furo.
+- Roda quando o agente a chama. Não é um portão da plataforma.
+- A detecção de ações e de status é por famílias de padrões em português, com guardas para pergunta, negação e pendência. Paráfrases fora das famílias escapam; isso é papel do divergente da 3.0.
+- Citação entre aspas tem imunidade por origem e função, nunca por pontuação: o trecho citado só escapa das regras de ação, status e conclusão se estiver contido numa evidência da fonte, se houver veredito de teste ligado a ele ou hipótese que o governe. Na 2.x, até o trecho de evidência é declarado pelo gerador, então a contenção prova consistência com a evidência declarada, não leitura real. Na 3.0, quem fecha isso é o gravador.
+- Passar nos testes demonstra o comportamento nos casos testados, não ausência de erros.
 
-## Desenho 3.0 (aprovado pelo dono em 2026-12-17)
+## Desenho 3.0
 
-O desenho completo esta em [SENTINELA-3.0.md](SENTINELA-3.0.md), refinado em rodadas entre duas IAs com papeis convergente e divergente: tres portais (entrada com contrato e eco de ordem em camadas, meio com gravador, livro de escritas e verificador fatorizado, saida com resposta montada por slots e selo de bloco), registro unico, arquivo de politica do dono, testes de construcao com executor e testador do caos, medicao pelas correcoes do dono e criterios de sucesso definidos antes de cada fase. A implantacao comeca pela fase 1, a medicao.
+O desenho completo está em [SENTINELA-3.0.md](SENTINELA-3.0.md): três portais (entrada com contrato e eco de ordem, meio com gravador e livro de escritas, saída com resposta montada por slots), registro único, arquivo de política do dono, testes de construção, medição pelas correções do usuário e critérios de sucesso por fase.
 
-Licenca: MIT.
+Ele foi refinado em rodadas entre duas IAs com papéis convergente e divergente, com o dono como decisor. O registro está em [docs/rodadas](docs/rodadas/).
+
+## Estrutura
+
+```
+sentinela.py                    auditor (2.2)
+testes_regressao.py             testes; --readme atualiza a contagem acima
+relatorio_semanal.py            relatório a partir do log real
+assuntos_fechados.exemplo.json  modelo da lista de temas bloqueados
+exemplos/                       pacotes de exemplo
+SENTINELA-3.0.md                desenho da próxima versão
+docs/rodadas/                   histórico do desenho
+CHANGELOG.md                    histórico de versões
+```
+
+## Contribuindo
+
+Encontrou um caso em que a Sentinela aprova algo errado? Abra uma issue com o pacote JSON mínimo que reproduz o erro. Toda correção entra junto com um teste de regressão.
+
+## Autor e licença
+
+Projeto de portfólio de André Luiz Gazire Maia ([GAZIRE.inc](https://github.com/gazzire)). Licença [MIT](LICENSE).
