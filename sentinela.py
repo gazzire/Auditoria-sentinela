@@ -1825,6 +1825,9 @@ def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_
         # Chave da pergunta normalizada (hash, sem o texto): o MCP conta
         # tentativas por ela no log, numa janela de tempo.
         "chave": chave_pergunta(pacote.get("pergunta", "")),
+        # O agora declarado pelo chamador, so como informacao (o MCP
+        # sobrescreve o agora com o relogio do servidor).
+        "agora_declarado": pacote.get("agora_declarado", ""),
         "versao": VERSAO,
         "data_hora": agora,
         "resultado": estado,
