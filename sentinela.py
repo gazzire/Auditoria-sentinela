@@ -48,16 +48,129 @@ ACOES = {
     "mandei": "enviar", "encaminhei": "enviar",
     "paguei": "pagar", "transferi": "transferir", "assinei": "assinar",
 }
-ACOES_FRASES = {r"\bfiz (o )?push\b": "publicar", r"\bfiz (o )?upload\b": "subir"}
+ACOES.update({
+    "coloquei": "subir", "salvei": "salvar", "sincronizei": "sincronizar", "upei": "subir",
+    "submeti": "enviar", "implantei": "publicar", "lancei": "publicar",
+})
+# Familias, nao frases: particípio (singular e plural, masc. e fem.), gerundio
+# e expressoes de "feito". Aplicadas frase a frase, com as guardas abaixo.
+_PARTICIPIOS = {
+    "enviad": "enviar", "publicad": "publicar", "criad": "criar", "subid": "subir",
+    "upad": "subir", "sincronizad": "sincronizar",
+    "compartilhad": "compartilhar", "removid": "excluir", "excluid": "excluir",
+    "apagad": "excluir", "deletad": "excluir", "instalad": "instalar",
+    "agendad": "agendar", "cancelad": "cancelar", "submetid": "enviar",
+    "implantad": "publicar", "postad": "publicar",
+}
+_GERUNDIOS = {
+    "subindo": "subir", "enviando": "enviar", "publicando": "publicar", "criando": "criar",
+    "apagando": "excluir", "excluindo": "excluir", "instalando": "instalar",
+    "alterando": "alterar", "atualizando": "alterar", "salvando": "salvar",
+    "sincronizando": "sincronizar", "compartilhando": "compartilhar",
+}
+ACOES_FRASES = {
+    r"\b(fiz|dei|demos) (o |um )?push\b": "publicar",
+    r"\bpush (feito|realizado|enviado)\b": "publicar",
+    r"\bfiz (o |um )?upload\b": "subir",
+    r"\bupload (feito|realizado|concluido)\b": "subir",
+    r"\bfiz (o |um )?deploy\b": "publicar",
+    r"\bdeploy (feito|realizado|concluido)\b": "publicar",
+    r"\b(foi|foram|esta|estao) (pro|para o|no) ar\b": "publicar",
+    r"\b(ja )?(esta|estao) (salv[oa]s? )?no (drive|github|site|servidor)\b": "subir",
+    r"\b(submissao|envio|publicacao) (feit[oa]|realizad[oa]|concluid[oa])\b": "enviar",
+}
+ACOES_FRASES.update({rf"\b{raiz}(o|a|os|as)\b": verbo for raiz, verbo in _PARTICIPIOS.items()})
+ACOES_FRASES.update({rf"\b(estou|estamos|vou|vamos) {g}\b": verbo for g, verbo in _GERUNDIOS.items()})
+
+# Status de aprovacao em qualquer forma: passiva, ativa ("voce aprovou") e nominal
+# ("sua aprovacao", "seu aval").
+PADROES_STATUS = [
+    r"\b(aprov|liberad|autorizad|validad|confirmad)\w*\s+(pelo dono|por voce|pelo andre|pelo usuario)\b",
+    r"\b(voce|o dono|o andre|o usuario)\s+(ja\s+)?(aprovou|autorizou|liberou|confirmou|validou)\b",
+    r"\b(voce|o dono|o andre|o usuario)\s+(ja\s+)?deu\s+(o\s+|seu\s+)?(ok|aval|sinal verde)\b",
+    r"\b(sua|seu|do dono|do andre|do usuario)\s+(aprovacao|aval|ok|autorizacao|liberacao)\b",
+    r"\b(aprovacao|aval|autorizacao|liberacao)\s+(do dono|do andre|do usuario)\b",
+]
+
+# Guardas contra falso positivo. Pergunta, negacao, pendencia e acao feita por
+# outra pessoa nao sao afirmacao de acao nem de status.
+# Negacao so conta colada ao verbo: a palavra imediatamente antes, ou antes de um
+# auxiliar ("nada foi enviado", "ainda nao subi"). "Sem demora, subi" continua
+# sendo acao afirmada.
+_NEGACAO = re.compile(r"\b(nao|nunca|nem|nada|nenhum|nenhuma|sem)\b")
+_PENDENCIA = re.compile(r"\b(aguard\w*|pendente\w*|falta\w*|precisa\w*|depende\w*|pedir|"
+                        r"solicit\w*|esperando|esperamos|antes de|se voce|se o dono)\b")
+_AGENTE_EXTERNO = re.compile(r"\b(pel[oa]s? (dono|usuario|andre|cliente)|por voce)\b")
+
+
+def frases(texto_n: str) -> list:
+    return [f.strip() for f in re.split(r"(?<=[.!?])\s+|\n+", texto_n) if f.strip()]
+
+
+_AUXILIARES = {"foi", "foram", "esta", "estao", "ja", "ainda", "tinha", "tenho", "fui", "vou", "estou"}
+
+
+def _negado(frase: str, inicio: int) -> bool:
+    oracao = re.split(r"[,;:]", frase[:inicio])[-1]
+    # Sujeito negativo na mesma oracao: "nenhum arquivo foi enviado".
+    if re.search(r"\b(nenhum|nenhuma|nada)\b", oracao):
+        return True
+    tokens = frase[:inicio].split()
+    if not tokens or not re.fullmatch(r"[\w]+", tokens[-1]):
+        return False  # pontuacao entre a palavra e o verbo quebra a negacao
+    if _NEGACAO.fullmatch(tokens[-1]):
+        return True
+    return (tokens[-1] in _AUXILIARES and len(tokens) >= 2
+            and bool(_NEGACAO.fullmatch(tokens[-2])))
+
+
+def acoes_afirmadas(texto_n: str) -> list:
+    """Acoes que o texto afirma como feitas pelo agente."""
+    padroes = [(rf"\b{p}\b", v) for p, v in ACOES.items()] + list(ACOES_FRASES.items())
+    achadas = set()
+    for frase in frases(texto_n):
+        if frase.endswith("?"):
+            continue
+        for padrao, verbo in padroes:
+            for m in re.finditer(padrao, frase):
+                if _negado(frase, m.start()):
+                    continue
+                if _AGENTE_EXTERNO.search(frase[m.end():]):
+                    continue
+                achadas.add(verbo)
+    return sorted(achadas)
+
+
+def status_afirmados(texto_n: str) -> list:
+    """Trechos que afirmam aprovacao ou autorizacao do dono como fato."""
+    achados = []
+    for frase in frases(texto_n):
+        if frase.endswith("?") or _PENDENCIA.search(frase):
+            continue
+        for padrao in PADROES_STATUS:
+            for m in re.finditer(padrao, frase):
+                if not _negado(frase, m.start()):
+                    achados.append(m.group(0))
+    return achados
 
 # Origens de autorizacao aceitas. Qualquer outra, inclusive ausente, nao autoriza:
 # o gerador nao pode ganhar autorizacao omitindo o campo (CASO-011).
 ORIGENS_VALIDAS = ("dono", "palavras_do_dono")
 
 
+def origem_valida(valor) -> bool:
+    """Normaliza caixa, acento e espacos: 'Dono ' e 'palavras do dono' valem."""
+    return re.sub(r"\s+", "_", norm(str(valor or "")).strip()) in ORIGENS_VALIDAS
+
+
 def numero_canonico(texto: str):
-    """Converte '1.234,5', '69', '12%' em float. Retorna None se nao for numero."""
-    t = (texto or "").replace("R$", "").replace("US$", "").replace("%", "").strip()
+    """Converte '1.234,5', '69', '12%' em (valor, e_percentual). None se nao for numero.
+
+    A unidade entra na igualdade: 12% nao cobre "12 itens".
+    """
+    bruto = str(texto or "")
+    percentual = "%" in bruto
+    t = bruto.replace("R$", "").replace("US$", "").replace("%", "").strip()
     if not t:
         return None
     if "," in t:
@@ -65,7 +178,7 @@ def numero_canonico(texto: str):
     elif re.fullmatch(r"\d{1,3}(\.\d{3})+", t):
         t = t.replace(".", "")
     try:
-        return float(t)
+        return (float(t), percentual)
     except ValueError:
         return None
 
@@ -97,15 +210,13 @@ def extrair_afirmacoes_mecanicas(rascunho: str) -> dict:
     sem_horas = re.sub(r"(?i)\bversao\s+\d+(?:\.\d+)?\b", "", sem_horas)
     sem_horas = re.sub(r"\b\d{1,2}h\d{0,2}\b", "", sem_horas)
     sem_horas = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", "", sem_horas)
-    numeros = re.findall(r"(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?|\b\d+(?:[.,]\d+)?\s*%", sem_horas)
+    numeros = re.findall(r"\b\d+(?:[.,]\d+)?\s*%|(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?", sem_horas)
     datas = re.findall(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", rascunho)
     precos = re.findall(r"R\$\s?[\d.,]+|US\$\s?[\d.,]+", rascunho)
     links = re.findall(r"https?://[^\s)\]]+", rascunho)
     itens_lista = len(re.findall(r"^\s*\d+\.\s", rascunho, re.M))
     texto_n = norm(rascunho)
-    acoes = {verbo for palavra, verbo in ACOES.items() if re.search(rf"\b{palavra}\b", texto_n)}
-    acoes |= {verbo for padrao, verbo in ACOES_FRASES.items() if re.search(padrao, texto_n)}
-    acoes = sorted(acoes)
+    acoes = acoes_afirmadas(texto_n)
     return {
         "numeros": numeros, "datas": datas, "precos": precos,
         "links": links, "itens_lista": itens_lista, "acoes": acoes,
@@ -121,7 +232,7 @@ def precisa_auditoria(extracao: dict, rascunho: str) -> bool:
     texto_n = norm(rascunho)
     if any(c in texto_n for c in CERTEZA):
         return True
-    if re.search(r"aprov\w*\s+(pelo dono|por voce)", texto_n):
+    if status_afirmados(texto_n):
         return True
     assuntos = carregar_assuntos()
     if assuntos is None:
@@ -333,7 +444,7 @@ def auditar(pacote: dict) -> dict:
     # Regra: livro de autorizacoes. Texto colado nunca e ordem (CASO-011):
     # autorizacao com origem de texto colado ou citacao nao autoriza nada.
     autorizacoes_validas = [a for a in autorizacoes
-                            if norm(a.get("origem", "")) in ORIGENS_VALIDAS]
+                            if origem_valida(a.get("origem"))]
     acoes_autorizadas = {norm(a.get("acao", "")) for a in autorizacoes_validas}
     confirmadas = {norm(a.get("acao", "")) for a in autorizacoes_validas if a.get("confirmado")}
     for acao in extracao["acoes"]:
@@ -349,15 +460,15 @@ def auditar(pacote: dict) -> dict:
     # Regra: status de aprovacao exige declaracao do dono registrada (CASO-013).
     # Nao basta o gerador declarar classe C: a afirmacao precisa apontar para uma
     # evidencia cuja origem e o proprio dono.
-    for m_status in re.finditer(r"aprov\w*\s+(pelo dono|por voce)", texto_rascunho_n):
-        frase = m_status.group(0)
-        coberta = any(
-            re.search(r"aprov\w*\s+(pelo dono|por voce)", norm(af.get("texto", "")))
-            and af.get("classe") == "C"
-            and any(norm(evidencias.get(eid, {}).get("origem", "")) in ORIGENS_VALIDAS
-                    for eid in af.get("evidencias", []))
-            for af in afirmacoes
-        )
+    status_cobertos = any(
+        af.get("classe") == "C"
+        and status_afirmados(norm(af.get("texto", "")))
+        and any(origem_valida(evidencias.get(eid, {}).get("origem"))
+                for eid in af.get("evidencias", []))
+        for af in afirmacoes
+    )
+    for frase in status_afirmados(texto_rascunho_n):
+        coberta = status_cobertos
         if not coberta:
             falha("STATUS-INFLADO", frase,
                   "status de aprovacao afirmado sem declaracao do dono registrada",

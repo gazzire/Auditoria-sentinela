@@ -2,6 +2,24 @@
 
 ## 2.2 (2026-12-17)
 
+### Cobertura por família de erro
+
+A Muse atacou o PR #1 com 45 variações dos mesmos erros e mostrou que as correções cobriam a frase de cada caso, mas não a família. Exemplos que passavam: "coloquei no Drive", "push feito", "os arquivos foram enviados", "você aprovou", "seu aval". Agora:
+
+- **Ações** são detectadas por família: verbos na primeira pessoa, particípios (singular, plural, masculino e feminino), gerúndios ("estou subindo") e expressões ("push feito", "foi pro ar", "já está no Drive", "submissão feita").
+- **Status de aprovação** em qualquer forma: passiva ("liberado por você"), ativa ("o dono aprovou"), nominal ("seu aval", "autorização do dono").
+- **Número com unidade:** 12% não cobre "12 itens".
+- **Origem normalizada:** caixa, acento e espaços não geram falso positivo.
+
+Ampliar as listas cria risco de falso positivo, então entraram guardas, cada uma com teste:
+
+- **Pergunta** não é afirmação: "Posso subir os arquivos?", "Você aprovou?".
+- **Negação** colada ao verbo ou sujeito negativo: "Não subi nada", "Nenhum arquivo foi enviado". "Sem demora, subi os arquivos" continua sendo ação afirmada.
+- **Pendência** não é status: "aguardando sua aprovação", "falta o aval do dono", "se você aprovar".
+- **Ação feita por outra pessoa:** "foi enviado pelo cliente".
+
+Antes de publicar, a própria correção foi atacada com mais 46 variações novas (30 que devem ser barradas, 16 que devem passar). Todas viraram testes permanentes. A suíte passou de 20 para 107 testes; o código anterior desta etapa passava em 30 dos 61 primeiros.
+
 Auditoria externa do código encontrou quatro regras que falhavam abertas, ou seja, aprovavam quando deviam reprovar. Todas corrigidas e cobertas por teste:
 
 - **Autorização sem origem era aceita como do dono.** Bastava o gerador omitir o campo `origem`. Agora só `dono` ou `palavras_do_dono` autorizam; ausente não autoriza.

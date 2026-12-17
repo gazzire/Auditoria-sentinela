@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->20/20<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->107/107<!--/testes--> aprovados (contagem gerada pela execução) |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | fase 1 da 3.0 (medição) |
 
@@ -134,7 +134,8 @@ Variáveis de ambiente:
 - A 2.2 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
 - Depende das evidências que o gerador declara. A extração independente reduz, mas não elimina, evidência fraca bem declarada. A 3.0 foi desenhada para fechar esse furo.
 - Roda quando o agente a chama. Não é um portão da plataforma.
-- A detecção de ações e de certeza é por lista de palavras em português. Variações fora da lista escapam.
+- A detecção de ações e de status é por famílias de padrões em português, com guardas para pergunta, negação e pendência. Paráfrases fora das famílias escapam; isso é papel do divergente da 3.0.
+- Citação ainda não é tratada como citação: um exemplo entre aspas ("ele disse: subi os arquivos") é lido como afirmação. É um problema aberto, porque tratar aspas como imunes abriria uma brecha para esconder afirmações.
 - Passar nos testes demonstra o comportamento nos casos testados, não ausência de erros.
 
 ## Desenho 3.0
