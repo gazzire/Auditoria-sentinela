@@ -1310,6 +1310,37 @@ def _caso_rp():
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | RP9 sem ancora nenhuma sugestao de valor")
 
+    # RP10: id inexistente sem ancora nao sugere evidencia
+    r = auditar({
+        "pergunta": "quantos restam?",
+        "rascunho": "Restam 69 arquivos, com certeza.",
+        "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69",
+                        "classe": "A", "evidencias": ["E9"]}],
+        "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": "processados: 69",
+                        "leitura_atual": True}],
+        "agora": agora_real,
+    })
+    ok = r["estado"] != "OK" and _reparo_de(r, "id") is None
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | RP10 id sem ancora nao sugere evidencia")
+
+    # RP11: RP-valor so no segmento da ancora; fora dele, divergencia
+    r = auditar({
+        "pergunta": "quantos restam?",
+        "rascunho": "Restam 50 arquivos, com certeza.",
+        "afirmacoes": [{"texto": "Restam 50 arquivos, com certeza", "valor": "50",
+                        "classe": "A", "ancora": "restantes", "evidencias": ["E1"]}],
+        "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": "restantes: 7 | concluido: 50%",
+                        "leitura_atual": True}],
+        "agora": agora_real,
+    })
+    rep_valor = _reparo_de(r, "valor")
+    rep_div = _reparo_de(r, "divergencia")
+    ok = (r["estado"] != "OK" and rep_valor is None
+          and rep_div is not None and "7" in rep_div["sugestao"])
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | RP11 numero de outro rotulo nao vira sugestao de valor")
+
     # RP6: pacote aprovado nao traz reparo
     r = auditar({
         "pergunta": "quantos restam?",
