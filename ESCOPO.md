@@ -7,7 +7,7 @@ A Sentinela e um auditor para qualquer inteligencia artificial nao errar. Ela co
 ## Invariantes
 
 - **I1.** Nenhuma peca depende de uma IA ou plataforma especifica.
-- **I2.** Nenhuma peca depende de conta, senha, dado ou acao do dono para funcionar. Ela e autonoma. O nucleo funciona sem nenhuma conta. Peca opcional que usa conta de alguem vem desligada e so e ligada pela propria pessoa, na propria infraestrutura.
+- **I2.** Nenhuma peca depende de conta, senha, dado ou acao do dono para funcionar. Ela e autonoma. O nucleo funciona sem nenhuma conta. Peca opcional que usa conta de alguem vem desligada e so e ligada pela propria pessoa, na propria infraestrutura. Esclarecimento (2026-12-17): a infraestrutura nao depende do dono (conta, senha, instalacao). As ordens dependem dele, por definicao: confirmar uma ordem e acao do dono, e e o coracao do projeto.
 - **I3.** Nenhum dado pessoal e lido sem pedido explicito, e nenhum dado pessoal e publicado.
 
 ## Como as invariantes sao conferidas
