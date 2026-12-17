@@ -1331,6 +1331,21 @@ def _caso_an():
     ok = r["estado"] == "OK"
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | AN13b segundo segmento sustenta pelo rotulo certo")
+    # AN14: o sinal faz parte do valor governado
+    r = _auditar("O saldo e 5, com certeza", "5", "saldo", "saldo: -5")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN14 sinal invertido nao sustenta")
+    r = _auditar("O saldo e -5, com certeza", "-5", "saldo", "saldo: -5")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN14b saldo negativo sustenta o negativo")
+    # AN15: palavra entre o separador e o numero fecha a porta
+    r = _auditar("Restam 3 arquivos, com certeza", "3", "restantes",
+                 "restantes: lote 3 tem 69")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN15 palavra apos o separador fecha a porta")
 
 
 _caso_an()
