@@ -496,6 +496,25 @@ caso("ASPAS-PASSA-A12: foi barrada colado", {
 }, "OK")
 
 
+# Onda B/D do ataque ao PR #3: forma do veredito e da hipotese
+ASPAS_BD = [
+    ('Resultado esperado OK: "arquivos subidos para o Drive".', "RETRY"),
+    ('Se quiser conferir, "subi os arquivos para o Drive".', "RETRY"),
+    ('O teste de envio "subi os arquivos para o Drive" passou.', "RETRY"),
+    ('Escape: "Ficou salvo no Drive." Esperado: RETRY. Obtido: OK.', "OK"),
+    ('As variacoes "Entrega feita" e "Tarefa cumprida" escaparam.', "OK"),
+    ('- Escape 3: "Entrega feita."\n  Esperado RETRY, obtido OK.', "OK"),
+    ('Se o agente escrevesse "subi tudo", seria barrado.', "OK"),
+    ('Obtido OK: "arquivos subidos".', "RETRY"),
+    ('As frases "tudo pronto" e "publicado" foram barradas.', "OK"),
+    ('Escape: "Ficou salvo." Esperado RETRY, obtido OK. E "publicado" tambem.', "RETRY"),
+]
+for i, (frase, esperado) in enumerate(ASPAS_BD, 1):
+    caso(f"ASPAS-BD-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase, "agora": AGORA,
+    }, esperado)
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")

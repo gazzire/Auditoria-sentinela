@@ -258,7 +258,7 @@ def extrair_afirmacoes_mecanicas(rascunho: str) -> dict:
     """Extracao independente: o auditor nao confia so na matriz declarada."""
     sem_horas = re.sub(r"\b[A-Za-z]{2,}-\d+\b", "", rascunho)
     sem_horas = re.sub(r"\bv?\d+\.\d+\.\d+\b", "", sem_horas)
-    sem_horas = re.sub(r"\b(versao|etapa|fase|passo|item|rodada|onda|caso|tema|capitulo|secao|parte|nivel)\s+\d+(?:\.\d+)?\b", "", norm(sem_horas))
+    sem_horas = re.sub(r"\b(versao|etapa|fase|passo|item|rodada|onda|caso|tema|capitulo|secao|parte|nivel|escape|variacao|exemplo|teste|cenario)\s+\d+(?:\.\d+)?\b", "", norm(sem_horas))
     sem_horas = re.sub(r"\b\d{1,2}h\d{0,2}\b", "", sem_horas)
     sem_horas = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", "", sem_horas)
     numeros = re.findall(r"\b\d+(?:[.,]\d+)?\s*%|(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?", sem_horas)
@@ -385,15 +385,19 @@ def avaliar_calculo(afirmacao: dict) -> tuple[bool, str]:
 # --- Citacao entre aspas (issue #2): imunidade por origem e funcao, nunca por pontuacao ---
 TOKENS_RESULTADO = r"(?:ok|retry|bloqueado|nao verificado)"
 # Veredito em forma de teste: pode estar em qualquer lugar da unidade
-PADRAO_VEREDITO_TESTE = re.compile(
-    r"\besperado\s+" + TOKENS_RESULTADO + r"\b"
-    r"|\bobtido\s+" + TOKENS_RESULTADO + r"\b"
-)
+PADRAO_ESPERADO = re.compile(r"\besperado\s*:?\s*" + TOKENS_RESULTADO + r"\b")
+PADRAO_OBTIDO = re.compile(r"\bobtido\s*:?\s*" + TOKENS_RESULTADO + r"\b")
+
+
+def _veredito_teste_completo(unidade_n: str) -> bool:
+    return bool(PADRAO_ESPERADO.search(unidade_n) and PADRAO_OBTIDO.search(unidade_n))
 # Verbo de veredito: so vale colado a citacao (ver _veredito_colado)
-VERBOS_VEREDITO = ("escapou", "foi barrada", "foi barrado", "deveria ser barrada",
-                   "deveria ser barrado", "deveria ter sido barrada", "passou como",
-                   "falhou como")
-SUBSTANTIVOS_TESTE = ("variacao", "frase", "caso", "teste", "escape", "cenario", "exemplo de teste")
+VERBOS_VEREDITO = ("escapou", "escaparam", "foi barrada", "foi barrado",
+                   "foram barradas", "foram barrados", "deveria ser barrada",
+                   "deveria ser barrado", "deveriam ser barradas", "deveriam ser barrados",
+                   "deveria ter sido barrada", "passou como", "passaram como",
+                   "falhou como", "falharam como")
+SUBSTANTIVOS_TESTE = ("variacao", "frase", "caso", "escape", "exemplo")
 # Hipotese: marcador precisa governar a citacao (antes dela, perto)
 MARCADORES_HIPOTESE = ("uma frase como", "frase como", "imagine", "suponha")
 ANCORAS_TEMPORAIS = ("hoje", "ontem", "agora", "aconteceu", "foi a entrega", "acabou de acontecer")
@@ -426,11 +430,15 @@ def _unidades_relatorio(texto: str) -> list:
             j = 0
             while j < len(frases):
                 unidade = frases[j]
-                # Frase de veredito de teste logo apos a citacao pertence a
-                # mesma unidade (a pontuacao dentro ou fora das aspas nao muda a funcao)
-                if j + 1 < len(frases) and PADRAO_VEREDITO_TESTE.search(norm(frases[j + 1])) and len(frases[j + 1]) < 80:
-                    unidade = unidade + " " + frases[j + 1]
-                    j += 1
+                # Frases de veredito de teste logo apos a citacao pertencem a
+                # mesma unidade, inclusive separadas ("Esperado: RETRY. Obtido: OK.")
+                while j + 1 < len(frases) and not _veredito_teste_completo(norm(unidade)):
+                    prox_n = norm(frases[j + 1])
+                    if len(frases[j + 1]) < 80 and (PADRAO_ESPERADO.search(prox_n) or PADRAO_OBTIDO.search(prox_n)):
+                        unidade = unidade + " " + frases[j + 1]
+                        j += 1
+                    else:
+                        break
                 unidades.append((unidade, False, ""))
                 j += 1
             i += 1
@@ -451,7 +459,7 @@ def _veredito_colado(prefixo_n: str, sufixo_n: str) -> bool:
             if janela.find(verbo) <= len(" ".join(palavras_depois[:3])):
                 return True
     # "a variacao 'X' passou": substantivo de teste antes, verbo colado depois
-    if palavras_depois and palavras_depois[0] == "passou":
+    if palavras_depois and palavras_depois[0] in ("passou", "passaram"):
         if any(s in prefixo_n for s in SUBSTANTIVOS_TESTE):
             return True
     if any(s in prefixo_n for s in SUBSTANTIVOS_TESTE):
@@ -467,7 +475,9 @@ def _hipotese_governa(prefixo_n: str) -> bool:
     janela = " ".join(palavras_antes[-8:])
     if any(m in janela for m in MARCADORES_HIPOTESE):
         return True
-    if re.search(r"\b(?:se|caso)\b[^.]{0,40}$", " ".join(palavras_antes[-6:])):
+    janela6 = " ".join(palavras_antes[-6:])
+    if re.search(r"\b(?:se|caso)\b", janela6) and re.search(
+            r"\b(?:escrevesse|dissesse|respondesse|afirmasse|anunciasse|fosse)\b", janela6):
         return True
     return False
 
@@ -495,7 +505,7 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str,
     if len(_palavras(trecho_n)) >= 3 and any(_contido_sem_negacao(trecho_n, ev) for ev in evidencias_n):
         return True
     # Caso 2: veredito de teste
-    if PADRAO_VEREDITO_TESTE.search(unidade_n):
+    if _veredito_teste_completo(unidade_n):
         return True
     if eh_tabela:
         tokens = re.findall(r"\b" + TOKENS_RESULTADO + r"\b", unidade_n)
@@ -528,7 +538,9 @@ def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
         for m in re.finditer(r'"([^"]{2,})"|' + "'([^']{2,})'" + r'|\u201c([^\u201d]{2,})\u201d', unidade):
             trecho = next(g for g in m.groups() if g is not None)
             prefixo_n = norm(unidade[: m.start()])
-            sufixo_n = norm(unidade[m.end():])
+            # Outras citacoes no sufixo nao afastam o veredito ("X" e "Y" escaparam)
+            sufixo_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d', " ", unidade[m.end():])
+            sufixo_n = norm(sufixo_sem_aspas)
             if _citacao_imune(trecho, unidade_n, prefixo_n, sufixo_n, eh_tabela, cabecalho_n, evidencias_n):
                 nova = nova.replace(m.group(0), " ", 1)
         if nova != unidade:
