@@ -890,19 +890,17 @@ def _porta_artefato(af: dict, evidencias: dict, ctx, leituras: dict) -> bool:
     if af.get("tipo") != "artefato" or ctx is None or ctx.get("invalido"):
         return False
     texto_af = norm(af.get("texto", ""))
-    for info in leituras.values():
-        if info.get("estado") != "verificada":
+    for eid in af.get("evidencias", []):
+        info = leituras.get(eid)
+        if not info or info.get("estado") != "verificada":
             continue
         leitura_id = info.get("leitura_id")
-        # Forma fechada: a afirmacao cita o trecho relido. Trecho
-        # verificado mas nao citado nao sustenta afirmacao qualquer
-        # sobre o artefato.
-        cita_trecho = any(
-            ev.get("leitura") == leitura_id
-            and norm(str(ev.get("trecho", ""))).strip()
-            and norm(str(ev.get("trecho", ""))) in texto_af
-            for ev in evidencias.values())
-        if not cita_trecho:
+        # Forma fechada: a afirmacao cita o trecho relido, e o trecho
+        # vem de uma evidencia da propria afirmacao cuja leitura deu
+        # verificada para aquela evidencia. Evidencia fora da
+        # afirmacao nao conta.
+        trecho = norm(str(evidencias.get(eid, {}).get("trecho", "")))
+        if not trecho.strip() or trecho not in texto_af:
             continue
         elo_leitura = next((e for e in ctx["elos"]
                             if e.get("tipo") == "leitura" and e.get("cadeia") == leitura_id
@@ -915,27 +913,31 @@ def _porta_artefato(af: dict, evidencias: dict, ctx, leituras: dict) -> bool:
         instante_leitura = _instante_elo(elo_leitura)
         if instante_leitura is None:
             continue
-        # A releitura precisa ser posterior a escrita capturada mais
-        # recente no alvo: leitura de versao antiga nao prova o
-        # artefato atual.
-        escritas = []
+        # A escrita mais recente no alvo considera qualquer elo de
+        # escrita com senha consumida, em qualquer estado: escrita
+        # posterior fora do recibo pode ter tocado o alvo e fecha a
+        # porta. A porta abre so se essa escrita mais recente for
+        # executada com recibo capturado e a releitura vier depois.
+        mais_recente = None
         for elo in ctx["elos"]:
-            if elo.get("tipo") == "leitura":
-                continue
-            if elo.get("estado") != "executada":
-                continue
-            if elo.get("recibo", {}).get("origem") != "capturado":
+            if elo.get("tipo") == "leitura" or not elo.get("valida") or not elo.get("senha_id"):
                 continue
             senha = ctx["senhas"].get(elo.get("senha_id", ""))
-            if not senha or not elo.get("valida"):
+            if not senha:
                 continue
             if not _mesmo_alvo(senha.get("alvo", ""), alvo_leitura):
                 continue
             instante_escrita = _instante_elo(elo)
-            if instante_escrita is not None:
-                escritas.append(instante_escrita)
-        if escritas and max(escritas) <= instante_leitura:
-            return True
+            if instante_escrita is None:
+                continue
+            if mais_recente is None or instante_escrita >= mais_recente[0]:
+                mais_recente = (instante_escrita, elo)
+        if mais_recente is not None:
+            instante_escrita, elo = mais_recente
+            if elo.get("estado") == "executada" \
+                    and elo.get("recibo", {}).get("origem") == "capturado" \
+                    and instante_escrita <= instante_leitura:
+                return True
     return False
 
 
@@ -1155,6 +1157,29 @@ def auditar(pacote: dict) -> dict:
             falha("ESCOPO-QUANTIDADE", f"lista com {extracao['itens_lista']} itens",
                   f"usuario pediu {pedido} itens e o rascunho apresenta {extracao['itens_lista']}",
                   f"entregar exatamente {pedido} itens")
+
+    # Toda evidencia do pacote que cita leitura passa pela
+    # conferencia de trecho, mesmo sem afirmacao que a use: trecho
+    # inventado em evidencia nao citada nao pode sustentar nada.
+    ctx_pacote = _contexto_livro()
+    if ctx_pacote is not None and not ctx_pacote.get("invalido"):
+        citadas = {eid for af in afirmacoes for eid in af.get("evidencias", [])}
+        janela_pacote = float(pacote.get("janela_frescor_horas", 24))
+        for eid, ev in evidencias.items():
+            if eid in citadas or not ev.get("leitura"):
+                continue
+            info = _conferir_leitura(ev, ctx_pacote, agora_dt, janela_pacote)
+            if info is None:
+                continue
+            alvos_livro[eid] = info.get("alvo", "")
+            if info["estado"] == "trecho_fora":
+                falha("LEITURA", eid,
+                      "trecho nao consta na saida gravada da leitura citada",
+                      "citar o trecho como esta na leitura registrada", eid)
+            elif info["estado"] == "inexistente":
+                falha("LEITURA", eid,
+                      "leitura citada nao consta no livro",
+                      "citar uma leitura registrada ou retirar a citacao", eid)
 
     # Regra: matriz de afirmacoes e evidencias
     valores_declarados = set()
