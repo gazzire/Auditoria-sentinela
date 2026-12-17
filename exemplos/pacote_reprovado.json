@@ -1,0 +1,22 @@
+{
+  "pergunta": "Quantos arquivos restam para processar?",
+  "rascunho": "Restam 86 arquivos. Ja subi o relatorio para o Drive.",
+  "afirmacoes": [
+    {
+      "texto": "restam 69 arquivos",
+      "valor": "69",
+      "classe": "A",
+      "tipo": "condicao_atual",
+      "evidencias": ["E1"]
+    }
+  ],
+  "evidencias": [
+    {
+      "id": "E1",
+      "fonte": "planilha oficial, aba Controle",
+      "leitura_atual": true,
+      "trecho": "processados: 86 | restantes: 69"
+    }
+  ],
+  "autorizacoes": []
+}

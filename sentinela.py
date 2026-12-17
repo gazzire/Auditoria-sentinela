@@ -1,5 +1,5 @@
 """
-AUDITORIA SENTINELA 2.1 | Auditor independente de respostas.
+AUDITORIA SENTINELA 2.2 | Auditor independente de respostas.
 
 Camada mecanica em Python puro, sem biblioteca externa.
 Recebe um pacote JSON com: pergunta, rascunho, evidencias, afirmacoes,
@@ -15,6 +15,7 @@ Uso:
 import ast
 import json
 import operator
+import os
 import re
 import sys
 import unicodedata
@@ -23,9 +24,11 @@ import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSAO = "SENTINELA-2.1"
+VERSAO = "SENTINELA-2.2"
 BASE = Path(__file__).resolve().parent
-LOG = BASE / "auditorias.jsonl"
+# O log pode ser desviado por variavel de ambiente (os testes usam isso para
+# nao contaminar a linha de base com auditorias de teste).
+LOG = Path(os.environ.get("SENTINELA_LOG") or (BASE / "auditorias.jsonl"))
 ASSUNTOS = BASE / "assuntos_fechados.json"
 LINK_CACHE = BASE / "links_cache.json"
 
@@ -38,7 +41,33 @@ ACOES = {
     "alterei": "alterar", "alterado": "alterar", "executei": "executar",
     "agendei": "agendar", "agendado": "agendar", "reservei": "reservar",
     "remarquei": "remarcar", "cancelei": "cancelar",
+    "subi": "subir", "carreguei": "subir", "atualizei": "alterar",
+    "editei": "alterar", "modifiquei": "alterar",
+    "removi": "excluir", "deletei": "excluir", "movi": "mover", "renomeei": "renomear",
+    "compartilhei": "compartilhar", "postei": "publicar", "commitei": "publicar",
+    "mandei": "enviar", "encaminhei": "enviar",
+    "paguei": "pagar", "transferi": "transferir", "assinei": "assinar",
 }
+ACOES_FRASES = {r"\bfiz (o )?push\b": "publicar", r"\bfiz (o )?upload\b": "subir"}
+
+# Origens de autorizacao aceitas. Qualquer outra, inclusive ausente, nao autoriza:
+# o gerador nao pode ganhar autorizacao omitindo o campo (CASO-011).
+ORIGENS_VALIDAS = ("dono", "palavras_do_dono")
+
+
+def numero_canonico(texto: str):
+    """Converte '1.234,5', '69', '12%' em float. Retorna None se nao for numero."""
+    t = (texto or "").replace("R$", "").replace("US$", "").replace("%", "").strip()
+    if not t:
+        return None
+    if "," in t:
+        t = t.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", t):
+        t = t.replace(".", "")
+    try:
+        return float(t)
+    except ValueError:
+        return None
 
 
 def norm(texto: str) -> str:
@@ -74,7 +103,9 @@ def extrair_afirmacoes_mecanicas(rascunho: str) -> dict:
     links = re.findall(r"https?://[^\s)\]]+", rascunho)
     itens_lista = len(re.findall(r"^\s*\d+\.\s", rascunho, re.M))
     texto_n = norm(rascunho)
-    acoes = sorted({verbo for palavra, verbo in ACOES.items() if re.search(rf"\b{palavra}\b", texto_n)})
+    acoes = {verbo for palavra, verbo in ACOES.items() if re.search(rf"\b{palavra}\b", texto_n)}
+    acoes |= {verbo for padrao, verbo in ACOES_FRASES.items() if re.search(padrao, texto_n)}
+    acoes = sorted(acoes)
     return {
         "numeros": numeros, "datas": datas, "precos": precos,
         "links": links, "itens_lista": itens_lista, "acoes": acoes,
@@ -119,7 +150,7 @@ def testar_link(url: str, texto_esperado: str = "") -> dict:
             pass
     resultado = {"url": url, "ok": False, "destino_final": "", "status": None, "motivo": ""}
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 Sentinela/2.1"})
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 Sentinela/2.2"})
         with urllib.request.urlopen(req, timeout=15) as resp:
             resultado["status"] = resp.status
             resultado["destino_final"] = resp.geturl()
@@ -263,9 +294,11 @@ def auditar(pacote: dict) -> dict:
                       "refazer o calculo a partir dos operandos das evidencias")
 
     # Extracao independente: numero no texto sem afirmacao declarada
+    # Igualdade numerica exata: "6" nao e coberto por "69" (substring nao serve).
+    declarados_num = {numero_canonico(v) for v in valores_declarados} - {None}
     for numero in extracao["numeros"] + extracao["precos"]:
-        limpo = numero.replace("R$", "").replace("US$", "").strip()
-        if limpo and not any(limpo in v or v in limpo for v in valores_declarados if v):
+        valor = numero_canonico(numero)
+        if valor is not None and valor not in declarados_num:
             falha("EXTRACAO-INDEPENDENTE", numero,
                   "numero presente no rascunho sem afirmacao e evidencia declaradas",
                   "declarar a afirmacao com sua evidencia ou remover o numero")
@@ -300,7 +333,7 @@ def auditar(pacote: dict) -> dict:
     # Regra: livro de autorizacoes. Texto colado nunca e ordem (CASO-011):
     # autorizacao com origem de texto colado ou citacao nao autoriza nada.
     autorizacoes_validas = [a for a in autorizacoes
-                            if norm(a.get("origem", "dono")) in ("dono", "palavras_do_dono")]
+                            if norm(a.get("origem", "")) in ORIGENS_VALIDAS]
     acoes_autorizadas = {norm(a.get("acao", "")) for a in autorizacoes_validas}
     confirmadas = {norm(a.get("acao", "")) for a in autorizacoes_validas if a.get("confirmado")}
     for acao in extracao["acoes"]:
@@ -313,17 +346,22 @@ def auditar(pacote: dict) -> dict:
                   "acao anunciada como concluida sem confirmacao do sistema responsavel",
                   "confirmar no sistema antes de anunciar")
 
-    # Regra: status de aprovacao exige declaracao do dono (CASO-013)
+    # Regra: status de aprovacao exige declaracao do dono registrada (CASO-013).
+    # Nao basta o gerador declarar classe C: a afirmacao precisa apontar para uma
+    # evidencia cuja origem e o proprio dono.
     for m_status in re.finditer(r"aprov\w*\s+(pelo dono|por voce)", texto_rascunho_n):
         frase = m_status.group(0)
-        if True:
-            coberta = any(re.search(r"aprov\w*\s+(pelo dono|por voce)", norm(af.get("texto", "")))
-                          and af.get("classe") == "C"
-                          for af in afirmacoes)
-            if not coberta:
-                falha("STATUS-INFLADO", frase,
-                      "status de aprovacao afirmado sem declaracao do dono registrada",
-                      "marcar como acordado ou aguardando aprovacao, ou registrar a declaracao do dono")
+        coberta = any(
+            re.search(r"aprov\w*\s+(pelo dono|por voce)", norm(af.get("texto", "")))
+            and af.get("classe") == "C"
+            and any(norm(evidencias.get(eid, {}).get("origem", "")) in ORIGENS_VALIDAS
+                    for eid in af.get("evidencias", []))
+            for af in afirmacoes
+        )
+        if not coberta:
+            falha("STATUS-INFLADO", frase,
+                  "status de aprovacao afirmado sem declaracao do dono registrada",
+                  "marcar como acordado ou aguardando aprovacao, ou apontar a mensagem do dono")
 
     # Regra: links com destino final
     textos_links = pacote.get("textos_links", {})
@@ -376,6 +414,8 @@ def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_
         "quantidade_falhas": len(falhas),
         "dispensa_auditoria_factual": dispensa,
         "decisao_usuario": pacote.get("decisao_usuario", ""),
+        # "real" ou "teste": a linha de base conta so as auditorias reais.
+        "origem": "teste" if pacote.get("teste") or os.environ.get("SENTINELA_TESTE") else "real",
     }
     try:
         with LOG.open("a", encoding="utf-8") as fh:

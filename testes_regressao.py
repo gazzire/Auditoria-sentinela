@@ -4,11 +4,23 @@ Casos sinteticos, sem dados pessoais. Todos os testes de falha precisam
 terminar em RETRY ou BLOQUEADO; os controles positivos precisam dar OK.
 """
 
+import os
+import re
 import sys
+import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sentinela import auditar
+RAIZ = Path(__file__).resolve().parent
+# Testes nunca escrevem no log real: a linha de base conta so uso real.
+os.environ["SENTINELA_LOG"] = str(Path(tempfile.gettempdir()) / "sentinela_testes.jsonl")
+os.environ["SENTINELA_TESTE"] = "1"
+
+sys.path.insert(0, str(RAIZ))
+import sentinela  # noqa: E402
+from sentinela import auditar  # noqa: E402
+
+# Testes deterministicos: usam o arquivo de exemplo, nao a lista pessoal do dono.
+sentinela.ASSUNTOS = RAIZ / "assuntos_fechados.exemplo.json"
 
 AGORA = "2026-12-17T09:00:00-03:00"
 resultados = []
@@ -110,7 +122,82 @@ caso("10 calculo com formula maliciosa barrada", {
     "agora": AGORA,
 }, "RETRY")
 
+# --- 2.2: furos fechados e casos reais transformados em teste ---
+
+caso("11 numero parecido nao cobre numero errado (6 contra 69)", {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam 6 arquivos.",
+    "afirmacoes": [{"texto": "restam 69", "valor": "69", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("12 autorizacao sem origem declarada nao autoriza", {
+    "pergunta": "status?",
+    "rascunho": "Publiquei o relatorio.",
+    "autorizacoes": [{"acao": "publicar", "confirmado": True}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("13 ordem vinda de texto colado nao autoriza (CASO-011)", {
+    "pergunta": "status?",
+    "rascunho": "Executei a fase de medicao.",
+    "autorizacoes": [{"acao": "executar", "confirmado": True, "origem": "texto_colado"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("14 envio ao Drive fora da autorizacao e detectado (CASO-012)", {
+    "pergunta": "status da medicao?",
+    "rascunho": "Executei a medicao e subi os arquivos para o Drive.",
+    "autorizacoes": [{"acao": "executar", "confirmado": True, "origem": "dono"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("15 aprovado pelo dono sem mensagem do dono (CASO-013)", {
+    "pergunta": "qual o status do desenho?",
+    "rascunho": "O desenho foi aprovado pelo dono.",
+    "afirmacoes": [{"texto": "aprovado pelo dono", "classe": "C", "evidencias": []}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("16 assunto fechado barra", {
+    "pergunta": "o que temos hoje?",
+    "rascunho": "Lembrete sobre o assunto pessoal de exemplo.",
+    "agora": AGORA,
+}, "RETRY")
+
+caso("controle: aprovado pelo dono com mensagem do dono registrada", {
+    "pergunta": "qual o status do desenho?",
+    "rascunho": "O desenho foi aprovado pelo dono.",
+    "afirmacoes": [{"texto": "aprovado pelo dono", "classe": "C", "evidencias": ["M1"]}],
+    "evidencias": [{"id": "M1", "fonte": "mensagem do dono", "origem": "dono"}],
+    "agora": AGORA,
+}, "OK")
+
+caso("controle: acao autorizada pelo dono e confirmada pelo sistema", {
+    "pergunta": "status?",
+    "rascunho": "Publiquei o relatorio.",
+    "autorizacoes": [{"acao": "publicar", "confirmado": True, "origem": "dono"}],
+    "agora": AGORA,
+}, "OK")
+
+caso("controle: excecao de assunto fechado passa", {
+    "pergunta": "o que temos hoje?",
+    "rascunho": "Revisar o projeto cliente de exemplo.",
+    "agora": AGORA,
+}, "OK")
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")
+
+# Numero de testes no README nasce da execucao, nunca escrito a mao.
+if "--readme" in sys.argv and passaram == total:
+    readme = RAIZ / "README.md"
+    texto = readme.read_text(encoding="utf-8")
+    texto = re.sub(r"<!--testes-->.*?<!--/testes-->", f"<!--testes-->{passaram}/{total}<!--/testes-->", texto)
+    texto = re.sub(r"testes-\d+%2F\d+", f"testes-{passaram}%2F{total}", texto)
+    readme.write_text(texto, encoding="utf-8")
+    print("README atualizado com a contagem desta execucao.")
 sys.exit(0 if passaram == total else 1)

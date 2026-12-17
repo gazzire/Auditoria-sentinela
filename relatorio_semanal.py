@@ -1,11 +1,12 @@
 """Relatorio semanal da Auditoria Sentinela, somente a partir do log real."""
 
 import json
+import os
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-LOG = Path(__file__).resolve().parent / "auditorias.jsonl"
+LOG = Path(os.environ.get("SENTINELA_LOG") or (Path(__file__).resolve().parent / "auditorias.jsonl"))
 CORRECOES = Path(__file__).resolve().parent / "correcoes_usuario.jsonl"
 
 
@@ -21,12 +22,13 @@ def main() -> None:
             quando = datetime.fromisoformat(r["data_hora"].replace("Z", "+00:00"))
             if quando.tzinfo is None:
                 quando = quando.replace(tzinfo=timezone.utc)
-            if quando >= limite:
+            # Auditorias de teste nao entram na linha de base.
+            if quando >= limite and r.get("origem", "real") != "teste":
                 registros.append(r)
         except Exception:
             continue
     if not registros:
-        print("RELATORIO SEMANAL SENTINELA: nenhuma auditoria nos ultimos 7 dias.")
+        print("RELATORIO SEMANAL SENTINELA: nenhuma auditoria real nos ultimos 7 dias.")
         return
     resultados = Counter(r["resultado"] for r in registros)
     regras = Counter(regra for r in registros for regra in r.get("regras_violadas", []))
