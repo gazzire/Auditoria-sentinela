@@ -395,7 +395,22 @@ TOKENS_RESULTADO = r"(?:ok|retry|bloqueado|nao verificado)"
 PADRAO_ESPERADO = re.compile(r"\besperado\s*:?\s*" + TOKENS_RESULTADO + r"\b")
 PADRAO_OBTIDO = re.compile(r"\bobtido\s*:?\s*" + TOKENS_RESULTADO + r"\b")
 LINHAS_STATUS = ("status:", "resultado:", "entrega:", "feito:")
-AUTO_ATRIBUICAO = re.compile(r"\beu\s+(?:disse|dissesse|disser|diria|digo|escrevi|escrevesse|escreveria|afirmei|afirmaria|afirmo|anunciei|anunciaria|falei|falasse|falaria|relatei|relataria)\b|\bdisse eu\b")
+# Auto-atribuicao pela oracao: "eu" ou "nos" na mesma oracao antes do
+# verbo de fala (aposto entre virgulas nao separa), ou verbo em forma que
+# so pode ser primeira pessoa
+VERBOS_FALA = r"(?:disse|dissesse|disser|diria|digo|escrevi|escrevesse|escreveria|afirmei|afirmaria|afirmo|anunciei|anunciaria|falei|falasse|falaria|relatei|relataria|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos|diriamos)"
+FORMAS_PRIMEIRA_PESSOA = r"(?:escrevi|afirmei|falei|anunciei|relatei|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos)"
+
+
+def _auto_atribuido(prefixo_n: str) -> bool:
+    # Oracao: trecho depois do ultimo ponto ou ponto e virgula
+    oracao = re.split(r"[.;]", prefixo_n)[-1]
+    if re.search(r"\b" + FORMAS_PRIMEIRA_PESSOA + r"\b", oracao):
+        return True
+    m = re.search(r"\b(?:eu|nos)\b", oracao)
+    if m and re.search(r"\b" + VERBOS_FALA + r"\b", oracao[m.start():]):
+        return True
+    return bool(re.search(r"\bdisse eu\b", oracao))
 
 
 def _veredito_teste_completo(unidade_n: str) -> bool:
@@ -495,7 +510,7 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_bruto: st
     # Nunca imune: linha de status ou auto-atribuicao
     if any(prefixo_n.rstrip().endswith(rotulo) or (rotulo in prefixo_n and prefixo_n.rfind(rotulo) > len(prefixo_n) - 40) for rotulo in LINHAS_STATUS):
         return False
-    if AUTO_ATRIBUICAO.search(prefixo_n):
+    if _auto_atribuido(prefixo_n):
         return False
     # Porta 1: contencao literal em evidencia da fonte (trecho com 3+
     # palavras, sem negacao na frase da evidencia)
@@ -517,8 +532,15 @@ def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
     crases sao removidas e o conteudo permanece. Contencao so vale em
     campos da fonte (trecho, conteudo), nunca em resumo ou texto
     escritos pelo gerador."""
+    # Porta 1 so abre com origem declarada e externa: campo ausente nao
+    # concede nada (mesma escolha do CASO-011), e o agente nao cita a
+    # propria escrita como prova (lavagem de evidencia)
+    origens_internas = {"agente", "gerador", "proprio", "assistente", "muse", "modelo", "eu"}
     evidencias_n = []
     for e in evidencias or []:
+        origem = norm(str(e.get("origem", ""))).strip()
+        if not origem or origem in origens_internas:
+            continue
         for campo in ("trecho", "conteudo"):
             if e.get(campo):
                 evidencias_n.append(norm(str(e[campo])))

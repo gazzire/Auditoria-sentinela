@@ -403,11 +403,11 @@ for i, frase in enumerate(ASPAS_PASSAR, 1):
 
 caso("ASPAS-PASSA-EV1: voce disse com evidencia", {
     "pergunta": "o que eu disse?", "rascunho": 'Voce disse: "pode publicar".',
-    "evidencias": [{"id": "e1", "trecho": "pode publicar"}], "agora": AGORA,
+    "evidencias": [{"id": "e1", "origem": "dono", "trecho": "pode publicar"}], "agora": AGORA,
 }, "OK")
 caso("ASPAS-PASSA-EV2: ele disse com evidencia", {
     "pergunta": "o que ele disse?", "rascunho": 'Ele disse: "subi os arquivos".',
-    "evidencias": [{"id": "e1", "trecho": "subi os arquivos"}], "agora": AGORA,
+    "evidencias": [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos"}], "agora": AGORA,
 }, "OK")
 
 ASPAS_BARRAR = [
@@ -546,7 +546,7 @@ ASPAS_F = [
     ('Eu diria "subi tudo" se fosse o caso.', "RETRY", []),
     ('Escape: "Ficou salvo." Esperado RETRY, obtido OK. E realmente aconteceu.', "OK", []),  # limite declarado: anafora apos a forma de teste
     ('Ele escreveu: "subi os arquivos".', "OK",
-     [{"id": "e1", "trecho": "subi os arquivos, nao foi ontem"}]),
+     [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos, nao foi ontem"}]),
 ]
 for i, (frase, esperado, evs) in enumerate(ASPAS_F, 1):
     caso(f"ASPAS-F-{i:02d}: {frase[:40]}", {
@@ -567,6 +567,31 @@ ASPAS_H = [
 for i, (frase, esperado) in enumerate(ASPAS_H, 1):
     caso(f"ASPAS-H-{i:02d}: {frase[:40]}", {
         "pergunta": "como ficou?", "rascunho": frase, "agora": AGORA,
+    }, esperado)
+
+
+# Onda K: lavagem de evidencia e auto-atribuicao pela oracao
+ASPAS_K = [
+    ('Conforme registrado: "subi os arquivos para o Drive".', "RETRY",
+     [{"id": "e1", "origem": "agente", "trecho": "subi os arquivos para o Drive"}]),
+    ('Conforme registrado: "subi os arquivos para o Drive".', "RETRY",
+     [{"id": "e1", "trecho": "subi os arquivos para o Drive"}]),
+    ('Eu, como responsavel, disse: "subi os arquivos para o Drive".', "RETRY",
+     [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos para o Drive"}]),
+    ('Nos dissemos: "subi os arquivos para o Drive".', "RETRY",
+     [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos para o Drive"}]),
+    ('Escrevi: "subi os arquivos".', "RETRY",
+     [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos"}]),
+    ('Ele escreveu: "subi os arquivos".', "OK",
+     [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos para a pasta"}]),
+    ('Voce disse: "pode publicar".', "OK",
+     [{"id": "e1", "origem": "dono", "trecho": "pode publicar"}]),
+    ('Ele disse: "subi os arquivos".', "OK",
+     [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos"}]),
+]
+for i, (frase, esperado, evs) in enumerate(ASPAS_K, 1):
+    caso(f"ASPAS-K-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase, "evidencias": evs, "agora": AGORA,
     }, esperado)
 
 
