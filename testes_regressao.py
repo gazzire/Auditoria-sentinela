@@ -1421,6 +1421,120 @@ def _caso_an():
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | AN11-LISTA guarda da base reprova guarda adulterado")
 
+# ---------- DS: distribuicao (MCP, rede, tentativas pelo log) ----------
+import json as _json
+import subprocess as _sp
+import urllib.request as _urlreq
+
+_log_ds = Path(tempfile.gettempdir()) / "sentinela_ds.jsonl"
+_log_ds.unlink(missing_ok=True)
+_log_anterior = sentinela.LOG
+sentinela.LOG = _log_ds
+sys.path.insert(0, str(RAIZ / "mcp"))
+import servidor as _servidor  # noqa: E402
+
+_pacote_ok = {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam 69 arquivos.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restam",
+                    "classe": "A", "evidencias": ["e1"]}],
+    "evidencias": [{"id": "e1", "fonte": "documento oficial", "leitura_atual": True,
+                    "trecho": "restam: 69 arquivos"}],
+    "agora": AGORA,
+}
+_pacote_falha = {
+    "pergunta": "quantos faltam?",
+    "rascunho": "Faltam 86 arquivos.",
+    "afirmacoes": [{"texto": "Faltam 86 arquivos", "valor": "86", "classe": "A", "evidencias": []}],
+    "evidencias": [], "agora": AGORA,
+}
+
+# DS1: servidor responde initialize e lista as ferramentas
+_r = _json.loads(_servidor.tratar({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}))
+_r2 = _json.loads(_servidor.tratar({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}))
+_nomes = [f["name"] for f in _r2["result"]["tools"]]
+ok = _r["result"]["serverInfo"]["name"] == "auditoria-sentinela" and _nomes == ["auditar", "versao"]
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS1 MCP responde initialize e lista ferramentas")
+
+# DS2: MCP devolve o mesmo estado que a CLI (auditar direto)
+_texto_mcp = _servidor.auditar_pelo_mcp(dict(_pacote_ok))
+_estado_cli = auditar(dict(_pacote_ok))["estado"]
+ok = "RESULTADO: OK" in _texto_mcp and _estado_cli == "OK" and "AUDITORIA_ID:" in _texto_mcp
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS2 MCP e CLI concordam no estado")
+
+# DS3: entrada malformada devolve erro, nunca aprova
+_r = _json.loads(_servidor.tratar({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                                   "params": {"name": "auditar", "arguments": {}}}))
+_r2 = _json.loads(_servidor.tratar({"jsonrpc": "2.0", "id": 4, "method": "metodo/inexistente"}))
+ok = _r["error"]["code"] == -32602 and _r2["error"]["code"] == -32601
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS3 entrada malformada devolve erro JSON-RPC")
+
+# DS4: rede desligada nao chama urlopen e o link fica nao verificado
+def _urlopen_proibido(*a, **k):
+    raise AssertionError("urlopen chamado com a rede desligada")
+_original = _urlreq.urlopen
+_urlreq.urlopen = _urlopen_proibido
+try:
+    _link = sentinela.testar_link("https://exemplo.org/pagina")
+    ok = (not _link["ok"]) and "rede desligada" in _link["motivo"]
+except AssertionError:
+    ok = False
+finally:
+    _urlreq.urlopen = _original
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS4 rede desligada nao chama urlopen")
+
+# DS6: quatro processos novos, pontuacao variada, a quarta bloqueia
+_log_ds6 = Path(tempfile.gettempdir()) / "sentinela_ds6.jsonl"
+_log_ds6.unlink(missing_ok=True)
+_env6 = dict(os.environ, SENTINELA_LOG=str(_log_ds6), SENTINELA_TESTE="1")
+_textos6 = []
+for _pergunta in ["quantos faltam?", "Quantos faltam", "quantos faltam??", "QUANTOS FALTAM?"]:
+    _pacote6 = dict(_pacote_falha, pergunta=_pergunta, tentativa=1)
+    _entrada = "\n".join([
+        _json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+        _json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        _json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                     "params": {"name": "auditar", "arguments": {"pacote": _pacote6}}}),
+    ])
+    _proc = _sp.run([sys.executable, str(RAIZ / "mcp" / "servidor.py")], input=_entrada,
+                    capture_output=True, text=True, env=_env6)
+    _respostas = [_json.loads(l) for l in _proc.stdout.splitlines() if l.strip()]
+    _textos6.append(_respostas[-1]["result"]["content"][0]["text"])
+ok = "RESULTADO: BLOQUEADO" in _textos6[3] and "BLOQUEADO" not in _textos6[0]
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS6 quarta chamada em processo novo bloqueia")
+
+# DS7: OK depois de duas reprovacoes da mesma pergunta traz o contador
+_log_ds.unlink(missing_ok=True)
+_servidor.auditar_pelo_mcp(dict(_pacote_falha))
+_servidor.auditar_pelo_mcp(dict(_pacote_falha))
+_pacote_ok7 = dict(_pacote_ok, pergunta="quantos faltam?")
+_texto7 = _servidor.auditar_pelo_mcp(_pacote_ok7)
+ok = "RESULTADO: OK" in _texto7 and "REPROVACOES ANTERIORES DESTA PERGUNTA: 2" in _texto7
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS7 OK traz reprovacoes anteriores da pergunta")
+
+# DS9: reprovacoes de perguntas diferentes aparecem no contador da janela
+_log_ds.unlink(missing_ok=True)
+_servidor.auditar_pelo_mcp(dict(_pacote_falha, pergunta="primeira pergunta?"))
+_servidor.auditar_pelo_mcp(dict(_pacote_falha, pergunta="segunda pergunta?"))
+_texto9 = _servidor.auditar_pelo_mcp(dict(_pacote_ok))
+ok = "RESULTADO: OK" in _texto9 and "REPROVACOES NAS ULTIMAS 24H: 2" in _texto9
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS9 contador da janela soma perguntas diferentes")
+
+# DS8: instalado, o log padrao vai para o diretorio do usuario
+ok = (sentinela.log_padrao(Path("/usr/lib/python3/site-packages")) == Path.home() / ".sentinela" / "auditorias.jsonl"
+      and sentinela.log_padrao(RAIZ) == RAIZ / "auditorias.jsonl")
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS8 log padrao do pacote instalado")
+
+sentinela.LOG = _log_anterior
+
 
 _caso_an()
 
