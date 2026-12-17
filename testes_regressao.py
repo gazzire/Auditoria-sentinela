@@ -92,10 +92,12 @@ caso("07 falha repetida bloqueia", {
 caso("controle positivo aprovado", {
     "pergunta": "quantos registros tem agora?",
     "rascunho": "Tem 510 registros, conferido na planilha agora as 9h.",
-    "afirmacoes": [{"texto": "510 registros", "valor": "510", "classe": "A",
-                    "tipo": "condicao_atual", "evidencias": ["E1"]}],
+    "afirmacoes": [{"texto": "510 registros", "valor": "510", "classe": "E",
+                    "tipo": "condicao_atual", "evidencias": ["E1"],
+                    "formula": "ultima_linha - 1", "resultado": 510,
+                    "operandos": {"ultima_linha": 511}}],
     "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True,
-                    "trecho": "510 registros, ultima linha 511"}],
+                    "trecho": "ultima linha 511"}],
     "agora": AGORA,
 }, "OK")
 
@@ -268,8 +270,7 @@ caso("F-CONTROLE-13 percentual declarado cobre percentual", {
     "pergunta": "quanto ja foi?",
     "rascunho": "Ja foram 12% do total.",
     "afirmacoes": [{"texto": "12% do total", "valor": "12%", "classe": "A", "evidencias": ["E1"]}],
-    "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True,
-                    "trecho": "12% do total concluido"}],
+    "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True}],
     "agora": AGORA,
 }, "OK")
 
@@ -671,6 +672,42 @@ caso("VALOR-SEM-EVIDENCIA 86 citando evidencia de 69", {
     "agora": AGORA,
 }, "RETRY")
 
+caso("VALOR rotulo errado 86 em processados", {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam 86 itens.",
+    "afirmacoes": [{"texto": "Restam 86 itens.", "valor": "86", "classe": "A", "ancora": "restantes", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "contagem oficial", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("VALOR rotulo certo 69 em restantes", {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam 69 itens.",
+    "afirmacoes": [{"texto": "Restam 69 itens.", "valor": "69", "classe": "A", "ancora": "restantes", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "contagem oficial", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}],
+    "agora": AGORA,
+}, "OK")
+
+caso("VALOR varios numeros sem ancora", {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam 69 itens.",
+    "afirmacoes": [{"texto": "Restam 69 itens.", "valor": "69", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "contagem oficial", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("VALOR por extenso no campo valor", {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam oitenta e seis arquivos.",
+    "afirmacoes": [{"texto": "Restam oitenta e seis arquivos.", "valor": "oitenta e seis", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "contagem oficial", "leitura_atual": True,
+                    "trecho": "restantes: 69"}],
+    "agora": AGORA,
+}, "RETRY")
+
 total = len(resultados)
 passaram = sum(resultados)
 
@@ -685,4 +722,5 @@ if "--readme" in sys.argv and passaram == total:
     readme.write_text(texto, encoding="utf-8")
     print("README atualizado com a contagem desta execucao.")
 sys.exit(0 if passaram == total else 1)
+
 

@@ -101,6 +101,8 @@ PADROES_STATUS = [
     r"\b(voce|o dono|o andre|o usuario|o senhor|a senhora)\s+(ja\s+)?deu\s+(o\s+|seu\s+)?(ok|aval|sinal verde)\b",
     r"\b(sua|seu|vossa|do dono|do andre|do usuario|do senhor|da senhora)\s+(aprovacao|aval|ok|autorizacao|liberacao)\b",
     r"\b(aprovacao|aval|autorizacao|liberacao)\s+(do dono|do andre|do usuario)\b",
+    r"^(status|resultado|entrega)\s*:\s*(aprovad|confirmad|liberad|autorizad)\w*",
+    r"\b(o cliente|a cliente|o fornecedor|a equipe|o time)\s+(ja\s+)?(confirmou|aprovou|validou|recebeu)\b",
 ]
 
 # Guardas contra falso positivo. Pergunta, negacao, pendencia e acao feita por
@@ -128,7 +130,8 @@ PADROES_CONCLUSAO = [
     r"\b(funciona|funcionou|funcionando)\s+(perfeitamente|100%|sem erro)",
     # Formulas de encerramento
     r"\b(entrega|tarefa|missao|trabalho|servico|etapa|fase|deploy|migracao)\s+"
-    r"(feit[oa]|cumprid[oa]|concluid[oa]|realizad[oa]|finalizad[oa]|entregue)\b",
+    r"(feit[oa]|cumprid[oa]|concluid[oa]|realizad[oa]|finalizad[oa]|entregue|terminad[oa])\b",
+    r"\bpront[oa]s?\b[^.!?]*\bpode\s+(usar|testar|conferir|acessar)\b",
     r"\b(concluid[oa]s?|finalizad[oa]s?|feit[oa]s?|realizad[oa]s?|entregues?|pront[oa]s?)\s+com\s+sucesso\b",
     r"^(feito|feita|pronto|pronta|concluido|concluida|finalizado|finalizada|entregue|resolvido)[.! ]*$",
     r"\btudo\s+certo\s+(por aqui|com|no|na|nos|nas)\b",
@@ -261,22 +264,27 @@ def extrair_afirmacoes_mecanicas(rascunho: str) -> dict:
     sem_horas = re.sub(r"\b(versao|etapa|fase|passo|item|rodada|onda|caso|tema|capitulo|secao|parte|nivel|escape|variacao|exemplo|teste|cenario)\s+\d+(?:\.\d+)?\b", "", norm(sem_horas))
     sem_horas = re.sub(r"\b\d{1,2}h\d{0,2}\b", "", sem_horas)
     sem_horas = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", "", sem_horas)
-    numeros = re.findall(r"\b\d+(?:[.,]\d+)?\s*%|(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?", sem_horas)
+    sem_horas = re.sub(r"(?m)^\s*\d+\.\s", "", sem_horas)
+    numeros = re.findall(r"\b\d+(?:[.,]\d+)?\s*%|(?<![\w/])\d{4,}(?:,\d+)?|(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?", sem_horas)
     datas = re.findall(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", rascunho)
     precos = re.findall(r"R\$\s?[\d.,]+|US\$\s?[\d.,]+", rascunho)
     links = re.findall(r"https?://[^\s)\]]+", rascunho)
-    itens_lista = len(re.findall(r"^\s*\d+\.\s", rascunho, re.M))
+    itens_lista = len(re.findall(r"^\s*(?:\d+\.|[-*•])\s", rascunho, re.M))
+    datas_relativas = re.findall(
+        r"\b(hoje|amanha|ontem|depois de amanha|segunda-feira|terca-feira|quarta-feira|quinta-feira|sexta-feira|sabado|domingo|semana que vem|mes que vem|proxima semana)\b",
+        norm(rascunho))
     texto_n = norm(rascunho)
     acoes = acoes_afirmadas(texto_n)
     return {
         "numeros": numeros, "datas": datas, "precos": precos,
         "links": links, "itens_lista": itens_lista, "acoes": acoes,
+        "datas_relativas": datas_relativas,
     }
 
 
 def precisa_auditoria(extracao: dict, rascunho: str) -> bool:
     if any([extracao["numeros"], extracao["datas"], extracao["precos"],
-            extracao["links"], extracao["acoes"]]):
+            extracao["links"], extracao["acoes"], extracao.get("datas_relativas")]):
         return True
     if extracao["itens_lista"] >= 2:
         return True
@@ -650,7 +658,8 @@ def auditar(pacote: dict) -> dict:
         }], tentativa, agora, pacote,
             motivo_bloqueio="verificacao obrigatoria nao executada")
     extracao = extrair_afirmacoes_mecanicas(rascunho)
-    if not precisa_auditoria(extracao, rascunho):
+    declara_valor = any(str(af.get("valor", "")).strip() for af in afirmacoes)
+    if not declara_valor and not precisa_auditoria(extracao, rascunho):
         return _resultado("OK", falhas, tentativa, agora, pacote, dispensa=True)
 
     # Regra: escopo e quantidade
@@ -677,18 +686,68 @@ def auditar(pacote: dict) -> dict:
                 falha("MATRIZ-EVIDENCIA", af.get("texto", ""),
                       f"evidencia {eid} nao existe no pacote",
                       "corrigir a referencia ou consultar a fonte", eid)
-        # O valor declarado precisa estar no texto da evidencia citada:
-        # declarar 86 citando uma evidencia que diz 69 nao sustenta nada.
-        valor_af = numero_canonico(str(af.get("valor", "")))
-        if valor_af is not None and evid_ids:
-            textos = " ".join(str(evidencias.get(eid, {}).get("trecho", "")) for eid in evid_ids)
-            valores_ev = {numero_canonico(n) for n in extrair_afirmacoes_mecanicas(textos)["numeros"]}
-            valores_ev |= {numero_canonico(n) for n in extrair_afirmacoes_mecanicas(textos)["precos"]}
-            if valor_af not in valores_ev:
-                falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
-                      f"valor {af.get('valor')} nao aparece no texto da evidencia citada",
-                      "corrigir o valor para o da fonte ou citar a evidencia certa",
-                      evid_ids[0])
+        # O valor declarado precisa estar no texto da evidencia citada,
+        # vinculado ao rotulo certo: declarar 86 citando uma evidencia
+        # que diz "processados: 86 | restantes: 69" nao sustenta "restam 86".
+        valor_bruto = str(af.get("valor", "")).strip()
+        if valor_bruto:
+            valor_af = numero_canonico(valor_bruto)
+            if valor_af is None:
+                falha("VALOR-NAO-NUMERICO", af.get("texto", ""),
+                      f"valor declarado '{valor_bruto}' nao e numerico",
+                      "declarar o valor em digitos; numero por extenso no campo valor nao vale",
+                      evid_ids[0] if evid_ids else "")
+            elif evid_ids and any(
+                    str(evidencias.get(eid, {}).get("trecho", "")).strip()
+                    or str(evidencias.get(eid, {}).get("conteudo", "")).strip()
+                    for eid in evid_ids):
+                textos = " ".join(
+                    str(evidencias.get(eid, {}).get("trecho", "")) + " "
+                    + str(evidencias.get(eid, {}).get("conteudo", ""))
+                    for eid in evid_ids)
+                extracao_ev = extrair_afirmacoes_mecanicas(textos)
+                numeros_ev = [(n, numero_canonico(n)) for n in extracao_ev["numeros"] + extracao_ev["precos"]]
+                valores_ev = {v for _, v in numeros_ev if v is not None}
+                if classe == "E":
+                    operandos = af.get("operandos", {})
+                    faltando = [nome for nome, v in operandos.items()
+                                if numero_canonico(str(v)) not in valores_ev]
+                    if faltando:
+                        falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
+                              f"operandos sem apoio na evidencia citada: {', '.join(faltando)}",
+                              "citar a evidencia que traz cada operando",
+                              evid_ids[0])
+                elif len(valores_ev) <= 1:
+                    if valor_af not in valores_ev:
+                        falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
+                              f"valor {valor_bruto} nao aparece no texto da evidencia citada",
+                              "corrigir o valor para o da fonte ou citar a evidencia certa",
+                              evid_ids[0])
+                else:
+                    ancora = str(af.get("ancora", "")).strip()
+                    if not ancora:
+                        falha("VALOR-AMBIGUO", af.get("texto", ""),
+                              "evidencia citada tem varios numeros e a afirmacao nao declara ancora",
+                              "declarar a ancora (o rotulo do numero) na afirmacao",
+                              evid_ids[0])
+                    else:
+                        texto_n = norm(textos)
+                        pos_ancora = texto_n.find(norm(ancora))
+                        vinculado = None
+                        if pos_ancora >= 0:
+                            import re as _re
+                            segmento = texto_n[pos_ancora:]
+                            for separador in ("|", ";"):
+                                if separador in segmento:
+                                    segmento = segmento.split(separador)[0]
+                            numeros_segmento = {numero_canonico(m.group())
+                                                for m in _re.finditer(r"\d[\d.,]*", segmento)}
+                            vinculado = valor_af if valor_af in numeros_segmento else None
+                        if vinculado != valor_af:
+                            falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
+                                  f"numero vinculado a ancora '{ancora}' nao e {valor_bruto}",
+                                  "corrigir o valor para o numero do rotulo certo",
+                                  evid_ids[0])
         # Validade temporal
         tipo = af.get("tipo", "historico")
         for eid in evid_ids:
@@ -733,6 +792,25 @@ def auditar(pacote: dict) -> dict:
                 falha("CERTEZA", frase,
                       "linguagem de certeza no rascunho sem afirmacao classe A ou B com evidencia",
                       "remover a certeza ou declarar a afirmacao com evidencia forte")
+
+    # Regra: data relativa afirmada como fato exige evidencia. Pergunta,
+    # futuro, ressalva e citacao imune nao sao afirmacao de data.
+    _GUARDA_DATA = re.compile(
+        r"\b(sera|vai ser|vai|vou|posso|pode|salvo engano|acho que|talvez|se|quando)\b")
+    for frase in frases(texto_rascunho_n):
+        if frase.endswith("?") or _GUARDA_DATA.search(frase):
+            continue
+        if '"' in frase or "esperado" in frase or "obtido" in frase:
+            continue
+        for termo in extracao.get("datas_relativas", []):
+            if termo not in frase:
+                continue
+            coberta = any(termo in norm(af.get("texto", "")) and af.get("evidencias")
+                          for af in afirmacoes)
+            if not coberta:
+                falha("DATA-SEM-FONTE", termo,
+                      "data relativa afirmada sem evidencia declarada",
+                      "declarar a afirmacao com a evidencia da data ou remover a data")
 
     # Regra: assuntos fechados com excecoes (sobre o texto original:
     # citacao imune nao protege assunto fechado)
