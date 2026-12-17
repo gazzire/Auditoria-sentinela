@@ -13,8 +13,13 @@ dependencies = []
 
 [project.scripts]
 sentinela = "sentinela:main"
-sentinela-mcp = "mcp.servidor:main"
+sentinela-mcp = "sentinela_mcp.servidor:main"
 
 [tool.setuptools]
 py-modules = ["sentinela"]
-packages = ["fase2", "mcp"]
+# O diretorio mcp/ do repositorio e instalado como sentinela_mcp: o nome
+# "mcp" no topo do site-packages colidiria com o SDK oficial do MCP.
+packages = ["fase2", "sentinela_mcp"]
+
+[tool.setuptools.package-dir]
+sentinela_mcp = "mcp"
