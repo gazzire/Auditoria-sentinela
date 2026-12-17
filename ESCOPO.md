@@ -14,7 +14,7 @@ A Sentinela e um auditor para qualquer inteligencia artificial nao errar. Ela co
 
 1. **Rodadas:** o primeiro item de toda rodada, antes de "defeito da proposta", e "a proposta respeita I1 a I3?", com resposta explicita. O divergente ataca primeiro o escopo, depois o mecanismo.
 2. **PRs:** a descricao de todo PR traz uma secao "Invariantes" dizendo como o diff respeita I1, I2 e I3.
-3. **CI (a implementar no proximo PR):** um teste varre o diff por gatilhos de dependencia (nomes de servicos pessoais, `oauth`, `credencial`, `senha do dono`, `DriveApp`, `GmailApp`, nomes de IAs especificas). Havendo gatilho sem justificativa na secao "Invariantes", o CI falha.
+3. **CI:** um teste varre o diff por gatilhos de dependencia (nomes de servicos pessoais, `oauth`, `credencial`, `senha do dono`, `DriveApp`, `GmailApp`, nomes de IAs especificas). Havendo gatilho sem justificativa na secao "Invariantes", o CI falha.
 4. **Casos:** erro de escopo vira caso no banco de casos e teste permanente. O CASO-015 e o primeiro: desenho fora do escopo do dono, originado pelo divergente e aceito pelo convergente, por ausencia de checagem contra o escopo do projeto em cada rodada.
 
 ## O que a Sentinela nao e
