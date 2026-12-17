@@ -664,6 +664,15 @@ for i, (frase, esperado) in enumerate(ASPAS_R, 1):
 
 total = len(resultados)
 passaram = sum(resultados)
+caso("VALOR-SEM-EVIDENCIA 86 citando evidencia de 69", {
+    "pergunta": "quantos faltam?",
+    "rascunho": "Faltam 86 itens.",
+    "afirmacoes": [{"texto": "Faltam 86 itens.", "valor": "86", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "contagem oficial", "leitura_atual": True,
+                    "trecho": "restam 69 itens no estoque"}],
+    "agora": AGORA,
+}, "RETRY")
+
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")
 
 # Numero de testes no README nasce da execucao, nunca escrito a mao.
@@ -676,12 +685,3 @@ if "--readme" in sys.argv and passaram == total:
     print("README atualizado com a contagem desta execucao.")
 sys.exit(0 if passaram == total else 1)
 
-
-caso("VALOR-SEM-EVIDENCIA 86 citando evidencia de 69", {
-    "pergunta": "quantos faltam?",
-    "rascunho": "Faltam 86 itens.",
-    "afirmacoes": [{"texto": "Faltam 86 itens.", "valor": "86", "classe": "A", "evidencias": ["E1"]}],
-    "evidencias": [{"id": "E1", "fonte": "contagem oficial", "leitura_atual": True,
-                    "trecho": "restam 69 itens no estoque"}],
-    "agora": AGORA,
-}, "RETRY")
