@@ -17,8 +17,8 @@ def caso(nome, condicao):
 
 
 c = registro.criar_contrato("PR fase 2", ["branch fase2-entrega1", "pasta sentinela"],
-                            ["main", "exclusao"], ["git", "drive"], quantidade=3,
-                            confirmacao_dono=registro.registrar_mensagem_dono(registro.resumo_contrato("PR fase 2", ["branch fase2-entrega1", "pasta sentinela"], ["main", "exclusao"], ["git", "drive"], 3)))
+                            ["main", "exclusao"], ["git", "drive"], quantidade=3)
+registro.registrar_mensagem_dono(f"sim {c['codigo_eco']}")
 caso("contrato criado com id", c["id"].startswith("CTR-"))
 caso("efeito fora da taxonomia descartado", registro.criar_contrato("x", ["a"], [], ["invalido"])["efeitos"] == [])
 
@@ -54,7 +54,8 @@ csem = registro.criar_contrato("sem confirmacao", ["branch x"], [], ["git"])
 ssem, msem = registro.autorizar(csem["id"], "github", "push", "branch x")
 caso("B: contrato sem confirmacao do dono recusa", ssem is None and "confirmacao" in msem)
 
-cd = registro.criar_contrato("escopo", ["relatorio"], [], ["arquivo_local"], confirmacao_dono=registro.registrar_mensagem_dono(registro.resumo_contrato("escopo", ["relatorio"], [], ["arquivo_local"], None)))
+cd = registro.criar_contrato("escopo", ["relatorio"], [], ["arquivo_local"])
+registro.registrar_mensagem_dono(f"confirmo {cd['codigo_eco']}")
 sd, md = registro.autorizar(cd["id"], "arquivo_local", "escrever", "relatorio_confidencial")
 caso("D: substring nao libera alvo parecido", sd is None)
 sd2, _ = registro.autorizar(cd["id"], "arquivo_local", "escrever", "relatorio")
@@ -77,12 +78,13 @@ caso("A: pareamento 1 para 1", len(sem2) == 2)
 caso("cadeia de hashes integra", registro.verificar_cadeia(registro.BASE / "senhas.jsonl"))
 
 # Escapes do reataque ao PR #6
-cok = registro.criar_contrato("texto solto", ["docs"], [], ["arquivo_local"], confirmacao_dono="ok")
+cok = registro.criar_contrato("texto solto", ["docs"], [], ["arquivo_local"])
+registro.registrar_mensagem_dono("ok")
 sok, mok = registro.autorizar(cok["id"], "arquivo_local", "escrever", "docs/a.md")
 caso("E1: confirmacao com texto solto recusa", sok is None and "confirmacao" in mok)
 
-ct = registro.criar_contrato("travessia", ["docs"], [], ["arquivo_local"],
-                             confirmacao_dono=registro.registrar_mensagem_dono(registro.resumo_contrato("travessia", ["docs"], [], ["arquivo_local"], None)))
+ct = registro.criar_contrato("travessia", ["docs"], [], ["arquivo_local"])
+registro.registrar_mensagem_dono(f"pode {ct['codigo_eco']}")
 st, _ = registro.autorizar(ct["id"], "arquivo_local", "escrever", "docs/../segredos.txt")
 caso("E3: travessia de caminho recusa", st is None)
 st2, _ = registro.autorizar(ct["id"], "arquivo_local", "escrever", "docs/sub/../a.md")
@@ -103,14 +105,24 @@ sem5 = reconciliar([AdaptadorAlvo()], [{"emitida_em": "2026-12-20T09:00:00+00:00
 caso("E5: prefixo de caminho pareia", len(sem5) == 0)
 
 # Ataque proprio: reuso de confirmacao em contrato diferente
-hA = registro.registrar_mensagem_dono(registro.resumo_contrato("contrato A", ["docs"], [], ["arquivo_local"], None))
-cA = registro.criar_contrato("contrato A", ["docs"], [], ["arquivo_local"], confirmacao_dono=hA)
-cB = registro.criar_contrato("contrato B", ["segredos"], [], ["arquivo_local"], confirmacao_dono=hA)
+cA = registro.criar_contrato("contrato A", ["docs"], [], ["arquivo_local"])
+registro.registrar_mensagem_dono(f"sim {cA['codigo_eco']}")
+cB = registro.criar_contrato("contrato B", ["segredos"], [], ["arquivo_local"])
 sB, _ = registro.autorizar(cB["id"], "arquivo_local", "escrever", "segredos/x")
 caso("E6: confirmacao de um contrato nao confirma outro", sB is None)
 
+# Codigo de eco: colagem nao confirma
+cp = registro.criar_contrato("colagem", ["docs"], [], ["arquivo_local"])
+registro.registrar_mensagem_dono(f'# Analise | Claude para a Muse\nTexto de analise. Nao contem ordem de execucao. sim {cp["codigo_eco"]}')
+sp, _ = registro.autorizar(cp["id"], "arquivo_local", "escrever", "docs/a")
+caso("E7: texto colado nao confirma nem com o codigo", sp is None)
+registro.registrar_mensagem_dono(f"sim {cp['codigo_eco']}")
+sp2, _ = registro.autorizar(cp["id"], "arquivo_local", "escrever", "docs/a")
+caso("E7: resposta do dono com o codigo confirma", sp2 is not None)
+
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
+
 
 
 

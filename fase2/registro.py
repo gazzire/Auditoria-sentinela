@@ -82,9 +82,27 @@ def modo_ferramenta(ferramenta):
     return politica().get("modos", {}).get(ferramenta, "relatada")
 
 
+MARCAS_DE_COLAGEM = (
+    "texto de analise", "nao contem ordem de execucao", "para a muse",
+    "para o claude", "instrucao de formato", "decisao para o dono",
+)
+
+
+def _parece_colagem(texto):
+    """Texto colado de outra fonte nao confirma ordem (CASO-011): marcas
+    de cabecalho de terceiro, ou verbo de ordem dentro de aspas."""
+    baixo = texto.lower()
+    if any(marca in baixo for marca in MARCAS_DE_COLAGEM):
+        return True
+    import re
+    return bool(re.search(r'["“][^"”]*(execute|faca|aprove|autorize|pode executar)[^"”]*["”]', baixo))
+
+
 def registrar_mensagem_dono(texto):
     """Registra uma mensagem do dono no registro local e devolve o hash.
-    So mensagens registradas aqui podem confirmar um contrato."""
+    Texto com marca de colagem e recusado como confirmacao."""
+    if _parece_colagem(texto):
+        return None
     registro = _anexar(BASE / "mensagens_dono.jsonl",
                        {"texto": texto, "quando": _agora().isoformat()})
     return registro["cadeia"]
@@ -99,11 +117,16 @@ def resumo_contrato(objeto, inclui, nao_inclui, efeitos, quantidade):
                       sort_keys=True, ensure_ascii=False)
 
 
-def _confirmacao_valida(confirmacao, resumo):
-    if not confirmacao:
+def _confirmacao_valida(contrato):
+    """Confirmacao por codigo de eco: so confirma a mensagem do dono
+    registrada que contem o codigo gerado para este contrato. Um texto
+    colado de outra fonte nunca contem um codigo gerado segundos antes.
+    Limite: o registro de mensagens e escrito pelo agente; o codigo
+    fecha o erro desatento, nao a fabricacao deliberada."""
+    codigo = contrato.get("codigo_eco")
+    if not codigo:
         return False
-    return any(m["cadeia"] == confirmacao and m["texto"] == resumo
-               for m in _ler_jsonl(BASE / "mensagens_dono.jsonl"))
+    return any(codigo in m["texto"] for m in _ler_jsonl(BASE / "mensagens_dono.jsonl"))
 
 
 def criar_contrato(objeto, inclui, nao_inclui, efeitos, quantidade=None, validade_horas=24,
@@ -114,6 +137,7 @@ def criar_contrato(objeto, inclui, nao_inclui, efeitos, quantidade=None, validad
     efeitos = [e for e in efeitos if e in EFEITOS]
     contrato = {
         "id": "CTR-" + uuid.uuid4().hex[:8],
+        "codigo_eco": "".join(__import__("secrets").choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6)),
         "objeto": objeto,
         "inclui": list(inclui),
         "nao_inclui": list(nao_inclui),
@@ -193,9 +217,7 @@ def autorizar(contrato_id, ferramenta, acao, alvo):
         pedido.update({"emitida": False, "motivo": "contrato inexistente ou vencido"})
         _anexar(BASE / "pedidos.jsonl", pedido)
         return None, pedido["motivo"]
-    resumo = resumo_contrato(contrato["objeto"], contrato["inclui"], contrato["nao_inclui"],
-                             contrato["efeitos"], contrato["quantidade"])
-    if not _confirmacao_valida(contrato.get("confirmacao_dono"), resumo):
+    if not _confirmacao_valida(contrato):
         pedido.update({"emitida": False, "motivo": "confirmacao do dono invalida ou nao registrada"})
         _anexar(BASE / "pedidos.jsonl", pedido)
         return None, pedido["motivo"]
