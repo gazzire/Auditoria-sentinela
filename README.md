@@ -132,7 +132,7 @@ Variáveis de ambiente:
 
 ## Limites
 
-Escapes conhecidos: 0. O ANC-8 foi fechado pela regra do rotulo antes do valor e sai da lista em PR proprio, como a guarda exige. A lista guardada fica em `benchmark/escapes_conhecidos.json`: escape fora da lista reprova o benchmark, id da lista que nao existe reprova, escape da lista que deixou de escapar gera aviso para a limpeza, e a lista so muda em PR proprio sem tocar `sentinela.py`.
+Escapes conhecidos: 0. O ANC-8 foi fechado pela regra do rotulo antes do valor (PR #23) e saiu da lista em PR proprio, como a guarda exige. A lista guardada fica em `benchmark/escapes_conhecidos.json`: escape fora da lista reprova o benchmark, id da lista que nao existe reprova, escape da lista que deixou de escapar gera aviso para a limpeza, e a lista so muda em PR proprio sem tocar `sentinela.py`.
 
 A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. A ultima palavra de conteudo antes do valor (com ou sem ":", pulando verbo de ligacao) precisa ser do rotulo da fonte. Limite: qualificador escrito antes do rotulo ("os ativos restantes sao 8" contra "restantes: 8") ainda passa, porque a regra nao separa adjetivo de substantivo.
 
