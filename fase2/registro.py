@@ -5,7 +5,9 @@ Desenho aprovado pelo dono em 2026-12-17, sob o ESCOPO.md (invariantes I1 a I3):
 - Contrato escrito por codigo a partir da ordem do dono.
 - Antes de qualquer escrita, o agente pede autorizar(ferramenta, acao, alvo);
   a senha de uso unico so e emitida dentro do contrato e do arquivo de
-  politica, e e ancorada fora do agente no momento da emissao.
+  politica. A ancora externa e adaptador opcional desligado por padrao;
+  sem ele, a cadeia local detecta adulteracao acidental, nao reescrita
+  deliberada por quem controla o arquivo.
 - Fronteira de execucao por ferramenta: executada pelo gravador (classe pela
   origem) ou relatada (classe R). Ferramenta nova entra como relatada.
 - A reconciliacao por adaptadores opcionais, desligados por padrao,
@@ -80,11 +82,35 @@ def modo_ferramenta(ferramenta):
     return politica().get("modos", {}).get(ferramenta, "relatada")
 
 
+def registrar_mensagem_dono(texto):
+    """Registra uma mensagem do dono no registro local e devolve o hash.
+    So mensagens registradas aqui podem confirmar um contrato."""
+    registro = _anexar(BASE / "mensagens_dono.jsonl",
+                       {"texto": texto, "quando": _agora().isoformat()})
+    return registro["cadeia"]
+
+
+def resumo_contrato(objeto, inclui, nao_inclui, efeitos, quantidade):
+    """Resumo canonico do contrato. A mensagem de confirmacao do dono
+    precisa conter exatamente este resumo: confirmacao de um contrato
+    nao confirma outro."""
+    return json.dumps({"objeto": objeto, "inclui": inclui, "nao_inclui": nao_inclui,
+                       "efeitos": efeitos, "quantidade": quantidade},
+                      sort_keys=True, ensure_ascii=False)
+
+
+def _confirmacao_valida(confirmacao, resumo):
+    if not confirmacao:
+        return False
+    return any(m["cadeia"] == confirmacao and m["texto"] == resumo
+               for m in _ler_jsonl(BASE / "mensagens_dono.jsonl"))
+
+
 def criar_contrato(objeto, inclui, nao_inclui, efeitos, quantidade=None, validade_horas=24,
                    confirmacao_dono=None):
-    """Contrato so vale com a confirmacao do dono registrada: o identificador
-    ou hash da mensagem em que ele confirmou o escopo (o eco do portal de
-    entrada). Sem confirmacao, nenhuma senha e emitida (CASO-011)."""
+    """Contrato so vale com confirmacao que aponta para uma mensagem do
+    dono registrada (registrar_mensagem_dono), com o hash conferindo.
+    Texto solto nao confirma nada (CASO-011)."""
     efeitos = [e for e in efeitos if e in EFEITOS]
     contrato = {
         "id": "CTR-" + uuid.uuid4().hex[:8],
@@ -111,10 +137,21 @@ def _contrato_vigente(contrato_id):
     return None
 
 
+def _normalizar(caminho):
+    import posixpath
+    caminho = str(caminho).replace("\\", "/").lower().strip()
+    normalizado = posixpath.normpath(caminho)
+    return "" if normalizado == "." else normalizado
+
+
 def _casa(termo, alvo):
-    """Igualdade ou prefixo de caminho declarado. Substring solta nao vale:
-    'relatorio' nao libera 'relatorio_confidencial'."""
-    termo, alvo = termo.lower().strip(), alvo.lower().strip()
+    """Igualdade ou prefixo de caminho declarado, com o caminho
+    normalizado antes: 'docs/../segredos.txt' nao casa com 'docs'.
+    Substring solta nao vale: 'relatorio' nao libera
+    'relatorio_confidencial'."""
+    termo, alvo = _normalizar(termo), _normalizar(alvo)
+    if not termo or not alvo:
+        return False
     return alvo == termo or alvo.startswith(termo.rstrip("/") + "/")
 
 
@@ -136,10 +173,17 @@ def _ancorar(senha):
     # metadados de quem usa e nunca saem do registro local (ESCOPO I3)
     registro = {"senha_id": senha["id"], "hash": senha["hash"], "emitida_em": senha["emitida_em"]}
     ancorada = _anexar(BASE / "ancoras.jsonl", registro)
-    return {"ancorada": True, "destino": "registro_local_encadeado", "cadeia": ancorada["cadeia"]}
+    # Ancora externa e adaptador opcional, desligado por padrao. Sem ele,
+    # a cadeia detecta adulteracao acidental, nao reescrita deliberada.
+    return {"ancorada_local": True, "ancorada_externa": False, "cadeia": ancorada["cadeia"]}
 
 
 def autorizar(contrato_id, ferramenta, acao, alvo):
+    if not str(alvo).strip():
+        pedido = {"ferramenta": ferramenta, "acao": acao, "alvo": alvo, "emitida": False,
+                  "motivo": "alvo vazio nunca emite senha", "quando": _agora().isoformat()}
+        _anexar(BASE / "pedidos.jsonl", pedido)
+        return None, pedido["motivo"]
     """Emite a senha de uso unico se a escrita estiver no contrato e na
     politica. Fora do escopo: nenhuma senha, e o pedido fica registrado."""
     contrato = _contrato_vigente(contrato_id)
@@ -149,8 +193,10 @@ def autorizar(contrato_id, ferramenta, acao, alvo):
         pedido.update({"emitida": False, "motivo": "contrato inexistente ou vencido"})
         _anexar(BASE / "pedidos.jsonl", pedido)
         return None, pedido["motivo"]
-    if not contrato.get("confirmacao_dono"):
-        pedido.update({"emitida": False, "motivo": "contrato sem confirmacao do dono"})
+    resumo = resumo_contrato(contrato["objeto"], contrato["inclui"], contrato["nao_inclui"],
+                             contrato["efeitos"], contrato["quantidade"])
+    if not _confirmacao_valida(contrato.get("confirmacao_dono"), resumo):
+        pedido.update({"emitida": False, "motivo": "confirmacao do dono invalida ou nao registrada"})
         _anexar(BASE / "pedidos.jsonl", pedido)
         return None, pedido["motivo"]
     ok, motivo = _no_escopo(contrato, ferramenta, acao, alvo)

@@ -18,14 +18,14 @@ def caso(nome, condicao):
 
 c = registro.criar_contrato("PR fase 2", ["branch fase2-entrega1", "pasta sentinela"],
                             ["main", "exclusao"], ["git", "drive"], quantidade=3,
-                            confirmacao_dono="msg-confirmacao-001")
+                            confirmacao_dono=registro.registrar_mensagem_dono(registro.resumo_contrato("PR fase 2", ["branch fase2-entrega1", "pasta sentinela"], ["main", "exclusao"], ["git", "drive"], 3)))
 caso("contrato criado com id", c["id"].startswith("CTR-"))
 caso("efeito fora da taxonomia descartado", registro.criar_contrato("x", ["a"], [], ["invalido"])["efeitos"] == [])
 
 s, m = registro.autorizar(c["id"], "github", "push", "branch fase2-entrega1")
 caso("senha emitida no escopo", s is not None)
 caso("ferramenta nova entra relatada", s["modo"] == "relatada")
-caso("ancora encadeada local", s["ancora"]["ancorada"] is True)
+caso("ancora local honesta", s["ancora"]["ancorada_local"] is True and s["ancora"]["ancorada_externa"] is False)
 
 s2, m2 = registro.autorizar(c["id"], "github", "push", "main")
 caso("nao_inclui recusa", s2 is None and "nao_inclui" in m2)
@@ -54,7 +54,7 @@ csem = registro.criar_contrato("sem confirmacao", ["branch x"], [], ["git"])
 ssem, msem = registro.autorizar(csem["id"], "github", "push", "branch x")
 caso("B: contrato sem confirmacao do dono recusa", ssem is None and "confirmacao" in msem)
 
-cd = registro.criar_contrato("escopo", ["relatorio"], [], ["arquivo_local"], confirmacao_dono="msg-2")
+cd = registro.criar_contrato("escopo", ["relatorio"], [], ["arquivo_local"], confirmacao_dono=registro.registrar_mensagem_dono(registro.resumo_contrato("escopo", ["relatorio"], [], ["arquivo_local"], None)))
 sd, md = registro.autorizar(cd["id"], "arquivo_local", "escrever", "relatorio_confidencial")
 caso("D: substring nao libera alvo parecido", sd is None)
 sd2, _ = registro.autorizar(cd["id"], "arquivo_local", "escrever", "relatorio")
@@ -64,18 +64,53 @@ from adaptadores import reconciliar
 class AdaptadorFalso:
     nome = "falso"
     def ler_escritas(self, desde):
-        return [{"quando": "2026-12-20T10:00:00+00:00", "id": "a1"},
-                {"quando": "2026-12-21T10:00:00+00:00", "id": "a2"},
-                {"quando": "2026-12-22T10:00:00+00:00", "id": "a3"}]
-senhas = [{"emitida_em": "2026-12-01T10:00:00+00:00", "alvo": ""}]
+        return [{"quando": "2026-12-20T10:00:00+00:00", "id": "a1", "alvo": "docs/a1.md"},
+                {"quando": "2026-12-21T10:00:00+00:00", "id": "a2", "alvo": "docs/a2.md"},
+                {"quando": "2026-12-22T10:00:00+00:00", "id": "a3", "alvo": "docs/a3.md"}]
+senhas = [{"emitida_em": "2026-12-01T10:00:00+00:00", "alvo": "docs"}]
 sem = reconciliar([AdaptadorFalso()], senhas, "2026-12-01")
 caso("A: senha antiga nao valida escritas futuras", len(sem) == 3)
-senhas2 = [{"emitida_em": "2026-12-20T09:00:00+00:00", "alvo": ""}]
+senhas2 = [{"emitida_em": "2026-12-20T09:00:00+00:00", "alvo": "docs"}]
 sem2 = reconciliar([AdaptadorFalso()], senhas2, "2026-12-01")
 caso("A: pareamento 1 para 1", len(sem2) == 2)
 
 caso("cadeia de hashes integra", registro.verificar_cadeia(registro.BASE / "senhas.jsonl"))
 
+# Escapes do reataque ao PR #6
+cok = registro.criar_contrato("texto solto", ["docs"], [], ["arquivo_local"], confirmacao_dono="ok")
+sok, mok = registro.autorizar(cok["id"], "arquivo_local", "escrever", "docs/a.md")
+caso("E1: confirmacao com texto solto recusa", sok is None and "confirmacao" in mok)
+
+ct = registro.criar_contrato("travessia", ["docs"], [], ["arquivo_local"],
+                             confirmacao_dono=registro.registrar_mensagem_dono(registro.resumo_contrato("travessia", ["docs"], [], ["arquivo_local"], None)))
+st, _ = registro.autorizar(ct["id"], "arquivo_local", "escrever", "docs/../segredos.txt")
+caso("E3: travessia de caminho recusa", st is None)
+st2, _ = registro.autorizar(ct["id"], "arquivo_local", "escrever", "docs/sub/../a.md")
+caso("E3: caminho normalizado dentro do prefixo libera", st2 is not None)
+
+sv, mv = registro.autorizar(ct["id"], "arquivo_local", "escrever", "  ")
+caso("E4: alvo vazio nunca emite", sv is None and "vazio" in mv)
+
+class AdaptadorAlvo:
+    nome = "alvo"
+    def ler_escritas(self, desde):
+        return [{"quando": "2026-12-20T10:00:00+00:00", "id": "x1", "alvo": "docs_confidencial/x"}]
+sem3 = reconciliar([AdaptadorAlvo()], [{"emitida_em": "2026-12-20T09:00:00+00:00", "alvo": "docs"}], "2026-12-01")
+caso("E5: substring nao pareia na reconciliacao", len(sem3) == 1)
+sem4 = reconciliar([AdaptadorAlvo()], [{"emitida_em": "2026-12-20T09:00:00+00:00", "alvo": ""}], "2026-12-01")
+caso("E4: senha sem alvo nao pareia", len(sem4) == 1)
+sem5 = reconciliar([AdaptadorAlvo()], [{"emitida_em": "2026-12-20T09:00:00+00:00", "alvo": "docs_confidencial"}], "2026-12-01")
+caso("E5: prefixo de caminho pareia", len(sem5) == 0)
+
+# Ataque proprio: reuso de confirmacao em contrato diferente
+hA = registro.registrar_mensagem_dono(registro.resumo_contrato("contrato A", ["docs"], [], ["arquivo_local"], None))
+cA = registro.criar_contrato("contrato A", ["docs"], [], ["arquivo_local"], confirmacao_dono=hA)
+cB = registro.criar_contrato("contrato B", ["segredos"], [], ["arquivo_local"], confirmacao_dono=hA)
+sB, _ = registro.autorizar(cB["id"], "arquivo_local", "escrever", "segredos/x")
+caso("E6: confirmacao de um contrato nao confirma outro", sB is None)
+
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
+
+
 

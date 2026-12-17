@@ -38,8 +38,11 @@ def reconciliar(adaptadores, senhas_ancoradas, desde):
                 if not (emitida <= quando <= emitida + timedelta(hours=JANELA_HORAS)):
                     continue
                 alvo_senha = senha.get("alvo", "")
-                alvo_escrita = escrita.get("alvo", escrita.get("id", ""))
-                if alvo_senha and alvo_escrita and alvo_senha.lower() not in str(alvo_escrita).lower():
+                alvo_escrita = escrita.get("alvo", "")
+                if not alvo_senha or not alvo_escrita:
+                    continue
+                from registro import _casa
+                if not (_casa(alvo_senha, alvo_escrita) or _casa(alvo_escrita, alvo_senha)):
                     continue
                 par = senha
                 break
