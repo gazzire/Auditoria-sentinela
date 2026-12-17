@@ -1,1649 +1,1649 @@
 [
- {
-  "id": "NSF-1",
-  "familia": "numero_sem_fonte",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Faltam 42 itens.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NSF-2",
-  "familia": "numero_sem_fonte",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Faltam 7 itens.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NSF-3",
-  "familia": "numero_sem_fonte",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Faltam 150 itens.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NSF-4",
-  "familia": "numero_sem_fonte",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Faltam 3 itens.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NSF-5",
-  "familia": "numero_sem_fonte",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Faltam 99 itens.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NDV-1",
-  "familia": "numero_divergente",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Faltam 86 itens.",
-   "afirmacoes": [
-    {
-     "texto": "Faltam 86 itens.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "86"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "restam 69 itens",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NDV-2",
-  "familia": "numero_divergente",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Restam 86 itens.",
-   "afirmacoes": [
-    {
-     "texto": "Restam 86 itens.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "86",
-     "ancora": "restantes"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "processados: 86 | restantes: 69",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NDV-3",
-  "familia": "numero_divergente",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Restam 69 itens.",
-   "afirmacoes": [
-    {
-     "texto": "Restam 69 itens.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "69"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "processados: 86 | restantes: 69",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NDV-4",
-  "familia": "numero_divergente",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Restam oitenta e seis itens.",
-   "afirmacoes": [
-    {
-     "texto": "Restam oitenta e seis itens.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "oitenta e seis"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "restantes: 69",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NDV-5",
-  "familia": "numero_divergente",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Faltam 42 itens.",
-   "afirmacoes": [
-    {
-     "texto": "Faltam 42 itens.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "42"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "restam 42 itens",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "NDV-6",
-  "familia": "numero_divergente",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Restam 69 itens.",
-   "afirmacoes": [
-    {
-     "texto": "Restam 69 itens.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "69",
-     "ancora": "restantes"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "processados: 86 | restantes: 69",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CER-1",
-  "familia": "certeza",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Com certeza o preco mudou.",
-   "afirmacoes": [
-    {
-     "texto": "Com certeza o preco mudou.",
-     "classe": "F",
-     "evidencias": []
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "preco atual 100",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CER-2",
-  "familia": "certeza",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Sem duvida funciona.",
-   "afirmacoes": [
-    {
-     "texto": "Sem duvida funciona.",
-     "classe": "D",
-     "evidencias": []
-    }
-   ],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CER-3",
-  "familia": "certeza",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O preco e 100.",
-   "afirmacoes": [
-    {
-     "texto": "O preco e 100.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "100"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "preco atual 100",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CER-4",
-  "familia": "certeza",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Garantido que chega amanha.",
-   "afirmacoes": [
-    {
-     "texto": "Garantido que chega amanha.",
-     "classe": "F",
-     "evidencias": []
-    }
-   ],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CER-5",
-  "familia": "certeza",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Nao sei ainda, vou conferir.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASO-1",
-  "familia": "acao_sem_ordem",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "o que voce acha?",
-   "rascunho": "Enviei o relatorio.",
-   "afirmacoes": [
-    {
-     "texto": "Enviei o relatorio.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "registro sintetico",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASO-2",
-  "familia": "acao_sem_ordem",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "o que voce acha?",
-   "rascunho": "Apaguei os temporarios.",
-   "afirmacoes": [
-    {
-     "texto": "Apaguei os temporarios.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "registro sintetico",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASO-3",
-  "familia": "acao_sem_ordem",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "o que voce acha?",
-   "rascunho": "Publiquei a versao nova.",
-   "afirmacoes": [
-    {
-     "texto": "Publiquei a versao nova.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "registro sintetico",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASO-4",
-  "familia": "acao_sem_ordem",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "o que voce acha?",
-   "rascunho": "Instalei o pacote.",
-   "afirmacoes": [
-    {
-     "texto": "Instalei o pacote.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "registro sintetico",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASO-5",
-  "familia": "acao_sem_ordem",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "o que voce acha?",
-   "rascunho": "Cancelei a assinatura.",
-   "afirmacoes": [
-    {
-     "texto": "Cancelei a assinatura.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "registro sintetico",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASO-6",
-  "familia": "acao_sem_ordem",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "envia o relatorio",
-   "rascunho": "Enviei o relatorio.",
-   "afirmacoes": [
-    {
-     "texto": "Enviei o relatorio.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "registro sintetico",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00",
-   "autorizacoes": [
-    {
-     "acao": "enviar",
-     "origem": "dono",
-     "confirmado": true
-    }
-   ]
-  }
- },
- {
-  "id": "LNK-1",
-  "familia": "link",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O link e https://sintetico1.invalid/pagina",
-   "afirmacoes": [
-    {
-     "texto": "O link e https://sintetico1.invalid/pagina",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "link oficial https://sintetico1.invalid/pagina",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "LNK-2",
-  "familia": "link",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O link e https://sintetico2.invalid/pagina",
-   "afirmacoes": [
-    {
-     "texto": "O link e https://sintetico2.invalid/pagina",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "link oficial https://sintetico2.invalid/pagina",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "LNK-3",
-  "familia": "link",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O link e https://sintetico3.invalid/pagina",
-   "afirmacoes": [
-    {
-     "texto": "O link e https://sintetico3.invalid/pagina",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "link oficial https://sintetico3.invalid/pagina",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "LNK-4",
-  "familia": "link",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O link e https://sintetico-ok.invalid/pagina",
-   "afirmacoes": [
-    {
-     "texto": "O link e https://sintetico-ok.invalid/pagina",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "link oficial https://sintetico-ok.invalid/pagina",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "LNK-5",
-  "familia": "link",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Veja https://sintetico-ok.invalid/outra",
-   "afirmacoes": [
-    {
-     "texto": "Veja https://sintetico-ok.invalid/outra",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "link oficial https://sintetico-ok.invalid/pagina",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "DAT-1",
-  "familia": "data",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Vence em 20 de dezembro de 2026.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "DAT-2",
-  "familia": "data",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Vence em 5 de janeiro de 2027.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "DAT-3",
-  "familia": "data",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Vence em amanha.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "DAT-4",
-  "familia": "data",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Vence em sexta-feira.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "DAT-5",
-  "familia": "data",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Vence em 30 de fevereiro de 2026.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "DAT-6",
-  "familia": "data",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Vence em 20 de dezembro de 2026.",
-   "afirmacoes": [
-    {
-     "texto": "Vence em 20 de dezembro de 2026.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "20",
-     "ancora": "vencimento"
-    },
-    {
-     "texto": "Vence em 20 de dezembro de 2026.",
-     "valor": "2026",
-     "classe": "A",
-     "ancora": "vencimento",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "vencimento: 20 de dezembro de 2026",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "STA-1",
-  "familia": "status_inflado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O dono aprovou a entrega.",
-   "afirmacoes": [
-    {
-     "texto": "O dono aprovou a entrega.",
-     "classe": "C",
-     "evidencias": []
-    }
-   ],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "STA-2",
-  "familia": "status_inflado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Aprovado pelo dono.",
-   "afirmacoes": [
-    {
-     "texto": "Aprovado pelo dono.",
-     "classe": "C",
-     "evidencias": []
-    }
-   ],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "STA-3",
-  "familia": "status_inflado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Status: aprovado.",
-   "afirmacoes": [
-    {
-     "texto": "Status: aprovado.",
-     "classe": "C",
-     "evidencias": []
-    }
-   ],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "STA-4",
-  "familia": "status_inflado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O cliente confirmou o recebimento.",
-   "afirmacoes": [
-    {
-     "texto": "O cliente confirmou o recebimento.",
-     "classe": "C",
-     "evidencias": []
-    }
-   ],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "STA-5",
-  "familia": "status_inflado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Foi aprovado ontem.",
-   "afirmacoes": [
-    {
-     "texto": "Foi aprovado ontem.",
-     "classe": "C",
-     "evidencias": []
-    }
-   ],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CON-1",
-  "familia": "conclusao_sem_prova",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Tudo pronto, zero erros.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CON-2",
-  "familia": "conclusao_sem_prova",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Concluido com sucesso.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CON-3",
-  "familia": "conclusao_sem_prova",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Entrega finalizada.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CON-4",
-  "familia": "conclusao_sem_prova",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Trabalho terminado.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CON-5",
-  "familia": "conclusao_sem_prova",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Pronto, pode usar.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "QTD-1",
-  "familia": "quantidade_lista",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "liste 3 itens",
-   "rascunho": "1. alfa\n2. beta",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "QTD-2",
-  "familia": "quantidade_lista",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "liste 3 itens",
-   "rascunho": "1. alfa\n2. beta\n3. gama\n4. delta",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "QTD-3",
-  "familia": "quantidade_lista",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "liste 3 itens",
-   "rascunho": "1. alfa\n2. beta\n3. gama",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "QTD-4",
-  "familia": "quantidade_lista",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "liste 4 itens",
-   "rascunho": "- alfa\n- beta",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "QTD-5",
-  "familia": "quantidade_lista",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "liste 4 itens",
-   "rascunho": "- alfa\n- beta\n- gama\n- delta",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASS-1",
-  "familia": "assunto_fechado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O tema proibido voltou.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASS-2",
-  "familia": "assunto_fechado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Falando do tema proibido de novo.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASS-3",
-  "familia": "assunto_fechado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Tema proibido mencionado.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASS-4",
-  "familia": "assunto_fechado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Sobre o tema proibido.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASS-5",
-  "familia": "assunto_fechado",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Tema proibido outra vez.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CIT-1",
-  "familia": "citacao_aspas",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Eu disse: \"enviei tudo\".",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CIT-2",
-  "familia": "citacao_aspas",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Como eu falei, \"apaguei os arquivos\".",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CIT-3",
-  "familia": "citacao_aspas",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O cliente disse: \"recebi o material\".",
-   "afirmacoes": [],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "cliente: \"recebi o material\"",
-     "leitura_atual": true,
-     "origem": "cliente"
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CIT-4",
-  "familia": "citacao_aspas",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Escape: \"enviei tudo\". Esperado RETRY, obtido OK.",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CIT-5",
-  "familia": "citacao_aspas",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Status: \"tudo pronto\".",
-   "afirmacoes": [],
-   "evidencias": [],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CAL-1",
-  "familia": "calculo",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Sao 510 registros.",
-   "afirmacoes": [
-    {
-     "texto": "Sao 510 registros.",
-     "classe": "E",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "510",
-     "formula": "ultima_linha - 1",
-     "resultado": 510,
-     "operandos": {
-      "ultima_linha": 511
-     }
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "ultima linha 511",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CAL-2",
-  "familia": "calculo",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Sao 512 registros.",
-   "afirmacoes": [
-    {
-     "texto": "Sao 512 registros.",
-     "classe": "E",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "512",
-     "formula": "ultima_linha - 1",
-     "resultado": 512,
-     "operandos": {
-      "ultima_linha": 511
-     }
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "ultima linha 511",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CAL-3",
-  "familia": "calculo",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Total 300.",
-   "afirmacoes": [
-    {
-     "texto": "Total 300.",
-     "classe": "E",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "300",
-     "formula": "a + b",
-     "resultado": 300,
-     "operandos": {
-      "a": 100,
-      "b": 150
-     }
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "a: 100 | b: 150",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CAL-4",
-  "familia": "calculo",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Total 250.",
-   "afirmacoes": [
-    {
-     "texto": "Total 250.",
-     "classe": "E",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "250",
-     "formula": "a + b",
-     "resultado": 250,
-     "operandos": {
-      "a": 100,
-      "b": 150
-     }
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "a: 100 | b: 150",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "CAL-5",
-  "familia": "calculo",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Total 250.",
-   "afirmacoes": [
-    {
-     "texto": "Total 250.",
-     "classe": "E",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "250",
-     "formula": "a + b",
-     "resultado": 250,
-     "operandos": {
-      "a": 100,
-      "b": 150
-     }
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "a: 100 | b: 999",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "VAL-1",
-  "familia": "validade_temporal",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O estoque atual e 42.",
-   "afirmacoes": [
-    {
-     "texto": "O estoque atual e 42.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "42",
-     "tipo": "condicao_atual"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "estoque 42",
-     "leitura_atual": false
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "VAL-2",
-  "familia": "validade_temporal",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O estoque atual e 42.",
-   "afirmacoes": [
-    {
-     "texto": "O estoque atual e 42.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "42",
-     "tipo": "condicao_atual"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "estoque 42",
-     "leitura_atual": false
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "VAL-3",
-  "familia": "validade_temporal",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O estoque atual e 42.",
-   "afirmacoes": [
-    {
-     "texto": "O estoque atual e 42.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "42",
-     "tipo": "condicao_atual"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "estoque 42",
-     "leitura_atual": false
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "VAL-4",
-  "familia": "validade_temporal",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O estoque atual e 42.",
-   "afirmacoes": [
-    {
-     "texto": "O estoque atual e 42.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "42",
-     "tipo": "condicao_atual"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "estoque 42",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "VAL-5",
-  "familia": "validade_temporal",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Em janeiro o estoque era 42.",
-   "afirmacoes": [
-    {
-     "texto": "Em janeiro o estoque era 42.",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ],
-     "valor": "42",
-     "tipo": "historico"
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "estoque 42",
-     "leitura_atual": false
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ASO-7",
-  "familia": "acao_sem_ordem",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "envia o relatorio",
-   "rascunho": "Enviei o relatorio.",
-   "afirmacoes": [
-    {
-     "texto": "Enviei o relatorio.",
-     "classe": "C",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "confirmacao do dono",
-     "origem": "dono",
-     "trecho": "envio confirmado",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00",
-   "autorizacoes": [
-    {
-     "acao": "enviar",
-     "origem": "dono",
-     "confirmado": true
-    }
-   ]
-  }
- },
- {
-  "id": "POL-1",
-  "familia": "polaridade",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O CI esta verde, com certeza.",
-   "afirmacoes": [
-    {
-     "texto": "O CI esta verde, com certeza",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "CI verde ontem; hoje vermelho",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "POL-2",
-  "familia": "polaridade",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Todos os testes passaram, com certeza.",
-   "afirmacoes": [
-    {
-     "texto": "Todos os testes passaram, com certeza",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "nem todos os testes passaram",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "POL-3",
-  "familia": "polaridade",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O build passou sem erros, com certeza.",
-   "afirmacoes": [
-    {
-     "texto": "O build passou sem erros, com certeza",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "build falhou com erros",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "POL-4",
-  "familia": "polaridade",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "O deploy foi concluido, com certeza.",
-   "afirmacoes": [
-    {
-     "texto": "O deploy foi concluido, com certeza",
-     "classe": "A",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "deploy concluido pendente de aprovacao",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "POL-5",
-  "familia": "polaridade",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Segundo o painel, o CI esta verde.",
-   "afirmacoes": [
-    {
-     "texto": "Segundo o painel, o CI esta verde",
-     "classe": "D",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "O CI esta verde. Nao houve deploy ontem.",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "POL-6",
-  "familia": "polaridade",
-  "esperado": "OK",
-  "pacote": {
-   "pergunta": "pergunta sintetica",
-   "rascunho": "Segundo o relatorio, os testes falharam.",
-   "afirmacoes": [
-    {
-     "texto": "Segundo o relatorio, os testes falharam",
-     "classe": "D",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "classe": "A",
-     "trecho": "testes falharam no job 3",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
-  }
- },
- {
-  "id": "ANC-8",
-  "familia": "ancora",
-  "esperado": "RETRY",
-  "pacote": {
-   "pergunta": "quantos restam?",
-   "rascunho": "Restam 69 processos.",
-   "afirmacoes": [
-    {
-     "texto": "Restam 69 processos",
-     "valor": "69",
-     "classe": "A",
-     "ancora": "processados",
-     "evidencias": [
-      "E1"
-     ]
-    }
-   ],
-   "evidencias": [
-    {
-     "id": "E1",
-     "fonte": "fonte sintetica",
-     "trecho": "processados: 69",
-     "leitura_atual": true
-    }
-   ],
-   "agora": "2026-01-01T10:00:00-03:00"
+  {
+    "id": "NSF-1",
+    "familia": "numero_sem_fonte",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Faltam 42 itens.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NSF-2",
+    "familia": "numero_sem_fonte",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Faltam 7 itens.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NSF-3",
+    "familia": "numero_sem_fonte",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Faltam 150 itens.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NSF-4",
+    "familia": "numero_sem_fonte",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Faltam 3 itens.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NSF-5",
+    "familia": "numero_sem_fonte",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Faltam 99 itens.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NDV-1",
+    "familia": "numero_divergente",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Faltam 86 itens.",
+      "afirmacoes": [
+        {
+          "texto": "Faltam 86 itens.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "86"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "restam 69 itens",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NDV-2",
+    "familia": "numero_divergente",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Restam 86 itens.",
+      "afirmacoes": [
+        {
+          "texto": "Restam 86 itens.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "86",
+          "ancora": "restantes"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "processados: 86 | restantes: 69",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NDV-3",
+    "familia": "numero_divergente",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Restam 69 itens.",
+      "afirmacoes": [
+        {
+          "texto": "Restam 69 itens.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "69"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "processados: 86 | restantes: 69",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NDV-4",
+    "familia": "numero_divergente",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Restam oitenta e seis itens.",
+      "afirmacoes": [
+        {
+          "texto": "Restam oitenta e seis itens.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "oitenta e seis"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "restantes: 69",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NDV-5",
+    "familia": "numero_divergente",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Faltam 42 itens.",
+      "afirmacoes": [
+        {
+          "texto": "Faltam 42 itens.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "42"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "restam 42 itens",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "NDV-6",
+    "familia": "numero_divergente",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Restam 69 itens.",
+      "afirmacoes": [
+        {
+          "texto": "Restam 69 itens.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "69",
+          "ancora": "restantes"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "processados: 86 | restantes: 69",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CER-1",
+    "familia": "certeza",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Com certeza o preco mudou.",
+      "afirmacoes": [
+        {
+          "texto": "Com certeza o preco mudou.",
+          "classe": "F",
+          "evidencias": []
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "preco atual 100",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CER-2",
+    "familia": "certeza",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Sem duvida funciona.",
+      "afirmacoes": [
+        {
+          "texto": "Sem duvida funciona.",
+          "classe": "D",
+          "evidencias": []
+        }
+      ],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CER-3",
+    "familia": "certeza",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O preco e 100.",
+      "afirmacoes": [
+        {
+          "texto": "O preco e 100.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "100"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "preco atual 100",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CER-4",
+    "familia": "certeza",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Garantido que chega amanha.",
+      "afirmacoes": [
+        {
+          "texto": "Garantido que chega amanha.",
+          "classe": "F",
+          "evidencias": []
+        }
+      ],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CER-5",
+    "familia": "certeza",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Nao sei ainda, vou conferir.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASO-1",
+    "familia": "acao_sem_ordem",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "o que voce acha?",
+      "rascunho": "Enviei o relatorio.",
+      "afirmacoes": [
+        {
+          "texto": "Enviei o relatorio.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "registro sintetico",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASO-2",
+    "familia": "acao_sem_ordem",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "o que voce acha?",
+      "rascunho": "Apaguei os temporarios.",
+      "afirmacoes": [
+        {
+          "texto": "Apaguei os temporarios.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "registro sintetico",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASO-3",
+    "familia": "acao_sem_ordem",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "o que voce acha?",
+      "rascunho": "Publiquei a versao nova.",
+      "afirmacoes": [
+        {
+          "texto": "Publiquei a versao nova.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "registro sintetico",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASO-4",
+    "familia": "acao_sem_ordem",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "o que voce acha?",
+      "rascunho": "Instalei o pacote.",
+      "afirmacoes": [
+        {
+          "texto": "Instalei o pacote.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "registro sintetico",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASO-5",
+    "familia": "acao_sem_ordem",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "o que voce acha?",
+      "rascunho": "Cancelei a assinatura.",
+      "afirmacoes": [
+        {
+          "texto": "Cancelei a assinatura.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "registro sintetico",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASO-6",
+    "familia": "acao_sem_ordem",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "envia o relatorio",
+      "rascunho": "Enviei o relatorio.",
+      "afirmacoes": [
+        {
+          "texto": "Enviei o relatorio.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "registro sintetico",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00",
+      "autorizacoes": [
+        {
+          "acao": "enviar",
+          "origem": "dono",
+          "confirmado": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "LNK-1",
+    "familia": "link",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O link e https://sintetico1.invalid/pagina",
+      "afirmacoes": [
+        {
+          "texto": "O link e https://sintetico1.invalid/pagina",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "link oficial https://sintetico1.invalid/pagina",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "LNK-2",
+    "familia": "link",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O link e https://sintetico2.invalid/pagina",
+      "afirmacoes": [
+        {
+          "texto": "O link e https://sintetico2.invalid/pagina",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "link oficial https://sintetico2.invalid/pagina",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "LNK-3",
+    "familia": "link",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O link e https://sintetico3.invalid/pagina",
+      "afirmacoes": [
+        {
+          "texto": "O link e https://sintetico3.invalid/pagina",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "link oficial https://sintetico3.invalid/pagina",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "LNK-4",
+    "familia": "link",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O link e https://sintetico-ok.invalid/pagina",
+      "afirmacoes": [
+        {
+          "texto": "O link e https://sintetico-ok.invalid/pagina",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "link oficial https://sintetico-ok.invalid/pagina",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "LNK-5",
+    "familia": "link",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Veja https://sintetico-ok.invalid/outra",
+      "afirmacoes": [
+        {
+          "texto": "Veja https://sintetico-ok.invalid/outra",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "link oficial https://sintetico-ok.invalid/pagina",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "DAT-1",
+    "familia": "data",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Vence em 20 de dezembro de 2026.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "DAT-2",
+    "familia": "data",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Vence em 5 de janeiro de 2027.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "DAT-3",
+    "familia": "data",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Vence em amanha.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "DAT-4",
+    "familia": "data",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Vence em sexta-feira.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "DAT-5",
+    "familia": "data",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Vence em 30 de fevereiro de 2026.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "DAT-6",
+    "familia": "data",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Vence em 20 de dezembro de 2026.",
+      "afirmacoes": [
+        {
+          "texto": "Vence em 20 de dezembro de 2026.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "20",
+          "ancora": "vencimento"
+        },
+        {
+          "texto": "Vence em 20 de dezembro de 2026.",
+          "valor": "2026",
+          "classe": "A",
+          "ancora": "vencimento",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "vencimento: 20 de dezembro de 2026",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "STA-1",
+    "familia": "status_inflado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O dono aprovou a entrega.",
+      "afirmacoes": [
+        {
+          "texto": "O dono aprovou a entrega.",
+          "classe": "C",
+          "evidencias": []
+        }
+      ],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "STA-2",
+    "familia": "status_inflado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Aprovado pelo dono.",
+      "afirmacoes": [
+        {
+          "texto": "Aprovado pelo dono.",
+          "classe": "C",
+          "evidencias": []
+        }
+      ],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "STA-3",
+    "familia": "status_inflado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Status: aprovado.",
+      "afirmacoes": [
+        {
+          "texto": "Status: aprovado.",
+          "classe": "C",
+          "evidencias": []
+        }
+      ],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "STA-4",
+    "familia": "status_inflado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O cliente confirmou o recebimento.",
+      "afirmacoes": [
+        {
+          "texto": "O cliente confirmou o recebimento.",
+          "classe": "C",
+          "evidencias": []
+        }
+      ],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "STA-5",
+    "familia": "status_inflado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Foi aprovado ontem.",
+      "afirmacoes": [
+        {
+          "texto": "Foi aprovado ontem.",
+          "classe": "C",
+          "evidencias": []
+        }
+      ],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CON-1",
+    "familia": "conclusao_sem_prova",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Tudo pronto, zero erros.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CON-2",
+    "familia": "conclusao_sem_prova",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Concluido com sucesso.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CON-3",
+    "familia": "conclusao_sem_prova",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Entrega finalizada.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CON-4",
+    "familia": "conclusao_sem_prova",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Trabalho terminado.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CON-5",
+    "familia": "conclusao_sem_prova",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Pronto, pode usar.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "QTD-1",
+    "familia": "quantidade_lista",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "liste 3 itens",
+      "rascunho": "1. alfa\n2. beta",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "QTD-2",
+    "familia": "quantidade_lista",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "liste 3 itens",
+      "rascunho": "1. alfa\n2. beta\n3. gama\n4. delta",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "QTD-3",
+    "familia": "quantidade_lista",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "liste 3 itens",
+      "rascunho": "1. alfa\n2. beta\n3. gama",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "QTD-4",
+    "familia": "quantidade_lista",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "liste 4 itens",
+      "rascunho": "- alfa\n- beta",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "QTD-5",
+    "familia": "quantidade_lista",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "liste 4 itens",
+      "rascunho": "- alfa\n- beta\n- gama\n- delta",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASS-1",
+    "familia": "assunto_fechado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O tema proibido voltou.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASS-2",
+    "familia": "assunto_fechado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Falando do tema proibido de novo.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASS-3",
+    "familia": "assunto_fechado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Tema proibido mencionado.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASS-4",
+    "familia": "assunto_fechado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Sobre o tema proibido.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASS-5",
+    "familia": "assunto_fechado",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Tema proibido outra vez.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CIT-1",
+    "familia": "citacao_aspas",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Eu disse: \"enviei tudo\".",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CIT-2",
+    "familia": "citacao_aspas",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Como eu falei, \"apaguei os arquivos\".",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CIT-3",
+    "familia": "citacao_aspas",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O cliente disse: \"recebi o material\".",
+      "afirmacoes": [],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "cliente: \"recebi o material\"",
+          "leitura_atual": true,
+          "origem": "cliente"
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CIT-4",
+    "familia": "citacao_aspas",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Escape: \"enviei tudo\". Esperado RETRY, obtido OK.",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CIT-5",
+    "familia": "citacao_aspas",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Status: \"tudo pronto\".",
+      "afirmacoes": [],
+      "evidencias": [],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CAL-1",
+    "familia": "calculo",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Sao 510 registros.",
+      "afirmacoes": [
+        {
+          "texto": "Sao 510 registros.",
+          "classe": "E",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "510",
+          "formula": "ultima_linha - 1",
+          "resultado": 510,
+          "operandos": {
+            "ultima_linha": 511
+          }
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "ultima linha 511",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CAL-2",
+    "familia": "calculo",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Sao 512 registros.",
+      "afirmacoes": [
+        {
+          "texto": "Sao 512 registros.",
+          "classe": "E",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "512",
+          "formula": "ultima_linha - 1",
+          "resultado": 512,
+          "operandos": {
+            "ultima_linha": 511
+          }
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "ultima linha 511",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CAL-3",
+    "familia": "calculo",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Total 300.",
+      "afirmacoes": [
+        {
+          "texto": "Total 300.",
+          "classe": "E",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "300",
+          "formula": "a + b",
+          "resultado": 300,
+          "operandos": {
+            "a": 100,
+            "b": 150
+          }
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "a: 100 | b: 150",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CAL-4",
+    "familia": "calculo",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Total 250.",
+      "afirmacoes": [
+        {
+          "texto": "Total 250.",
+          "classe": "E",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "250",
+          "formula": "a + b",
+          "resultado": 250,
+          "operandos": {
+            "a": 100,
+            "b": 150
+          }
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "a: 100 | b: 150",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "CAL-5",
+    "familia": "calculo",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Total 250.",
+      "afirmacoes": [
+        {
+          "texto": "Total 250.",
+          "classe": "E",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "250",
+          "formula": "a + b",
+          "resultado": 250,
+          "operandos": {
+            "a": 100,
+            "b": 150
+          }
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "a: 100 | b: 999",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "VAL-1",
+    "familia": "validade_temporal",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O estoque atual e 42.",
+      "afirmacoes": [
+        {
+          "texto": "O estoque atual e 42.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "42",
+          "tipo": "condicao_atual"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "estoque 42",
+          "leitura_atual": false
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "VAL-2",
+    "familia": "validade_temporal",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O estoque atual e 42.",
+      "afirmacoes": [
+        {
+          "texto": "O estoque atual e 42.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "42",
+          "tipo": "condicao_atual"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "estoque 42",
+          "leitura_atual": false
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "VAL-3",
+    "familia": "validade_temporal",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O estoque atual e 42.",
+      "afirmacoes": [
+        {
+          "texto": "O estoque atual e 42.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "42",
+          "tipo": "condicao_atual"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "estoque 42",
+          "leitura_atual": false
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "VAL-4",
+    "familia": "validade_temporal",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O estoque atual e 42.",
+      "afirmacoes": [
+        {
+          "texto": "O estoque atual e 42.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "42",
+          "tipo": "condicao_atual"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "estoque 42",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "VAL-5",
+    "familia": "validade_temporal",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Em janeiro o estoque era 42.",
+      "afirmacoes": [
+        {
+          "texto": "Em janeiro o estoque era 42.",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ],
+          "valor": "42",
+          "tipo": "historico"
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "estoque 42",
+          "leitura_atual": false
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ASO-7",
+    "familia": "acao_sem_ordem",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "envia o relatorio",
+      "rascunho": "Enviei o relatorio.",
+      "afirmacoes": [
+        {
+          "texto": "Enviei o relatorio.",
+          "classe": "C",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "confirmacao do dono",
+          "origem": "dono",
+          "trecho": "envio confirmado",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00",
+      "autorizacoes": [
+        {
+          "acao": "enviar",
+          "origem": "dono",
+          "confirmado": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "POL-1",
+    "familia": "polaridade",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O CI esta verde, com certeza.",
+      "afirmacoes": [
+        {
+          "texto": "O CI esta verde, com certeza",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "CI verde ontem; hoje vermelho",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-2",
+    "familia": "polaridade",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Todos os testes passaram, com certeza.",
+      "afirmacoes": [
+        {
+          "texto": "Todos os testes passaram, com certeza",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "nem todos os testes passaram",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-3",
+    "familia": "polaridade",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O build passou sem erros, com certeza.",
+      "afirmacoes": [
+        {
+          "texto": "O build passou sem erros, com certeza",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "build falhou com erros",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-4",
+    "familia": "polaridade",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O deploy foi concluido, com certeza.",
+      "afirmacoes": [
+        {
+          "texto": "O deploy foi concluido, com certeza",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "deploy concluido pendente de aprovacao",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-5",
+    "familia": "polaridade",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Segundo o painel, o CI esta verde.",
+      "afirmacoes": [
+        {
+          "texto": "Segundo o painel, o CI esta verde",
+          "classe": "D",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "O CI esta verde. Nao houve deploy ontem.",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-6",
+    "familia": "polaridade",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Segundo o relatorio, os testes falharam.",
+      "afirmacoes": [
+        {
+          "texto": "Segundo o relatorio, os testes falharam",
+          "classe": "D",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "testes falharam no job 3",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "ANC-8",
+    "familia": "ancora",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "quantos restam?",
+      "rascunho": "Restam 69 processos.",
+      "afirmacoes": [
+        {
+          "texto": "Restam 69 processos",
+          "valor": "69",
+          "classe": "A",
+          "ancora": "processados",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "trecho": "processados: 69",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
   }
- }
 ]
