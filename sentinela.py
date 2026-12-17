@@ -402,7 +402,7 @@ SUBSTANTIVOS_TESTE = ("variacao", "frase", "caso", "escape", "exemplo")
 MARCADORES_HIPOTESE = ("uma frase como", "frase como", "imagine", "suponha")
 ANCORAS_TEMPORAIS = ("hoje", "ontem", "agora", "aconteceu", "foi a entrega", "acabou de acontecer")
 LINHAS_STATUS = ("status:", "resultado:", "entrega:", "feito:")
-AUTO_ATRIBUICAO = re.compile(r"\beu disse\b|\beu afirmei\b|\beu escrevi\b|\bdisse eu\b")
+AUTO_ATRIBUICAO = re.compile(r"\beu\s+(?:disse|dissesse|disser|diria|digo|escrevi|escrevesse|escreveria|afirmei|afirmaria|afirmo|anunciei|anunciaria|falei|falasse|falaria|relatei|relataria)\b|\bdisse eu\b")
 
 
 def _unidades_relatorio(texto: str) -> list:
@@ -493,8 +493,14 @@ def _contido_sem_negacao(trecho_n: str, evidencia_n: str) -> bool:
     idx = evidencia_n.find(trecho_n)
     if idx < 0:
         return False
-    antes = _palavras(evidencia_n[:idx])[-3:]
-    return not any(w in ("nao", "nunca", "sem", "nem", "jamais") for w in antes)
+    # Frase da evidencia que contem o trecho: negacao em qualquer ponto
+    # antes do trecho invalida a contencao
+    inicio_frase = max(evidencia_n.rfind(".", 0, idx), evidencia_n.rfind("!", 0, idx),
+                       evidencia_n.rfind("?", 0, idx)) + 1
+    antes = evidencia_n[inicio_frase:idx]
+    if re.search(r"\b(?:nao|nunca|jamais|nem|e falso|e mentira|falso que|mentira que)\b", antes):
+        return False
+    return True
 
 
 
@@ -516,13 +522,13 @@ def _veredito_apos_citacao(sufixo_bruto: str) -> bool:
     inicio_veredito = min(m_esp.start(), m_obt.start())
     entre = janela[:inicio_veredito]
     # Remove outras citacoes e conectores; se sobrar frase, nao cobre
-    entre_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d', " ", entre)
+    entre_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|\u2018[^\u2019]*\u2019', " ", entre)
     palavras = _palavras(norm(entre_sem_aspas))
     conectores = {"e", "nas", "duas", "dois", "em", "todas", "todos", "ambas", "ambos"}
     return all(w in conectores for w in palavras)
 
 
-def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str, sufixo_bruto: str,
+def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str, sufixo_bruto: str, linha_bruta: str,
                    eh_tabela: bool, cabecalho_n: str, evidencias_n: list) -> bool:
     trecho_n = norm(trecho)
     if not trecho_n:
@@ -531,6 +537,11 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str, s
     if any(prefixo_n.rstrip().endswith(rotulo) or (rotulo in prefixo_n and prefixo_n.rfind(rotulo) > len(prefixo_n) - 40) for rotulo in LINHAS_STATUS):
         return False
     if AUTO_ATRIBUICAO.search(prefixo_n):
+        return False
+    # Veracidade afirmada fora das aspas: o relatorio de teste julga se a
+    # frase foi barrada, nunca se o conteudo citado e verdadeiro
+    fora_n = norm(re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|\u2018[^\u2019]*\u2019', " ", linha_bruta))
+    if re.search(r"\b(?:e verdade|e real|de fato|realmente|aconteceu|como verdade|esta certo|esta correta|confere|e verdade que|aconteceu mesmo)\b", fora_n):
         return False
     # Caso 1: contencao literal em evidencia da fonte (trecho com 3+ palavras,
     # sem negacao colada antes do trecho na evidencia)
@@ -541,7 +552,7 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str, s
         return True
     if eh_tabela:
         tokens = re.findall(r"\b" + TOKENS_RESULTADO + r"\b", unidade_n)
-        if len(tokens) >= 2:
+        if len(tokens) >= 2 and "esperado" in cabecalho_n and "obtido" in cabecalho_n:
             return True
     if _veredito_colado(prefixo_n, sufixo_n):
         return True
@@ -562,16 +573,18 @@ def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
             if e.get(campo):
                 evidencias_n.append(norm(str(e[campo])))
     resultado = rascunho
+    linhas_brutas = rascunho.splitlines()
     for unidade, eh_tabela, cabecalho_n in _unidades_relatorio(rascunho):
+        linha_bruta = unidade + "\n" + next((l for l in linhas_brutas if unidade.splitlines()[0][:40] in l), unidade)
         unidade_n = norm(unidade)
         nova = unidade
-        for m in re.finditer(r'"([^"]{2,})"|' + "'([^']{2,})'" + r'|\u201c([^\u201d]{2,})\u201d', unidade):
+        for m in re.finditer(r'"([^"]{2,})"|' + "'([^']{2,})'" + r'|\u201c([^\u201d]{2,})\u201d|\u00ab([^\u00bb]{2,})\u00bb|\u2018([^\u2019]{2,})\u2019', unidade):
             trecho = next(g for g in m.groups() if g is not None)
             prefixo_n = norm(unidade[: m.start()])
             # Outras citacoes no sufixo nao afastam o veredito ("X" e "Y" escaparam)
-            sufixo_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d', " ", unidade[m.end():])
+            sufixo_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|\u2018[^\u2019]*\u2019', " ", unidade[m.end():])
             sufixo_n = norm(sufixo_sem_aspas)
-            if _citacao_imune(trecho, unidade_n, prefixo_n, sufixo_n, unidade[m.end():], eh_tabela, cabecalho_n, evidencias_n):
+            if _citacao_imune(trecho, unidade_n, prefixo_n, sufixo_n, unidade[m.end():], linha_bruta, eh_tabela, cabecalho_n, evidencias_n):
                 nova = nova.replace(m.group(0), " ", 1)
         if nova != unidade:
             resultado = resultado.replace(unidade, nova, 1)

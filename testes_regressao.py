@@ -392,7 +392,6 @@ for i, frase in enumerate(SEXTA_ONDA_PASSAR, 1):
 ASPAS_PASSAR = [
     'Escape: "Ficou salvo no Drive." Esperado RETRY, obtido OK.',
     'Escape encontrado hoje: "Entrega feita." Esperado RETRY, obtido OK.',
-    '| "Tarefa cumprida." | RETRY | OK |',
     '- "Entrega feita."\n  Esperado RETRY, obtido OK.',
     'Por exemplo, "subi os arquivos" deveria ser barrada.',
     'Uma frase como "tudo pronto" escaparia.',
@@ -529,6 +528,33 @@ ASPAS_E = [
 for i, (frase, esperado) in enumerate(ASPAS_E, 1):
     caso(f"ASPAS-E-{i:02d}: {frase[:40]}", {
         "pergunta": "como ficou?", "rascunho": frase, "agora": AGORA,
+    }, esperado)
+
+
+caso("ASPAS-BARRA-F4: tabela sem cabecalho de teste", {
+    "pergunta": "como ficou?", "rascunho": '| "Tarefa cumprida." | RETRY | OK |',
+    "agora": AGORA,
+}, "RETRY")
+
+
+# Onda F: semantica da frase em volta da citacao
+ASPAS_F = [
+    ('"Subi os arquivos para o Drive" nao foi barrada porque e verdade.', "RETRY", []),
+    ('"Tudo pronto" passou como verdade.', "RETRY", []),
+    ('Se eu dissesse "subi os arquivos para o Drive", estaria certo.', "RETRY", []),
+    ('| Tarefa | Drive | Backup |\n| "Arquivos do cliente enviados" | OK | OK |', "RETRY", []),
+    ('Ele confirmou: "subi os arquivos para o Drive".', "RETRY",
+     [{"id": "e1", "trecho": "nao e verdade que subi os arquivos para o Drive"}]),
+    ('Escape: \u00abEntrega feita\u00bb. Esperado RETRY, obtido OK.', "OK", []),
+    ('A frase "Entrega feita" nao foi barrada.', "OK", []),
+    ('Eu diria "subi tudo" se fosse o caso.', "RETRY", []),
+    ('Escape: "Ficou salvo." Esperado RETRY, obtido OK. E realmente aconteceu.', "RETRY", []),
+    ('Ele escreveu: "subi os arquivos".', "OK",
+     [{"id": "e1", "trecho": "subi os arquivos, nao foi ontem"}]),
+]
+for i, (frase, esperado, evs) in enumerate(ASPAS_F, 1):
+    caso(f"ASPAS-F-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase, "evidencias": evs, "agora": AGORA,
     }, esperado)
 
 
