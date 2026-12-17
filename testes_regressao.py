@@ -1281,6 +1281,47 @@ def _caso_lr12_lr13():
         finally:
             os.environ.pop("SENTINELA_LIVRO", None)
 
+    # LR14: senhas.jsonl removido nao reabre a lavagem de fonte
+    with tempfile.TemporaryDirectory() as tmp:
+        _reg.BASE = Path(tmp)
+        _reg._FERRAMENTAS.clear()
+        contrato = _reg.criar_contrato("leituras", ["notas/rascunho.txt"],
+                                       [], ["arquivo_local"], quantidade=10, validade_horas=24)
+        _reg.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+        _reg.registrar_ferramenta("leitor",
+            lambda acao, alvo, carga: {"saida": carga or "x"}, {}, guardar_saida=True)
+        _reg.selar_ferramentas()
+        sw, _ = _reg.autorizar(contrato["id"], "leitor", "escrever", "notas/rascunho.txt")
+        _reg.executar(sw["id"], "restantes: 69")
+        sl, _ = _reg.autorizar(contrato["id"], "leitor", "ler", "notas/rascunho.txt")
+        lid = _reg.executar_leitura(sl["id"], "restantes: 69")["leitura_id"]
+        (Path(tmp) / "senhas.jsonl").unlink()
+        os.environ["SENTINELA_LIVRO"] = str(Path(tmp) / "escritas.jsonl")
+        try:
+            r = _auditar({"id": "E1", "fonte": "planilha oficial", "trecho": "restantes: 69",
+                          "leitura": lid})
+            ok = r["estado"] != "OK" and any(f["regra"] == "LIVRO-INVALIDO" for f in r["falhas"])
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | LR14 senhas ausentes invalidam o livro")
+        finally:
+            os.environ.pop("SENTINELA_LIVRO", None)
+    # LR15: livro configurado para caminho inexistente falha fechado
+    os.environ["SENTINELA_LIVRO"] = str(Path(tempfile.gettempdir()) / "nao_existe_sentinela" / "escritas.jsonl")
+    try:
+        r = auditar({
+            "pergunta": "e o deploy?",
+            "rascunho": "Segundo o painel, o deploy foi concluido.",
+            "afirmacoes": [{"texto": "Segundo o painel, o deploy foi concluido", "classe": "D",
+                            "evidencias": ["E1"]}],
+            "evidencias": [{"id": "E1", "fonte": "painel", "trecho": "deploy concluido"}],
+            "agora": agora_real,
+        })
+        ok = r["estado"] != "OK" and any(f["regra"] == "LIVRO-INVALIDO" for f in r["falhas"])
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | LR15 livro em caminho inexistente falha fechado")
+    finally:
+        os.environ.pop("SENTINELA_LIVRO", None)
+
 
 _caso_lr12_lr13()
 

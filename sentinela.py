@@ -780,10 +780,22 @@ def _contexto_livro():
         reg = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(reg)
         reg.BASE = Path(livro).parent
+        caminho_senhas = Path(livro).parent / "senhas.jsonl"
+        # Livro configurado que nao existe e ilegivel, nao vazio.
+        if not Path(livro).is_file():
+            return dict(_LIVRO_INVALIDO)
         if not reg.verificar_cadeia(Path(livro)).get("valida"):
             return dict(_LIVRO_INVALIDO)
         elos = reg._ler_jsonl(Path(livro))
-        senhas = {s["id"]: s for s in reg._ler_jsonl(Path(livro).parent / "senhas.jsonl")}
+        # As senhas carregam o alvo de cada elo: a cadeia delas tambem
+        # precisa ser valida, e todo elo com senha precisa achar a sua
+        # (senhas.jsonl ausente ou truncado nao apaga a fonte propria).
+        if caminho_senhas.exists() and not reg.verificar_cadeia(caminho_senhas).get("valida"):
+            return dict(_LIVRO_INVALIDO)
+        senhas = {s["id"]: s for s in reg._ler_jsonl(caminho_senhas)}
+        if any(e.get("senha_id") and e.get("valida") and e["senha_id"] not in senhas
+               for e in elos):
+            return dict(_LIVRO_INVALIDO)
         return {"reg": reg, "elos": elos, "senhas": senhas, "base": Path(livro).parent}
     except Exception:
         return dict(_LIVRO_INVALIDO)
