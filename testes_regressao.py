@@ -1342,6 +1342,37 @@ def _caso_ar():
             ok = r["estado"] != "OK"
             resultados.append(ok)
             print(f"{'PASSOU' if ok else 'FALHOU'} | AR4 escrita sem recibo capturado nao abre a porta")
+            # AR9: escrita posterior por relato fecha a porta
+            _escrever("restantes: 69")
+            lid9 = _ler("restantes: 69")
+            sw9, _ = _reg.autorizar(contrato["id"], "editor", "escrever", "relatorios/final.txt")
+            _reg.registrar_escrita(sw9["id"], {"ok": True})
+            r = _auditar_artefato(
+                "O arquivo relatorios/final.txt traz restantes: 69, com certeza",
+                "69", "restantes: 69", lid9)
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR9 escrita posterior por relato fecha a porta")
+            # AR10: trecho de evidencia nao citada nao conta e dispara LEITURA
+            _escrever("versao: rascunho")
+            lid10 = _ler("versao: rascunho")
+            r = auditar({
+                "pergunta": "qual a versao do arquivo?",
+                "rascunho": "O arquivo relatorios/final.txt traz versao: final, com certeza.",
+                "afirmacoes": [{"texto": "O arquivo relatorios/final.txt traz versao: final, com certeza",
+                                "classe": "A", "tipo": "artefato", "evidencias": ["E1"]}],
+                "evidencias": [
+                    {"id": "E1", "fonte": "relatorios/final.txt",
+                     "trecho": "versao: rascunho", "leitura": lid10},
+                    {"id": "E2", "fonte": "relatorios/final.txt",
+                     "trecho": "versao: final", "leitura": lid10},
+                ],
+                "agora": agora_real,
+            })
+            ok = r["estado"] != "OK" and any(
+                f["regra"] == "LEITURA" and f["evidencia"] == "E2" for f in r["falhas"])
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR10 trecho de evidencia alheia nao conta e dispara LEITURA")
             # AR7: _porta_recibo direto com livro invalido devolve False
             linhas = livro.read_text(encoding="utf-8").splitlines()
             livro.write_text("\n".join(linhas[:-1]) + "\n" + linhas[-1].replace("executada", "executadX") + "\n",
