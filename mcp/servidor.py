@@ -79,6 +79,21 @@ def auditar_pelo_mcp(pacote: dict) -> str:
     da_pergunta = [r for r in anteriores if r.get("chave") == chave]
     pacote = dict(pacote)
     pacote["tentativa"] = len(da_pergunta) + 1
+    # O relogio e do servidor: o agora do pacote nao decide janela nem
+    # frescor. O declarado fica so como informacao.
+    agora_servidor = datetime.now(timezone.utc)
+    declarado = str(pacote.get("agora", ""))
+    pacote["agora_declarado"] = declarado
+    pacote["agora"] = agora_servidor.isoformat()
+    anomalia = ""
+    try:
+        quando = datetime.fromisoformat(declarado)
+        if quando.tzinfo is None:
+            quando = quando.replace(tzinfo=timezone.utc)
+        if abs((agora_servidor - quando).total_seconds()) > 300:
+            anomalia = "ANOMALIA: agora declarado diverge do relogio do servidor"
+    except Exception:
+        anomalia = "ANOMALIA: agora declarado ilegivel" if declarado else ""
     resultado = sentinela.auditar(pacote)
     reprovacoes_pergunta = sum(1 for r in da_pergunta if r.get("resultado") != "OK")
     reprovacoes_janela = sum(1 for r in anteriores if r.get("resultado") != "OK")
@@ -86,6 +101,8 @@ def auditar_pelo_mcp(pacote: dict) -> str:
     texto += (f"\nAUDITORIA_ID: {resultado.get('registro', {}).get('auditoria_id', '')}"
               f"\nREPROVACOES ANTERIORES DESTA PERGUNTA: {reprovacoes_pergunta}"
               f"\nREPROVACOES NAS ULTIMAS {int(_janela_horas())}H: {reprovacoes_janela}")
+    if anomalia:
+        texto += f"\n{anomalia}"
     return texto
 
 
