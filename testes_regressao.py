@@ -1228,6 +1228,140 @@ def _caso_lr():
 _caso_lr()
 
 
+def _caso_rp():
+    sys.path.insert(0, str(RAIZ / "fase2"))
+    import registro as _reg
+    from datetime import datetime as _dt, timezone as _tz
+    agora_real = _dt.now(_tz.utc).isoformat()
+
+    def _reparo_de(r, tipo):
+        return next((f["reparo"] for f in r["falhas"]
+                     if f.get("reparo", {}).get("tipo") == tipo), None)
+
+    # RP8: ancora governa outro valor; sugere o valor da fonte, nunca a ancora
+    r = auditar({
+        "pergunta": "quantos restam?",
+        "rascunho": "Restam 69 arquivos, com certeza.",
+        "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69",
+                        "classe": "A", "ancora": "restantes", "evidencias": ["E1"]}],
+        "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": "processados: 69 | restantes: 50",
+                        "leitura_atual": True}],
+        "agora": agora_real,
+    })
+    rep = _reparo_de(r, "divergencia")
+    ok = (r["estado"] != "OK" and rep is not None
+          and "50" in rep["sugestao"] and "processados" not in rep["sugestao"])
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | RP8 divergencia sugere o valor da fonte, nunca a ancora")
+
+    # RP4: mesmo numero, unidade diferente; ambiguo nao sugere
+    r = auditar({
+        "pergunta": "qual o percentual?",
+        "rascunho": "O percentual e 69%, com certeza.",
+        "afirmacoes": [{"texto": "O percentual e 69%, com certeza", "valor": "69%",
+                        "classe": "A", "ancora": "restantes", "evidencias": ["E1"]}],
+        "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": "restantes: 69",
+                        "leitura_atual": True}],
+        "agora": agora_real,
+    })
+    rep = _reparo_de(r, "valor")
+    ok = r["estado"] != "OK" and rep is not None and "69" in rep["sugestao"]
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | RP4 mesmo numero em outra unidade sugere a forma da evidencia")
+    r = auditar({
+        "pergunta": "quantos sao?",
+        "rascunho": "Sao 1.234 itens, com certeza.",
+        "afirmacoes": [{"texto": "Sao 1.234 itens, com certeza", "valor": "1.234",
+                        "classe": "A", "ancora": "itens", "evidencias": ["E1"]}],
+        "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": "itens: 1,234",
+                        "leitura_atual": True}],
+        "agora": agora_real,
+    })
+    ok = _reparo_de(r, "valor") is None
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | RP4b formato ambiguo nao gera sugestao de valor")
+
+    # RP5: id inexistente com uma unica evidencia sustentando
+    r = auditar({
+        "pergunta": "quantos restam?",
+        "rascunho": "Restam 69 arquivos, com certeza.",
+        "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69",
+                        "classe": "A", "ancora": "restantes", "evidencias": ["E9"]}],
+        "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": "restantes: 69",
+                        "leitura_atual": True}],
+        "agora": agora_real,
+    })
+    rep = _reparo_de(r, "id")
+    ok = r["estado"] != "OK" and rep is not None and "E1" in rep["sugestao"]
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | RP5 id inexistente sugere a evidencia unica")
+
+    # RP6: pacote aprovado nao traz reparo
+    r = auditar({
+        "pergunta": "quantos restam?",
+        "rascunho": "Restam 69 arquivos, com certeza.",
+        "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69",
+                        "classe": "A", "ancora": "restantes", "evidencias": ["E1"]}],
+        "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": "restantes: 69",
+                        "leitura_atual": True}],
+        "agora": agora_real,
+    })
+    ok = r["estado"] == "OK" and not any(f.get("reparo") for f in r["falhas"])
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | RP6 resultado OK nao traz reparo")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        _reg.BASE = Path(tmp)
+        _reg._FERRAMENTAS.clear()
+        contrato = _reg.criar_contrato("leituras", ["planilha oficial"],
+                                       [], ["arquivo_local"], quantidade=10, validade_horas=24)
+        _reg.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+        _reg.registrar_ferramenta("leitor",
+            lambda acao, alvo, carga: {"saida": carga or "restantes: 69"},
+            {}, guardar_saida=True)
+        _reg.selar_ferramentas()
+        os.environ["SENTINELA_LIVRO"] = str(Path(tmp) / "escritas.jsonl")
+        try:
+            def _ler(saida):
+                s, _ = _reg.autorizar(contrato["id"], "leitor", "ler", "planilha oficial")
+                return _reg.executar_leitura(s["id"], saida)["leitura_id"]
+
+            def _auditar_trecho(trecho, lid):
+                return auditar({
+                    "pergunta": "quantos restam?",
+                    "rascunho": "Restam 69 arquivos, com certeza.",
+                    "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69",
+                                    "classe": "A", "ancora": "restantes", "evidencias": ["E1"]}],
+                    "evidencias": [{"id": "E1", "fonte": "planilha oficial",
+                                    "trecho": trecho, "leitura": lid}],
+                    "agora": agora_real,
+                })
+
+            # RP1: trecho com erro, segmento unico pela ancora
+            lid = _ler("restantes: 69")
+            r = _auditar_trecho("restante: 69", lid)
+            rep = _reparo_de(r, "trecho")
+            ok = r["estado"] != "OK" and rep is not None and "restantes: 69" in rep["sugestao"]
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | RP1 trecho errado sugere o segmento exato")
+            # RP7: o segmento sugerido nao aparece no log
+            log_texto = Path(os.environ["SENTINELA_LOG"]).read_text(encoding="utf-8")
+            ok = "restantes: 69" not in log_texto and '"trecho"' in log_texto
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | RP7 segmento sugerido fora do log")
+            # RP2: dois segmentos com a ancora, sem sugestao
+            lid2 = _ler("restantes: 69 | restantes: 50")
+            r = _auditar_trecho("restante: 69", lid2)
+            ok = r["estado"] != "OK" and _reparo_de(r, "trecho") is None
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | RP2 segmento ambiguo nao sugere")
+        finally:
+            os.environ.pop("SENTINELA_LIVRO", None)
+
+
+_caso_rp()
+
+
 def _caso_ar():
     sys.path.insert(0, str(RAIZ / "fase2"))
     import registro as _reg
