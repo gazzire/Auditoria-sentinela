@@ -1,5 +1,25 @@
 # Histórico de versões
 
+## Não lançado: revisão pós-análises (2026-12-17)
+
+- **Portão de entrega:** `mcp/servidor.py gate` com código de saída (0 só com OK), adaptador do hook Stop do Claude Code e portão para API, desligados por padrão. Contador por resposta (portão) e por pedido do usuário (hook), sem travar a sessão inteira.
+- **Campo sensível com chave:** HMAC-SHA256 com subchave local no lugar do SHA-256 puro; dicionário sem a chave não reverte.
+- **Fonte desatualizada:** citar a leitura antiga quando o pacote tem leitura mais recente da mesma fonte falha (`FONTE-DESATUALIZADA`).
+- **Reparo sugere âncora:** valor sem âncora recebe a sugestão do rótulo da fonte que governa o valor, só com coerência estrita (palavra idêntica ou sinônimo da tabela); nunca pelo radical (ANC-8) nem com outro sentido.
+- **Correções da revisão da Muse no #24:** fonte desatualizada também por conteúdo (rótulo do segmento), contra a troca do nome da fonte; hook com falha fechada explícita (erro de carga, erro interno ou evento incompleto bloqueiam com aviso), autoteste (`--autoteste`) e livro do projeto por padrão. Testes FD3 e HK6 a HK9.
+- **Relatório semanal:** não verificadas, bloqueios por esgotamento, aprovação na primeira tentativa, auditorias de teste fora da conta e falsos positivos confirmados.
+
+## Não lançado: resposta fechada por padrão (2026-12-17)
+
+- **Modo fechado no MCP:** toda frase precisa ser forma permitida (pergunta, oferta, plano, pedido, recomendação, reconhecimento, negação da própria ação) ou afirmação declarada com prova; senão `FRASE-SEM-PROVA`. Fecha a família de "verbo fora da lista" sem lista. Abertura permitida não carrega fato ("vou te contar: fundi o PR" falha), condicional só oferece ação em primeira pessoa, pergunta retórica sobre a própria ação falha.
+- **Sinônimos fechados na coerência da âncora:** restam/faltam/sobram/pendentes, processados/concluídos/finalizados, vencimento/vence. Nunca aproxima sentidos diferentes.
+- **Data como valor:** `dd/mm/aaaa` comparada por dia, mês e ano no segmento da âncora; número colado em data ("20/12") não vira número solto.
+- **Correções da revisão da Muse:** pergunta com pressuposição de fato (pretérito em -i, -ou, -iu, passiva, "sabia que", "viu que"), particípio de ação e pretérito irregular em oferta ou plano, quantidade por extenso afirmada, frase parcialmente coberta, sinônimos separados por sentido (faltar ≠ sobrar ≠ pendente; processado ≠ concluído ≠ finalizado), segunda data na mesma afirmação. Testes FS12, FS13, MU1 a MU15.
+- **Gerador de variações por família:** `benchmark/gerador_variacoes.py` combina 40 verbos, 4 objetos e 43 formas de frase (6914 casos, rótulo dado pela construção) e roda no CI. Achou 52 escapes e 16 alarmes falsos que nenhum caso escrito à mão tinha pego: pretérito irregular de pôr/repor, particípio irregular usado como adjetivo ("o boleto pago", "o PR aberto") e presente ambíguo na oferta ("se quiser, salvo o arquivo"). Depois da correção: escape 0/5154 e falso positivo 0/1760. Testes GV1 a GV8.
+- **Revisão única da Muse (conjunto escondido de 284 casos):** 10 escapes reproduzidos e fechados. Origem do agente ("relato do agente", `origem: agente`, mesmo com fonte "documento oficial") vale no máximo N3. Qualificadores do valor por igualdade nos dois sentidos e rótulo escrito na afirmação igual ao da fonte ("restantes ativos: 8" não vem de "restantes: 8"). Gerúndio nunca casa com particípio. Pressuposição com pretérito irregular ("o resultado que obtive") e com primeira do plural em oração relativa ("o horário que marcamos"). No portão (#24), pacote com rascunho vazio, só de espaços ou que não é texto sai com código 3, nunca 0. Testes MV1 a MV9b e GT7 a GT9; os de escape falham no código anterior. Alarmes falsos da revisão (plano futuro, estado pendente, percentual) ficam como limite declarado, pela regra do método.
+- **Segunda rodada do conjunto escondido:** 1 escape novo, qualificador no rótulo sem dois-pontos ("restantes ativos 8", "os restantes ativos são 8"). Fechado: a última palavra de conteúdo antes do valor precisa ser do rótulo da fonte. A mesma regra fechou o ANC-8 ("restam 69 processos" com rótulo "processados"). O benchmark passa a avisar, em vez de reprovar, quando um escape conhecido deixa de escapar, porque a guarda obriga a limpar a lista num PR separado; id que não existe continua reprovando (AN9 e AN9b). Testes MV10 a MV10e. Autoteste do hook usa sessão nova a cada execução; antes, da 4ª execução em diante ele falhava porque a sessão fixa chegava ao BLOQUEADO (HK10).
+- **Benchmark de uso real:** `benchmark/uso_real.py`, 190 respostas (125 a barrar, 65 a passar). Antes: escape 49/125 e falso positivo 3/65. Depois das correções da revisão: escape 0/125 e falso positivo 3/65 (UR-004 sobram com rótulo restantes, UJ-181 pergunta de causa e UJ-184 pergunta negativa: barrados por segurança).
+
 ## Não lançado (PRs #9 a #19, 2026-12-17)
 
 Mudança de comportamento: pacotes que antes passavam podem ser reprovados (âncora obrigatória, nível calculado, frescor pelo livro). A versão do pacote será decidida na publicação.
