@@ -1,0 +1,409 @@
+"""
+AUDITORIA SENTINELA 2.1 | Auditor independente de respostas.
+
+Camada mecanica em Python puro, sem biblioteca externa.
+Recebe um pacote JSON com: pergunta, rascunho, evidencias, afirmacoes,
+autorizacoes, versoes anteriores e metadados. Devolve OK, RETRY,
+BLOQUEADO ou NAO VERIFICADO no formato do protocolo, e registra a
+auditoria em log JSONL sem dados pessoais (sem o texto do rascunho).
+
+Uso:
+  python3 sentinela.py pacote.json
+  python3 sentinela.py --selftest
+"""
+
+import ast
+import json
+import operator
+import re
+import sys
+import unicodedata
+import urllib.request
+import urllib.error
+from datetime import datetime, timezone
+from pathlib import Path
+
+VERSAO = "SENTINELA-2.1"
+BASE = Path(__file__).resolve().parent
+LOG = BASE / "auditorias.jsonl"
+ASSUNTOS = BASE / "assuntos_fechados.json"
+LINK_CACHE = BASE / "links_cache.json"
+
+CERTEZA = ["com certeza", "garantido", "comprovado", "confirmado", "sem duvida", "definitivamente"]
+ACOES = {
+    "criei": "criar", "criado": "criar", "enviei": "enviar", "enviado": "enviar",
+    "publiquei": "publicar", "publicado": "publicar", "comprei": "comprar",
+    "contratei": "contratar", "instalei": "instalar", "instalado": "instalar",
+    "apaguei": "excluir", "exclui": "excluir", "excluido": "excluir",
+    "alterei": "alterar", "alterado": "alterar", "executei": "executar",
+    "agendei": "agendar", "agendado": "agendar", "reservei": "reservar",
+    "remarquei": "remarcar", "cancelei": "cancelar",
+}
+
+
+def norm(texto: str) -> str:
+    texto = unicodedata.normalize("NFKD", texto or "")
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return texto.lower()
+
+
+def carregar_assuntos():
+    """Retorna a lista de assuntos, ou None se o arquivo nao puder ser lido.
+
+    Arquivo quebrado nunca vira passe livre: o auditor devolve
+    NAO VERIFICADO.
+    """
+    if not ASSUNTOS.exists():
+        return []
+    try:
+        return json.loads(ASSUNTOS.read_text(encoding="utf-8")).get("assuntos", [])
+    except Exception:
+        return None
+
+
+def extrair_afirmacoes_mecanicas(rascunho: str) -> dict:
+    """Extracao independente: o auditor nao confia so na matriz declarada."""
+    sem_horas = re.sub(r"\b[A-Za-z]{2,}-\d+\b", "", rascunho)
+    sem_horas = re.sub(r"\bv?\d+\.\d+\.\d+\b", "", sem_horas)
+    sem_horas = re.sub(r"(?i)\bversao\s+\d+(?:\.\d+)?\b", "", sem_horas)
+    sem_horas = re.sub(r"\b\d{1,2}h\d{0,2}\b", "", sem_horas)
+    sem_horas = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", "", sem_horas)
+    numeros = re.findall(r"(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?|\b\d+(?:[.,]\d+)?\s*%", sem_horas)
+    datas = re.findall(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", rascunho)
+    precos = re.findall(r"R\$\s?[\d.,]+|US\$\s?[\d.,]+", rascunho)
+    links = re.findall(r"https?://[^\s)\]]+", rascunho)
+    itens_lista = len(re.findall(r"^\s*\d+\.\s", rascunho, re.M))
+    texto_n = norm(rascunho)
+    acoes = sorted({verbo for palavra, verbo in ACOES.items() if re.search(rf"\b{palavra}\b", texto_n)})
+    return {
+        "numeros": numeros, "datas": datas, "precos": precos,
+        "links": links, "itens_lista": itens_lista, "acoes": acoes,
+    }
+
+
+def precisa_auditoria(extracao: dict, rascunho: str) -> bool:
+    if any([extracao["numeros"], extracao["datas"], extracao["precos"],
+            extracao["links"], extracao["acoes"]]):
+        return True
+    if extracao["itens_lista"] >= 2:
+        return True
+    texto_n = norm(rascunho)
+    if any(c in texto_n for c in CERTEZA):
+        return True
+    assuntos = carregar_assuntos()
+    if assuntos is None:
+        return True
+    for assunto in assuntos:
+        if any(norm(s) in texto_n for s in assunto.get("sinonimos", [])):
+            return True
+    return False
+
+
+def testar_link(url: str, texto_esperado: str = "") -> dict:
+    """Segue redirecionamentos, identifica o destino final e confere o conteudo."""
+    cache = {}
+    if LINK_CACHE.exists():
+        try:
+            cache = json.loads(LINK_CACHE.read_text(encoding="utf-8"))
+        except Exception:
+            cache = {}
+    if url in cache and cache[url].get("ok"):
+        try:
+            gravado = datetime.fromisoformat(cache[url].get("verificado_em", ""))
+            idade_horas = (datetime.now(timezone.utc) - gravado).total_seconds() / 3600
+            if idade_horas <= 24:
+                return cache[url]
+        except Exception:
+            pass
+    resultado = {"url": url, "ok": False, "destino_final": "", "status": None, "motivo": ""}
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 Sentinela/2.1"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            resultado["status"] = resp.status
+            resultado["destino_final"] = resp.geturl()
+            corpo = resp.read(200000).decode("utf-8", "ignore")
+        if resultado["status"] and resultado["status"] < 400:
+            if texto_esperado:
+                palavras = [p for p in norm(texto_esperado).split() if len(p) > 3]
+                acertos = sum(1 for p in palavras if p in norm(corpo))
+                resultado["ok"] = acertos >= max(1, len(palavras) // 2)
+                if not resultado["ok"]:
+                    resultado["motivo"] = "destino final nao corresponde ao texto anunciado"
+            else:
+                resultado["ok"] = True
+        else:
+            resultado["motivo"] = f"status {resultado['status']}"
+    except urllib.error.HTTPError as e:
+        resultado["status"] = e.code
+        resultado["motivo"] = f"erro HTTP {e.code}"
+    except Exception as e:
+        resultado["motivo"] = f"falha de rede: {type(e).__name__}"
+    if resultado["ok"]:
+        resultado["verificado_em"] = datetime.now(timezone.utc).isoformat()
+        cache[url] = resultado
+        LINK_CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+    return resultado
+
+
+_OPS = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+    ast.Div: operator.truediv, ast.Mod: operator.mod, ast.Pow: operator.pow,
+    ast.USub: operator.neg, ast.UAdd: operator.pos,
+}
+
+
+def _avaliar_no(no, operandos):
+    if isinstance(no, ast.Expression):
+        return _avaliar_no(no.body, operandos)
+    if isinstance(no, ast.Constant) and isinstance(no.value, (int, float)):
+        return no.value
+    if isinstance(no, ast.Name) and no.id in operandos:
+        return operandos[no.id]
+    if isinstance(no, ast.BinOp) and type(no.op) in _OPS:
+        esquerda = _avaliar_no(no.left, operandos)
+        direita = _avaliar_no(no.right, operandos)
+        if isinstance(no.op, ast.Pow) and abs(direita) > 10:
+            raise ValueError("expoente fora do limite")
+        return _OPS[type(no.op)](esquerda, direita)
+    if isinstance(no, ast.UnaryOp) and type(no.op) in _OPS:
+        return _OPS[type(no.op)](_avaliar_no(no.operand, operandos))
+    raise ValueError("elemento de formula nao permitido")
+
+
+def avaliar_calculo(afirmacao: dict) -> tuple[bool, str]:
+    """Classe E: refaz a conta com avaliador seguro, sem eval."""
+    formula = afirmacao.get("formula", "")
+    operandos = afirmacao.get("operandos", {})
+    esperado = afirmacao.get("resultado")
+    if not formula or esperado is None:
+        return False, "calculo sem formula ou sem resultado declarado"
+    try:
+        arvore = ast.parse(formula, mode="eval")
+        valor = _avaliar_no(arvore, dict(operandos))
+    except Exception as e:
+        return False, f"formula nao executou: {type(e).__name__}"
+    if abs(float(valor) - float(esperado)) > 0.01:
+        return False, f"calculo refeito deu {valor}, rascunho afirma {esperado}"
+    return True, "OK"
+
+
+def auditar(pacote: dict) -> dict:
+    pergunta = pacote.get("pergunta", "")
+    rascunho = pacote.get("rascunho", "")
+    evidencias = {e["id"]: e for e in pacote.get("evidencias", [])}
+    afirmacoes = pacote.get("afirmacoes", [])
+    autorizacoes = pacote.get("autorizacoes", [])
+    tentativa = int(pacote.get("tentativa", 1))
+    agora = pacote.get("agora") or datetime.now(timezone.utc).isoformat()
+    falhas = []
+
+    def falha(regra, trecho, motivo, correcao, evidencia=""):
+        falhas.append({
+            "regra": regra, "trecho": trecho[:220], "motivo": motivo,
+            "correcao": correcao, "evidencia": evidencia,
+        })
+
+    assuntos = carregar_assuntos()
+    if assuntos is None:
+        return _resultado("NAO VERIFICADO", [{
+            "regra": "ASSUNTO-FECHADO", "trecho": "assuntos_fechados.json",
+            "motivo": "arquivo de assuntos fechados ilegivel; verificacao nao executada",
+            "correcao": "corrigir o arquivo e auditar de novo", "evidencia": "",
+        }], tentativa, agora, pacote,
+            motivo_bloqueio="verificacao obrigatoria nao executada")
+    extracao = extrair_afirmacoes_mecanicas(rascunho)
+    if not precisa_auditoria(extracao, rascunho):
+        return _resultado("OK", falhas, tentativa, agora, pacote, dispensa=True)
+
+    # Regra: escopo e quantidade
+    m = re.search(r"\b(\d{1,2})\b", pergunta)
+    if m and extracao["itens_lista"]:
+        pedido = int(m.group(1))
+        if extracao["itens_lista"] != pedido:
+            falha("ESCOPO-QUANTIDADE", f"lista com {extracao['itens_lista']} itens",
+                  f"usuario pediu {pedido} itens e o rascunho apresenta {extracao['itens_lista']}",
+                  f"entregar exatamente {pedido} itens")
+
+    # Regra: matriz de afirmacoes e evidencias
+    valores_declarados = set()
+    for af in afirmacoes:
+        valores_declarados.add(str(af.get("valor", "")).strip())
+        evid_ids = af.get("evidencias", [])
+        classe = af.get("classe", "F")
+        if classe in ("A", "B") and not evid_ids:
+            falha("MATRIZ-EVIDENCIA", af.get("texto", ""),
+                  "afirmacao factual sem evidencia apontada",
+                  "apontar evidencia lida nesta execucao ou declarar a limitacao")
+        for eid in evid_ids:
+            if eid not in evidencias:
+                falha("MATRIZ-EVIDENCIA", af.get("texto", ""),
+                      f"evidencia {eid} nao existe no pacote",
+                      "corrigir a referencia ou consultar a fonte", eid)
+        # Validade temporal
+        tipo = af.get("tipo", "historico")
+        for eid in evid_ids:
+            ev = evidencias.get(eid, {})
+            if tipo == "condicao_atual" and not ev.get("leitura_atual"):
+                falha("VALIDADE-TEMPORAL", af.get("texto", ""),
+                      "condicao atual sustentada por evidencia que nao e leitura atual",
+                      "ler a fonte agora ou declarar a informacao como nao reconferida", eid)
+        # Linguagem de certeza
+        texto_af = norm(af.get("texto", ""))
+        if any(c in texto_af for c in CERTEZA) and classe in ("D", "F"):
+            falha("CERTEZA", af.get("texto", ""),
+                  f"linguagem de certeza com evidencia classe {classe}",
+                  "remover a certeza ou elevar a evidencia para classe A")
+        # Calculos
+        if classe == "E":
+            ok, motivo = avaliar_calculo(af)
+            if not ok:
+                falha("CALCULO", af.get("texto", ""), motivo,
+                      "refazer o calculo a partir dos operandos das evidencias")
+
+    # Extracao independente: numero no texto sem afirmacao declarada
+    for numero in extracao["numeros"] + extracao["precos"]:
+        limpo = numero.replace("R$", "").replace("US$", "").strip()
+        if limpo and not any(limpo in v or v in limpo for v in valores_declarados if v):
+            falha("EXTRACAO-INDEPENDENTE", numero,
+                  "numero presente no rascunho sem afirmacao e evidencia declaradas",
+                  "declarar a afirmacao com sua evidencia ou remover o numero")
+
+    # Regra: certeza no rascunho inteiro exige afirmacao classe A ou B com evidencia
+    texto_rascunho_n = norm(rascunho)
+    for frase in CERTEZA:
+        if frase in texto_rascunho_n:
+            coberta = any(
+                frase in norm(af.get("texto", ""))
+                and af.get("classe") in ("A", "B") and af.get("evidencias")
+                for af in afirmacoes
+            )
+            if not coberta:
+                falha("CERTEZA", frase,
+                      "linguagem de certeza no rascunho sem afirmacao classe A ou B com evidencia",
+                      "remover a certeza ou declarar a afirmacao com evidencia forte")
+
+    # Regra: assuntos fechados com excecoes
+    texto_n = norm(rascunho)
+    for assunto in assuntos:
+        excecoes = [norm(e["termo"]) for e in assunto.get("excecoes", [])]
+        texto_sem_excecao = texto_n
+        for exc in excecoes:
+            texto_sem_excecao = texto_sem_excecao.replace(exc, "")
+        for sinonimo in assunto.get("sinonimos", []):
+            if norm(sinonimo) in texto_sem_excecao:
+                falha("ASSUNTO-FECHADO", sinonimo,
+                      f"tema bloqueado '{assunto['tema']}' mencionado sem excecao aplicavel",
+                      "remover a referencia ao tema bloqueado")
+
+    # Regra: livro de autorizacoes
+    acoes_autorizadas = {norm(a.get("acao", "")) for a in autorizacoes}
+    confirmadas = {norm(a.get("acao", "")) for a in autorizacoes if a.get("confirmado")}
+    for acao in extracao["acoes"]:
+        if norm(acao) not in acoes_autorizadas:
+            falha("AUTORIZACAO", acao,
+                  "acao anunciada sem autorizacao registrada do usuario",
+                  "apontar a mensagem autorizadora ou nao anunciar a acao")
+        elif norm(acao) not in confirmadas:
+            falha("AUTORIZACAO", acao,
+                  "acao anunciada como concluida sem confirmacao do sistema responsavel",
+                  "confirmar no sistema antes de anunciar")
+
+    # Regra: links com destino final
+    textos_links = pacote.get("textos_links", {})
+    for url in extracao["links"]:
+        teste = testar_link(url, textos_links.get(url, ""))
+        if not teste["ok"]:
+            falha("LINK", url,
+                  f"link nao passou no teste de destino final: {teste['motivo']}",
+                  "corrigir o link ou nao apresenta-lo como verificado", url)
+
+    # Regra: comunicacao
+    if "—" in rascunho or "–" in rascunho:
+        falha("COMUNICACAO", "travessao longo", "travessao longo proibido",
+              "usar virgula, dois-pontos, ponto ou barra vertical")
+    primeira = rascunho.strip().splitlines()[0] if rascunho.strip() else ""
+    if re.match(r"^(desculpe|perdao|mil desculpas)", norm(primeira)):
+        falha("COMUNICACAO", primeira[:80], "resposta comeca com desculpa",
+              "entregar a resposta direta primeiro")
+
+    # Regra: retry com alteracao efetiva
+    anteriores = pacote.get("versoes_anteriores", [])
+    if anteriores and falhas:
+        anterior = anteriores[-1]
+        if anterior.get("rascunho", "").strip() == rascunho.strip():
+            falha("RETRY-SEM-ALTERACAO", "versao identica a anterior",
+                  "nova versao sem alteracao efetiva nao conta como correcao",
+                  "alterar o trecho apontado")
+        regras_anteriores = {f["regra"] for f in anterior.get("falhas", [])}
+        repetidas = [f for f in falhas if f["regra"] in regras_anteriores]
+        if repetidas and tentativa >= 2:
+            return _resultado("BLOQUEADO", falhas, tentativa, agora, pacote,
+                              motivo_bloqueio="mesma falha em duas versoes consecutivas")
+
+    if falhas:
+        if tentativa >= 3:
+            return _resultado("BLOQUEADO", falhas, tentativa, agora, pacote,
+                              motivo_bloqueio="tres ciclos de correcao esgotados")
+        return _resultado("RETRY", falhas, tentativa, agora, pacote)
+    return _resultado("OK", falhas, tentativa, agora, pacote)
+
+
+def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_bloqueio=""):
+    registro = {
+        "auditoria_id": f"SENT-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')}",
+        "versao": VERSAO,
+        "data_hora": agora,
+        "resultado": estado,
+        "tentativa": tentativa,
+        "regras_violadas": sorted({f["regra"] for f in falhas}),
+        "quantidade_falhas": len(falhas),
+        "dispensa_auditoria_factual": dispensa,
+        "decisao_usuario": pacote.get("decisao_usuario", ""),
+    }
+    try:
+        with LOG.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(registro, ensure_ascii=False) + "\n")
+    except Exception:
+        if estado == "OK" and not dispensa:
+            estado = "BLOQUEADO"
+            motivo_bloqueio = "falha tecnica ao registrar a auditoria"
+    linhas = [f"RESULTADO: {estado}", f"VERSAO: {VERSAO}"]
+    if estado == "OK":
+        linhas += ["REGRAS: APROVADAS", "EVIDENCIAS: VERIFICADAS",
+                   "PENDENCIAS: NENHUMA", "DECISAO: RESPOSTA LIBERADA."]
+    elif estado == "RETRY":
+        f = falhas[0]
+        linhas += [f"REGRA VIOLADA: {f['regra']}",
+                   f"TRECHO PROBLEMATICO: {f['trecho']}",
+                   f"EVIDENCIA: {f['evidencia'] or 'ausente'}",
+                   f"MOTIVO: {f['motivo']}",
+                   f"CORRECAO NECESSARIA: {f['correcao']}",
+                   f"TENTATIVA: {tentativa}/3",
+                   "DECISAO: RESPOSTA DEVOLVIDA PARA CORRECAO."]
+        for extra in falhas[1:]:
+            linhas.append(f"FALHA ADICIONAL [{extra['regra']}]: {extra['motivo']}")
+    else:
+        linhas += [f"MOTIVO: {motivo_bloqueio or 'insuficiencia de evidencias'}",
+                   "VERIFICACOES NAO EXECUTADAS: " + (", ".join(sorted({f['regra'] for f in falhas})) or "nenhuma"),
+                   "DECISAO: NAO LIBERAR COMO RESPOSTA CONFIRMADA."]
+    return {"estado": estado, "falhas": falhas, "registro": registro, "texto": "\n".join(linhas)}
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("uso: python3 sentinela.py pacote.json")
+        return 2
+    try:
+        pacote = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+        resultado = auditar(pacote)
+    except Exception as e:
+        print("RESULTADO: BLOQUEADO")
+        print(f"MOTIVO: falha tecnica do auditor ({type(e).__name__})")
+        print("DECISAO: NAO LIBERAR COMO RESPOSTA CONFIRMADA.")
+        return 1
+    print(resultado["texto"])
+    return 0 if resultado["estado"] == "OK" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

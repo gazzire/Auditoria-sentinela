@@ -1,0 +1,5 @@
+__pycache__/
+auditorias.jsonl
+links_cache.json
+correcoes_usuario.jsonl
+assuntos_fechados.json

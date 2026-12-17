@@ -1,0 +1,20 @@
+{
+  "versao": "SENTINELA-2.1",
+  "atualizado_em": "2026-12-17",
+  "assuntos": [
+    {
+      "tema": "tema pessoal de exemplo",
+      "sinonimos": ["assunto pessoal de exemplo"],
+      "contextos_proibidos": ["compromisso", "consulta", "agendamento"],
+      "excecoes": [
+        {
+          "termo": "projeto cliente de exemplo",
+          "contexto": "trabalho de cliente com nome parecido",
+          "autorizacao": "excecao registrada pelo usuario"
+        }
+      ],
+      "data_inclusao": "2026-12-17",
+      "autorizacao": "exemplo generico, substitua pelos seus temas"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+"""Relatorio semanal da Auditoria Sentinela, somente a partir do log real."""
+
+import json
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+LOG = Path(__file__).resolve().parent / "auditorias.jsonl"
+CORRECOES = Path(__file__).resolve().parent / "correcoes_usuario.jsonl"
+
+
+def main() -> None:
+    if not LOG.exists():
+        print("RELATORIO SEMANAL SENTINELA: sem dados registrados ainda.")
+        return
+    limite = datetime.now(timezone.utc) - timedelta(days=7)
+    registros = []
+    for linha in LOG.read_text(encoding="utf-8").splitlines():
+        try:
+            r = json.loads(linha)
+            quando = datetime.fromisoformat(r["data_hora"].replace("Z", "+00:00"))
+            if quando.tzinfo is None:
+                quando = quando.replace(tzinfo=timezone.utc)
+            if quando >= limite:
+                registros.append(r)
+        except Exception:
+            continue
+    if not registros:
+        print("RELATORIO SEMANAL SENTINELA: nenhuma auditoria nos ultimos 7 dias.")
+        return
+    resultados = Counter(r["resultado"] for r in registros)
+    regras = Counter(regra for r in registros for regra in r.get("regras_violadas", []))
+    print("RELATORIO SEMANAL AUDITORIA SENTINELA")
+    print(f"Auditorias: {len(registros)}")
+    print(f"Aprovadas: {resultados.get('OK', 0)}")
+    print(f"RETRY: {resultados.get('RETRY', 0)}")
+    print(f"Bloqueadas: {resultados.get('BLOQUEADO', 0)}")
+    if regras:
+        print("Regra que mais reprovou: " + regras.most_common(1)[0][0])
+        for regra, total in regras.most_common():
+            print(f"  {regra}: {total}")
+    # Metrica principal: correcoes do usuario (quantas vezes ele segurou a linha)
+    if CORRECOES.exists():
+        semana = []
+        for linha in CORRECOES.read_text(encoding="utf-8").splitlines():
+            try:
+                c = json.loads(linha)
+                quando = datetime.fromisoformat(c["data_hora"].replace("Z", "+00:00"))
+                if quando.tzinfo is None:
+                    quando = quando.replace(tzinfo=timezone.utc)
+                if quando >= limite:
+                    semana.append(c)
+            except Exception:
+                continue
+        print(f"Correcoes do usuario na semana (vezes que ele segurou a linha): {len(semana)}")
+        tipos = Counter(c.get("tipo", "sem tipo") for c in semana)
+        for tipo, total in tipos.most_common():
+            print(f"  {tipo}: {total}")
+        com_sentinela = sum(1 for c in semana if c.get("sentinela_rodou"))
+        print(f"  Dessas, com a Sentinela tendo rodado: {com_sentinela}")
+
+
+if __name__ == "__main__":
+    main()
