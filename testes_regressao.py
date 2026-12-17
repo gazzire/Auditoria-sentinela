@@ -1103,6 +1103,16 @@ caso("PO12b esperado obtido sozinho continua OK", {
     "agora": AGORA,
 }, "OK")
 
+caso("PO13 linha nomeada nao sustenta a parte universal", {
+    "pergunta": "os testes passaram?",
+    "rascunho": "O teste de login passou e todos os testes passaram, com certeza.",
+    "afirmacoes": [{"texto": "O teste de login passou e todos os testes passaram, com certeza",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "| job | resultado |\n| login | ok |\n| integracao | falhou |"}],
+    "agora": AGORA,
+}, "RETRY")
+
 total = len(resultados)
 passaram = sum(resultados)
 

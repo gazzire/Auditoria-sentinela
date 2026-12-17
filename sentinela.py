@@ -718,7 +718,10 @@ def _porta_teste(af: dict, evidencias: dict) -> bool:
     esperado/obtido conferindo. Tabela mista sustenta so a linha
     positiva nomeada na afirmacao, casada por palavra inteira."""
     texto_af = norm(af.get("texto", ""))
-    eh_conclusao = bool(conclusoes_afirmadas(texto_af))
+    # Quantificador universal torna a afirmacao uma conclusao total:
+    # a linha nomeada nao sustenta a parte universal.
+    eh_conclusao = bool(conclusoes_afirmadas(texto_af)) or bool(
+        re.search(r"\b(todos|todas|tudo|cada|sem excecao|100%)\b", texto_af))
     for eid in af.get("evidencias", []):
         ev = evidencias.get(eid, {})
         texto = str(ev.get("trecho", "")) + "\n" + str(ev.get("conteudo", ""))
