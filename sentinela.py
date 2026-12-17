@@ -1453,6 +1453,11 @@ _PALAVRAS_DE_LIGACAO = _PALAVRAS_VAZIAS | {
     "no", "total", "ao todo", "atualmente", "neste", "nesta", "este", "esta", "isso"}
 
 
+_VERBOS_DE_LIGACAO = {"sao", "foi", "foram", "era", "eram", "fica", "ficam", "ficou", "ficaram",
+                      "temos", "tenho", "tem", "ha", "existem", "somam", "soma", "totalizam", "totaliza"}
+_VERBOS_QUE_INTRODUZEM = {"temos", "tenho", "tem", "ha", "existem"}
+
+
 def _palavras_do_valor(cauda: str) -> list:
     """Sintagma do valor: palavras logo depois do numero, ate a primeira
     palavra de ligacao ou pontuacao ("arquivos ativos para revisar" da
@@ -1490,6 +1495,26 @@ def _qualificadores_iguais(segmento: str, af: dict) -> bool:
                 if w not in rot_seg and not any(_mesmo_grupo(w, r) for r in rot_seg)]
     if cauda_ev != cauda_af[:len(cauda_ev)] or len(cauda_af) > len(cauda_ev) + (0 if cauda_ev else 1):
         return False
+    # Sem separador na afirmacao ("restantes ativos 8", "os restantes
+    # ativos sao 8"): a ultima palavra de conteudo antes do valor, pulando
+    # ligacao e verbo de ligacao, precisa ser do rotulo da fonte.
+    rot_fonte = [t for t in _rotulo_norm(segmento[:m_sep.start()] if m_sep else "").split()
+                 if t not in _PALAVRAS_VAZIAS]
+    if rot_fonte and not re.search(r"[:=]\s*(R\$|US\$)?\s*$", texto[:m_af.start()]):
+        antes_t = _rotulo_norm(re.sub(r"(R\$|US\$)\s*$", "", texto[:m_af.start()])).split()
+        while antes_t and (antes_t[-1] in _PALAVRAS_DE_LIGACAO or antes_t[-1] in _VERBOS_DE_LIGACAO):
+            if antes_t[-1] in _VERBOS_QUE_INTRODUZEM:
+                # "temos 3 pedidos": o que vem antes nao e rotulo do valor.
+                antes_t = []
+                break
+            antes_t.pop()
+        if antes_t:
+            ult = antes_t[-1]
+            if not any(ult == r or _mesmo_grupo(ult, r)
+                       or (len(os.path.commonprefix([ult, r])) >= 5
+                           and ult.endswith(("ndo", "ndos")) == r.endswith(("ndo", "ndos")))
+                       for r in rot_fonte):
+                return False
     # Rotulo escrito na afirmacao no formato "rotulo: valor".
     antes = texto[:m_af.start()]
     m_rot = re.search(r"([^.:=]*)[:=]\s*(R\$|US\$)?\s*$", antes)
