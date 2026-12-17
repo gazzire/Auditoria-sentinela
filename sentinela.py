@@ -711,31 +711,50 @@ _PADRAO_VEREDITO_NEGATIVO = re.compile(
 
 
 def _porta_teste(af: dict, evidencias: dict) -> bool:
-    """Forma de teste completa na evidencia: esperado + obtido, ou
-    tabela com cabecalho. So sustenta afirmacao de resultado de teste
-    (ou conclusao apoiada em teste) e so sem veredito negativo na
-    evidencia: tabela mostrando falha nao libera "CI verde"."""
+    """Porta do teste: forma completa de teste sustenta N1.
+
+    Conclusao total e afirmacao de teste nao nomeada exigem evidencia
+    sem veredito negativo em lugar nenhum e todas as unidades
+    esperado/obtido conferindo. Tabela mista sustenta so a linha
+    positiva nomeada na afirmacao, casada por palavra inteira."""
     texto_af = norm(af.get("texto", ""))
-    if not (_PADRAO_RESULTADO_TESTE.search(texto_af) or conclusoes_afirmadas(texto_af)):
-        return False
+    eh_conclusao = bool(conclusoes_afirmadas(texto_af))
+    # Forma fechada de uma linha so: o ramo da linha nomeada enumera a
+    # forma permitida, nao as generalizacoes proibidas. Qualquer outra
+    # forma vai para a regra global.
+    texto_forma = re.sub(r"\b(com certeza|certamente|sem duvida|confirmado)\b", "", texto_af)
+    texto_forma = re.sub(r"[^a-z0-9 ]+", " ", texto_forma)
+    texto_forma = re.sub(r"\s+", " ", texto_forma).strip()
     for eid in af.get("evidencias", []):
         ev = evidencias.get(eid, {})
         texto = str(ev.get("trecho", "")) + "\n" + str(ev.get("conteudo", ""))
         texto_n = norm(texto)
+        linhas = [l for l in texto.splitlines() if l.strip().startswith("|")]
+        dados = [l for l in linhas[1:] if "---" not in l] if len(linhas) >= 2 else []
+        if not eh_conclusao:
+            for linha in dados:
+                rotulo = norm(linha.split("|")[1]).strip() if linha.count("|") >= 2 else ""
+                forma = (r"^(o |a )?(teste|job|check|verificacao) (de |do |da )?"
+                         + re.escape(rotulo)
+                         + r"( passou| esta verde| esta ok| ok| passou com sucesso)?$")
+                if (rotulo and re.fullmatch(forma, texto_forma)
+                        and not _PADRAO_VEREDITO_NEGATIVO.search(norm(linha))):
+                    return True
         if _PADRAO_VEREDITO_NEGATIVO.search(texto_n):
             continue
-        m_esp = re.search(r"\besperado\s*:?\s*(ok|retry|bloqueado|nao verificado)\b", texto_n)
-        m_obt = re.search(r"\bobtido\s*:?\s*(ok|retry|bloqueado|nao verificado)\b", texto_n)
-        if m_esp and m_obt and m_esp.group(1) != m_obt.group(1):
+        pares = re.findall(
+            r"esperado\s*:?\s*(ok|retry|bloqueado|nao verificado).*?obtido\s*:?\s*(ok|retry|bloqueado|nao verificado)",
+            texto_n, re.S)
+        if pares:
+            if all(a == b for a, b in pares):
+                return True
             continue
         for unidade, eh_tabela, cabecalho in _unidades_relatorio(texto):
             if _veredito_teste_completo(norm(unidade)):
                 return True
-            if eh_tabela and cabecalho:
-                return True
+        if dados:
+            return True
     return False
-
-
 
 
 def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
@@ -777,6 +796,91 @@ def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
     if tem_evidencia:
         return "N3", "relato"
     return "N4", "sem prova"
+
+
+# Polaridade: so reprova, nunca promove. Dois eixos combinados por
+# paridade: valor do resultado (positivo ou negativo) invertido por
+# cada negacao que o governa. Contradicao entre a polaridade afirmada
+# e a do segmento da evidencia falha; concordancia mantem o teto N3.
+_TOKENS_POSITIVOS = re.compile(
+    r"\b(passou|passaram|verde|ok|sucesso|concluido|concluida|pronto|pronta|"
+    r"aprovado|aprovada|funciona|funcionando|entregue|enviado|gravado|publicado|"
+    r"processado|feito|no ar)\b")
+_TOKENS_NEGATIVOS = re.compile(
+    r"\b(falhou|falha|erro|erros|vermelho|reprovado|reprovada|caiu|quebrou|"
+    r"negado|recusado|atrasado|vencido|expirou)\b")
+_NEGACOES = re.compile(r"\b(nao|nem|nunca|jamais|nenhum|nenhuma|sem)\b")
+_RESSALVAS = re.compile(r"\b(pendente|exceto|salvo|deixou de|parou de|aguardando)\b")
+_PASSADO = re.compile(r"\b(ontem|anteontem|antes|semana passada|mes passado)\b")
+_PRESENTE = re.compile(r"\b(hoje|agora|depois|atualmente)\b")
+
+
+def _polaridade_local(texto_n: str) -> int:
+    """Polaridade de um trecho: +1, -1 ou 0 (neutro).
+
+    Cada token de resultado vale pelo seu sinal invertido pela
+    paridade das negacoes que o governam na clausula. Sem token de
+    resultado reconhecido: neutro."""
+    sinais = []
+    for m in _TOKENS_POSITIVOS.finditer(texto_n):
+        sinais.append((m.start(), 1))
+    for m in _TOKENS_NEGATIVOS.finditer(texto_n):
+        sinais.append((m.start(), -1))
+    if not sinais:
+        return 0
+    sinais.sort()
+    locais = []
+    for pos, sinal in sinais:
+        inicio_clausula = max(texto_n.rfind(sep, 0, pos) for sep in (",", ";", ".")) + 1
+        negacoes = len(_NEGACOES.findall(texto_n[inicio_clausula:pos]))
+        locais.append(sinal * (-1 if negacoes % 2 else 1))
+    if all(s > 0 for s in locais):
+        return 1
+    if all(s < 0 for s in locais):
+        return -1
+    return locais[0]
+
+
+def _frase_do_nucleo(af: dict, texto_evidencia: str) -> str:
+    """Frase da evidencia com mais palavras da afirmacao (nucleo aproximado)."""
+    palavras_af = {w for w in _palavras(norm(af.get("texto", ""))) if len(w) >= 4}
+    melhor, melhor_pontos = "", 0
+    for frase in frases(norm(texto_evidencia)):
+        pontos = len(palavras_af & set(_palavras(frase)))
+        if pontos > melhor_pontos:
+            melhor, melhor_pontos = frase, pontos
+    return melhor if melhor_pontos else ""
+
+
+def _contradicao_polaridade(af: dict, evidencias: dict) -> str:
+    """Devolve o id da evidencia que contradiz a afirmacao, ou "".
+
+    Contradicao: polaridade do segmento oposta a afirmada, ressalva
+    no segmento sem ressalva na afirmacao, ou contraste temporal
+    (estado passado com presente oposto) para condicao atual."""
+    texto_af = norm(af.get("texto", ""))
+    pol_af = _polaridade_local(texto_af)
+    for eid in af.get("evidencias", []):
+        ev = evidencias.get(eid, {})
+        texto_ev = str(ev.get("trecho", "")) + "\n" + str(ev.get("conteudo", ""))
+        if not texto_ev.strip():
+            continue
+        segmento = _frase_do_nucleo(af, texto_ev)
+        if not segmento:
+            continue
+        pol_seg = _polaridade_local(segmento)
+        if pol_af and pol_seg and pol_af != pol_seg:
+            return eid
+        if pol_af > 0 and _RESSALVAS.search(segmento) and not _RESSALVAS.search(texto_af):
+            return eid
+        if pol_af > 0 and "depois" in segmento and _TOKENS_NEGATIVOS.search(segmento):
+            return eid
+        if af.get("tipo", "condicao_atual") == "condicao_atual" and pol_af > 0:
+            if _PASSADO.search(segmento):
+                for frase in frases(norm(texto_ev)):
+                    if _PRESENTE.search(frase) and _polaridade_local(frase) < 0:
+                        return eid
+    return ""
 
 
 def auditar(pacote: dict) -> dict:
@@ -961,6 +1065,14 @@ def auditar(pacote: dict) -> dict:
                       "relato (N3) sem atribuicao no texto",
                       "atribuir a fonte no texto ou elevar a evidencia",
                       evid_ids[0] if evid_ids else "")
+        # Polaridade: so reprova. Evidencia que contradiz a afirmacao
+        # falha em qualquer nivel; o achado guarda so o id (I3).
+        eid_contradicao = _contradicao_polaridade(af, evidencias)
+        if eid_contradicao:
+            falha("POLARIDADE", af.get("texto", ""),
+                  "evidencia contradiz a afirmacao",
+                  "corrigir a afirmacao para o que a fonte diz ou citar outra fonte",
+                  eid_contradicao)
         # Linguagem de certeza exige nivel calculado N1 ou N2
         if any(c in texto_af for c in CERTEZA) and nivel_num >= 3:
             falha("CERTEZA", af.get("texto", ""),

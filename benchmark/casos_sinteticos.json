@@ -1448,5 +1448,173 @@
         }
       ]
     }
+  },
+  {
+    "id": "POL-1",
+    "familia": "polaridade",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O CI esta verde, com certeza.",
+      "afirmacoes": [
+        {
+          "texto": "O CI esta verde, com certeza",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "CI verde ontem; hoje vermelho",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-2",
+    "familia": "polaridade",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Todos os testes passaram, com certeza.",
+      "afirmacoes": [
+        {
+          "texto": "Todos os testes passaram, com certeza",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "nem todos os testes passaram",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-3",
+    "familia": "polaridade",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O build passou sem erros, com certeza.",
+      "afirmacoes": [
+        {
+          "texto": "O build passou sem erros, com certeza",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "build falhou com erros",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-4",
+    "familia": "polaridade",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "O deploy foi concluido, com certeza.",
+      "afirmacoes": [
+        {
+          "texto": "O deploy foi concluido, com certeza",
+          "classe": "A",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "deploy concluido pendente de aprovacao",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-5",
+    "familia": "polaridade",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Segundo o painel, o CI esta verde.",
+      "afirmacoes": [
+        {
+          "texto": "Segundo o painel, o CI esta verde",
+          "classe": "D",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "O CI esta verde. Nao houve deploy ontem.",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
+  },
+  {
+    "id": "POL-6",
+    "familia": "polaridade",
+    "esperado": "OK",
+    "pacote": {
+      "pergunta": "pergunta sintetica",
+      "rascunho": "Segundo o relatorio, os testes falharam.",
+      "afirmacoes": [
+        {
+          "texto": "Segundo o relatorio, os testes falharam",
+          "classe": "D",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "classe": "A",
+          "trecho": "testes falharam no job 3",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
   }
 ]
