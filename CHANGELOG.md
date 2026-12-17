@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## Não lançado: revisão pós-análises (2026-12-17)
+
+- **Portão de entrega:** `mcp/servidor.py gate` com código de saída (0 só com OK), adaptador do hook Stop do Claude Code e portão para API, desligados por padrão. Contador por resposta (portão) e por pedido do usuário (hook), sem travar a sessão inteira.
+- **Campo sensível com chave:** HMAC-SHA256 com subchave local no lugar do SHA-256 puro; dicionário sem a chave não reverte.
+- **Fonte desatualizada:** citar a leitura antiga quando o pacote tem leitura mais recente da mesma fonte falha (`FONTE-DESATUALIZADA`).
+- **Reparo sugere âncora:** valor sem âncora recebe a sugestão do rótulo da fonte que governa o valor, só com coerência estrita (palavra idêntica ou sinônimo da tabela); nunca pelo radical (ANC-8) nem com outro sentido.
+- **Relatório semanal:** não verificadas, bloqueios por esgotamento, aprovação na primeira tentativa, auditorias de teste fora da conta e falsos positivos confirmados.
+
 ## Não lançado: resposta fechada por padrão (2026-12-17)
 
 - **Modo fechado no MCP:** toda frase precisa ser forma permitida (pergunta, oferta, plano, pedido, recomendação, reconhecimento, negação da própria ação) ou afirmação declarada com prova; senão `FRASE-SEM-PROVA`. Fecha a família de "verbo fora da lista" sem lista. Abertura permitida não carrega fato ("vou te contar: fundi o PR" falha), condicional só oferece ação em primeira pessoa, pergunta retórica sobre a própria ação falha.

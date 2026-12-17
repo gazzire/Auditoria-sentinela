@@ -139,7 +139,7 @@ A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. R
 Ferramenta registrada sem campos de recibo fecha como executada com recibo vazio: sem identificador declarado, nao ha o que conferir no destino, e a conferencia fica so no livro.
 
 
-Campo sensivel do recibo e guardado como hash SHA-256 sem sal: valor de baixa entropia, como e-mail ou telefone, pode ser revertido por dicionario. O hash protege contra leitura direta, nao contra adivinhacao.
+Campo sensivel do recibo e guardado como HMAC-SHA256 com uma subchave derivada da chave local (nao mais SHA-256 puro): sem a chave, um dicionario de e-mails ou telefones nao reverte o valor. Limite: quem tem acesso a chave local (quem controla a maquina) consegue conferir um palpite.
 
 
 A assinatura local (HMAC-SHA256, chave gerada na maquina) detecta alteracao por quem nao tem a chave. Contra quem controla a maquina, so a ancora externa da cabeca da cadeia protege, como adaptador opcional desligado por padrao.
@@ -219,6 +219,20 @@ Tres canais, o mesmo auditor:
   Limites declarados: e uma regra por forma de frase, nao por sentido;
   afirmacao de conhecimento geral sem fonte tambem e barrada (falso
   positivo, nunca escape).
+- **Portao de entrega:** `python3 mcp/servidor.py gate [arquivo]` (ou
+  pela entrada padrao) recebe o pacote JSON ou o texto puro da resposta,
+  audita pelo mesmo caminho do MCP e sai com codigo 0 so com OK (1
+  RETRY ou nao verificado, 2 BLOQUEADO, 3 entrada invalida). Use antes
+  de mostrar a resposta: ela so sai com 0. Exemplos desligados por
+  padrao: `adaptadores/portao_api.py` (para quem monta o agente por API)
+  e `adaptadores/claude_code_stop_hook.py` (hook Stop do Claude Code:
+  resposta reprovada faz o Claude continuar e corrigir; no BLOQUEADO o
+  turno encerra com aviso). Para afirmar fatos no hook, o agente grava o
+  pacote em `.sentinela/pacote.json` com o mesmo rascunho da resposta.
+  Limites declarados: no Claude Code o texto ja esta na tela quando o
+  hook roda (o hook obriga a correcao, nao esconde); em aplicativo de
+  conversa sem hook, o agente ainda pode responder sem passar pelo
+  portao.
 - **CLI:** `python3 sentinela.py pacote.json`. No repositorio, o teste
   de link vem ligado; `SENTINELA_REDE=0` desliga. A CLI aceita o
   `agora` do pacote (caminho do dono e dos testes); o MCP nao.

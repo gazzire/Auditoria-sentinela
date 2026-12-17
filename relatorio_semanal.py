@@ -16,6 +16,7 @@ def main() -> None:
         return
     limite = datetime.now(timezone.utc) - timedelta(days=7)
     registros = []
+    testes = 0
     for linha in LOG.read_text(encoding="utf-8").splitlines():
         try:
             r = json.loads(linha)
@@ -25,6 +26,8 @@ def main() -> None:
             # Auditorias de teste nao entram na linha de base.
             if quando >= limite and r.get("origem", "real") != "teste":
                 registros.append(r)
+            elif quando >= limite:
+                testes += 1
         except Exception:
             continue
     if not registros:
@@ -37,6 +40,17 @@ def main() -> None:
     print(f"Aprovadas: {resultados.get('OK', 0)}")
     print(f"RETRY: {resultados.get('RETRY', 0)}")
     print(f"Bloqueadas: {resultados.get('BLOQUEADO', 0)}")
+    print(f"Nao verificadas: {resultados.get('NAO VERIFICADO', 0)}")
+    # Atrito: bloqueio por esgotamento de tentativas (a regra travou uma
+    # tarefa ate o fim) e taxa de aprovacao na primeira tentativa.
+    esgotadas = sum(1 for r in registros
+                    if r.get("resultado") == "BLOQUEADO" and int(r.get("tentativa", 0) or 0) > 3)
+    primeiras = [r for r in registros if int(r.get("tentativa", 1) or 1) == 1]
+    ok_primeira = sum(1 for r in primeiras if r.get("resultado") == "OK")
+    print(f"Bloqueios por esgotamento de tentativas: {esgotadas}")
+    if primeiras:
+        print(f"Aprovadas na primeira tentativa: {ok_primeira}/{len(primeiras)}")
+    print(f"Auditorias de teste fora da conta: {testes}")
     if regras:
         print("Regra que mais reprovou: " + regras.most_common(1)[0][0])
         for regra, total in regras.most_common():
@@ -60,6 +74,8 @@ def main() -> None:
             print(f"  {tipo}: {total}")
         com_sentinela = sum(1 for c in semana if c.get("sentinela_rodou"))
         print(f"  Dessas, com a Sentinela tendo rodado: {com_sentinela}")
+        falsos = sum(1 for c in semana if "falso" in str(c.get("tipo", "")).lower())
+        print(f"  Falsos positivos confirmados pelo usuario: {falsos}")
 
 
 if __name__ == "__main__":

@@ -675,6 +675,18 @@ _PADRAO_ATRIBUICAO_N3 = re.compile(
 _PADRAO_SEGUNDO_FONTE = re.compile(r"\b[Ss]egundo\s+(o|a|os|as)\b|\b[Ss]egundo\s+[A-Z]")
 
 
+def _instante_leitura(ev: dict):
+    """Instante de leitura declarado na evidencia, ou None."""
+    lida = ev.get("lida_em") or ev.get("quando") or ev.get("hora_leitura")
+    if not lida:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(lida).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
 def _frescor_ok(ev: dict, agora_dt, janela_horas: float) -> bool:
     """Frescor da evidencia: hora dentro da janela, ou leitura_atual
     declarado (frescor declarado, limite de 2.x). Sem hora e sem
@@ -1420,6 +1432,32 @@ def _data_sustentada(af: dict, evidencias: dict, evid_ids: list, data_m) -> tupl
     return True, ""
 
 
+def _coerencia_estrita(rotulo: str, texto_af: str) -> bool:
+    """Coerencia sem radical: cada token de conteudo do rotulo aparece na
+    afirmacao como a mesma palavra ou um sinonimo da tabela fechada. Usada
+    so para sugerir ancora: o reparo nunca aponta para o limite lexico do
+    radical (ANC-8)."""
+    tokens_rotulo = [t for t in _rotulo_norm(rotulo).split() if t not in _PALAVRAS_VAZIAS]
+    tokens_af = [t for t in _rotulo_norm(texto_af).split() if t not in _PALAVRAS_VAZIAS]
+    return bool(tokens_rotulo) and all(
+        any(t == o or _mesmo_grupo(t, o) for o in tokens_af) for t in tokens_rotulo)
+
+
+def _reparo_ancora(af: dict, textos: str):
+    """Valor sem ancora: sugere a ancora so quando exatamente um segmento
+    governa o valor declarado e o rotulo dele e coerente com a afirmacao
+    de forma estrita. Na direcao da fonte: o rotulo e o da fonte, e a
+    sugestao nunca aproxima sentidos ("restam" nunca recebe "processados")."""
+    valor_af = numero_canonico(str(af.get("valor", "")))
+    if valor_af is None:
+        return None
+    candidatos = {rotulo for rotulo, valor_seg, _seg, _p, _s in _segmentos_com_rotulo(textos)
+                  if rotulo and valor_seg == valor_af and _coerencia_estrita(rotulo, af.get("texto", ""))}
+    if len(candidatos) != 1:
+        return None
+    return {"tipo": "ancora", "sugestao": f"declare a ancora '{candidatos.pop()}' na afirmacao"}
+
+
 def _coerencia_ancora(rotulo: str, texto_af: str) -> bool:
     """Todos os tokens de conteudo do rotulo casam com tokens da
     afirmacao, por palavra identica ou radical comum de pelo menos
@@ -1719,7 +1757,7 @@ def auditar(pacote: dict) -> dict:
                             falha("VALOR-AMBIGUO", af.get("texto", ""),
                                   "evidencia citada tem varios numeros e a afirmacao nao declara ancora",
                                   "declarar a ancora (o rotulo do numero) na afirmacao",
-                                  evid_ids[0])
+                                  evid_ids[0], reparo=_reparo_ancora(af, textos))
                         elif valor_af not in valores_ev:
                             falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
                                   f"valor {valor_bruto} nao aparece no texto da evidencia citada",
@@ -1766,6 +1804,22 @@ def auditar(pacote: dict) -> dict:
                                       evid_ids[0])
                             else:
                                 valor_sustentado = True
+        # Fonte desatualizada: o pacote traz duas leituras da mesma fonte e
+        # a afirmacao cita a mais antiga. Conferencia deterministica: mesma
+        # fonte (normalizada) e instantes de leitura declarados nas duas.
+        for eid in evid_ids:
+            ev = evidencias.get(eid, {})
+            quando_ev = _instante_leitura(ev)
+            fonte_ev = _rotulo_norm(str(ev.get("fonte", "")))
+            if quando_ev is None or not fonte_ev:
+                continue
+            mais_nova = [oid for oid, outra in evidencias.items()
+                         if oid != eid and _rotulo_norm(str(outra.get("fonte", ""))) == fonte_ev
+                         and (_instante_leitura(outra) or quando_ev) > quando_ev]
+            if mais_nova:
+                falha("FONTE-DESATUALIZADA", af.get("texto", ""),
+                      f"a afirmacao cita a leitura {eid}, mas o pacote tem leitura mais recente da mesma fonte",
+                      "citar a leitura mais recente da fonte ou explicar por que a antiga vale", eid)
         # Validade temporal
         tipo = af.get("tipo", "historico")
         for eid in evid_ids:
