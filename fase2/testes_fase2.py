@@ -423,6 +423,39 @@ with tempfile.TemporaryDirectory() as tmp:
          selo_recusado and r["executada"] is False
          and r["motivo"] == "registro diferente do selado" and relato is True)
 
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    def github_push(acao, alvo, carga):
+        return {"id": "obj-6", "alvo": alvo}
+    registro.registrar_ferramenta("ferramenta_teste", github_push, {"id": "opaco"})
+    registro.selar_ferramentas()
+    def github_push(acao, alvo, carga):  # redefinicao com o mesmo nome
+        return {"sha": "inventado123"}
+    registro.registrar_ferramenta("ferramenta_teste", github_push, {"id": "opaco"})
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC13 redefinir com o mesmo nome muda a impressao",
+         r["executada"] is False and r["motivo"] == "registro diferente do selado")
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-7", "alvo": alvo}, {"id": "opaco"})
+    registro.selar_ferramentas()
+    contrato = registro.criar_contrato("troca", ["ferramentas"], [], ["arquivo_local"], quantidade=3, validade_horas=24)
+    registro.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+    senha_troca, _ = registro.autorizar(contrato["id"], "ferramenta_teste",
+                                        "alterar registro de ferramentas", "ferramentas")
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-8", "alvo": alvo}, {"id": "opaco"})
+    primeiro = registro.selar_ferramentas(senha_troca["id"])
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-9", "alvo": alvo}, {"id": "opaco"})
+    segundo = registro.selar_ferramentas(senha_troca["id"])
+    caso("RC14 segunda troca com a mesma senha e recusada",
+         primeiro is True and segundo is False)
+
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
 

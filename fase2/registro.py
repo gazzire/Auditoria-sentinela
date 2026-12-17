@@ -19,6 +19,7 @@ pedir a senha. A reconciliacao independente garante que isso sempre aparece.
 """
 import hashlib
 import hmac
+import marshal
 import json
 import secrets
 import os
@@ -433,9 +434,15 @@ _FERRAMENTAS = {}
 
 
 def _impressao_ferramentas():
-    """Impressao digital do registro: identificador, funcao e campos."""
+    """Impressao digital do registro: identificador, codigo e campos.
+
+    O hash do codigo (bytecode e constantes) entra na impressao:
+    redefinir a funcao com o mesmo nome muda a impressao. Limite:
+    nao cobre funcoes auxiliares chamadas por dentro nem variaveis
+    globais; isso e "quem controla a maquina"."""
     lista = sorted((identificador,
                     f"{dados['funcao'].__module__}.{dados['funcao'].__qualname__}",
+                    hashlib.sha256(marshal.dumps(dados["funcao"].__code__)).hexdigest(),
                     json.dumps(dados["campos"], sort_keys=True))
                    for identificador, dados in _FERRAMENTAS.items())
     return hashlib.sha256(json.dumps(lista, ensure_ascii=False).encode("utf-8")).hexdigest()
@@ -472,18 +479,32 @@ def selar_ferramentas(senha_id=None):
         if senha_id:
             senhas = _ler_jsonl(BASE / "senhas.jsonl")
             senha = next((s for s in senhas if s["id"] == senha_id), None)
-            if senha and senha.get("acao") == "alterar registro de ferramentas":
+            ja_usada = any(e.get("senha_id") == senha_id and e.get("valida")
+                           for e in _ler_jsonl(BASE / "escritas.jsonl"))
+            if senha and not ja_usada and senha.get("acao") == "alterar registro de ferramentas":
                 contrato = _contrato_vigente(senha["contrato_id"])
                 autorizado = contrato is not None and _confirmacao_valida(contrato)
+            if ja_usada:
+                _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                                 "estado": "recusada",
+                                                 "motivo": "senha reutilizada",
+                                                 "registrada_em": _agora().isoformat()})
+                return False
         if not autorizado:
             _anexar(BASE / "escritas.jsonl", {"estado": "recusada",
                                              "motivo": "selo diferente do vigente sem autorizacao do dono",
                                              "impressao": impressao,
                                              "registrada_em": _agora().isoformat()})
             return False
-    _anexar(BASE / "escritas.jsonl", {"estado": "selo_ferramentas",
-                                     "impressao": impressao,
-                                     "registrada_em": _agora().isoformat()})
+        # A senha de troca e de uso unico: consome antes de selar.
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
+                                         "estado": "consumida",
+                                         "registrada_em": _agora().isoformat()})
+    elo = {"estado": "selo_ferramentas", "impressao": impressao,
+           "registrada_em": _agora().isoformat()}
+    if senha_id:
+        elo["senha_id"] = senha_id
+    _anexar(BASE / "escritas.jsonl", elo)
     return True
 
 
