@@ -14,11 +14,24 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->370/370<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.3, auditor em Python puro com servidor MCP, gravador de leituras e recibos, benchmark adversarial e guarda de escapes conhecidos |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
-| **Implantação** | fase 1 da 3.0 (medição) |
+| **Implantação** | ordem de implantação completa em 2026-12-17 (PRs #1 a #22); distribuição pronta, publicação no PyPI preparada |
 
-Desenho não é implementação: o que roda hoje é a 2.2.
+## Como nasceu
+
+A Sentinela foi construída em um único dia, 17 de dezembro de 2026, em cerca de 10 horas ininterruptas de trabalho entre o dono e duas inteligências artificiais em rodadas divergentes: uma propunha, a outra atacava começando pelas invariantes, e o dono decidia cada fusão.
+
+Os números do dia, conferidos nos arquivos e no GitHub:
+
+- **97 rodadas** de desenho, ataque e reataque registradas em arquivo, em cerca de **14 temas** (média de 7 rodadas por tema, máximo de 10).
+- **18 pull requests fundidos** no dia, cada um com testes que falham no código anterior e CI verde antes da fusão.
+- **441 testes de regressão** e **73 testes da fase 2**, todos passando.
+- **Benchmark adversarial:** 0 escapes em 58 casos de ataque, 1 escape conhecido registrado e visível (ANC-8), 7 falsos positivos declarados em 18 casos legítimos.
+- A guarda da lista de escapes foi **provada nos dois sentidos**: deixa passar o certo (PR #19) e barra o errado (PR #21, fusão bloqueada).
+- A branch principal é protegida: nenhum código entra sem os testes e a guarda verdes, administradores incluídos.
+
+O método virou regra do projeto: quem escreve o código não aprova o código. Toda mudança passa por revisão cruzada com ataque adversarial antes de fundir, e escape conhecido não funde.
 
 ## Por que existe
 
