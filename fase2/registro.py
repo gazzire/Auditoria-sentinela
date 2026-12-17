@@ -191,6 +191,8 @@ def verificar_cadeia(caminho):
                 return falha(f"chave {kid} ausente sem quebra de chave registrada depois")
             nao_verificado = True
             anomalias.append({"quando": elo.get("quando"), "motivo": f"chave {kid} ausente"})
+            if elo.get("tipo") == "transicao_de_chave" and elo.get("kid_novo"):
+                registrados.add(elo["kid_novo"])
         elif not _assinatura_ok(elo):
             return falha("assinatura nao confere")
         elif elo.get("tipo") == "transicao_de_chave" and elo.get("kid_novo"):
@@ -198,6 +200,14 @@ def verificar_cadeia(caminho):
         anterior = elo["cadeia"]
     return {"valida": True, "anomalias": anomalias,
             "trecho_anterior_verificado": not nao_verificado}
+
+
+def registrar_perda_de_chave(motivo):
+    """Registra quebra_de_chave assinada pela chave atual quando uma chave
+    antiga da cadeia sumiu. O trecho anterior passa a nao verificado."""
+    _anexar(BASE / "ancoras.jsonl", {"tipo": "quebra_de_chave",
+                                     "quando": _agora().isoformat(),
+                                     "motivo": motivo})
 
 
 def rotacionar_chave(motivo="rotacao programada"):

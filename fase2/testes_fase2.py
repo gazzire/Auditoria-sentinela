@@ -281,6 +281,21 @@ with tempfile.TemporaryDirectory() as tmp:
     v = registro.verificar_cadeia(arq)
     caso("AS12 duas rotacoes seguidas, cadeia valida e sem anomalia", v["valida"] is True and not v["anomalias"])
 
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    arq = Path(tmp) / "ancoras.jsonl"
+    registro._anexar(arq, {"tipo": "teste", "n": 1})
+    kid_antigo = registro._kid_atual()
+    registro.rotacionar_chave("teste")
+    registro._anexar(arq, {"tipo": "teste", "n": 2})
+    (Path(tmp) / "chaves" / f"{kid_antigo}.key").unlink()
+    antes = registro.verificar_cadeia(arq)
+    registro.registrar_perda_de_chave("perda da chave antiga")
+    registro._anexar(arq, {"tipo": "teste", "n": 3})
+    v = registro.verificar_cadeia(arq)
+    caso("AS13 perda da chave antiga registrada pela API: cadeia valida, trecho nao verificado",
+         antes["valida"] is False and v["valida"] is True and v["trecho_anterior_verificado"] is False)
+
 
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
