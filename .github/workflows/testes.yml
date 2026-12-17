@@ -10,15 +10,15 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Guarda da lista de escapes conhecidos
         if: github.event_name == 'pull_request'
         run: |
-          arquivos=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
-          echo "$arquivos"
-          if echo "$arquivos" | grep -qx "sentinela.py" && echo "$arquivos" | grep -qx "benchmark/escapes_conhecidos.json"; then
-            echo "REPROVADO: o mesmo PR nao pode mudar sentinela.py e acrescentar escape conhecido"
-            exit 1
-          fi
+          git diff --name-only origin/${{ github.base_ref }}...HEAD > /tmp/arquivos.txt
+          cat /tmp/arquivos.txt
+          git show origin/${{ github.base_ref }}:benchmark/casos_sinteticos.json > /tmp/casos_base.json
+          python3 benchmark/guarda_lista.py /tmp/arquivos.txt /tmp/casos_base.json benchmark/casos_sinteticos.json
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
