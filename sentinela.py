@@ -1128,6 +1128,109 @@ def _contradicao_polaridade(af: dict, evidencias: dict) -> str:
     return ""
 
 
+def _reparo_divergencia(ancora: str, numero_fonte: str, valor_bruto: str) -> dict:
+    """RP-divergencia: a fonte governa outro valor. A sugestao corrige
+    o valor da afirmacao, nunca troca a ancora."""
+    return {"tipo": "divergencia",
+            "sugestao": (f"a fonte diz {ancora}: {numero_fonte}; a afirmacao diz {valor_bruto}. "
+                         f"Corrija o valor da afirmacao para {numero_fonte} ou cite outra fonte")}
+
+
+def _reparo_trecho(af: dict, ev: dict, ctx):
+    """RP-trecho: segmento unico da saida gravada contendo a ancora
+    declarada. Valor do segmento divergente vira RP-divergencia."""
+    ancora = str(af.get("ancora", "")).strip()
+    if not ancora or ctx is None or ctx.get("invalido"):
+        return None
+    saida = ctx["reg"].saida_da_leitura(ev.get("leitura", ""))
+    if saida is None:
+        return None
+    segmentos = []
+    for linha in saida.splitlines():
+        for parte in re.split(r"[|;]", linha):
+            if parte.strip():
+                segmentos.append(parte.strip())
+    candidatos = [s for s in segmentos if norm(ancora) in norm(s)]
+    if len(candidatos) != 1:
+        return None
+    segmento = candidatos[0]
+    valor_af = numero_canonico(str(af.get("valor", "")))
+    if valor_af is not None:
+        numeros = {numero_canonico(m.group()) for m in re.finditer(r"\d[\d.,]*%?", segmento)}
+        numeros.discard(None)
+        if len(numeros) == 1 and valor_af not in numeros:
+            (num, _pct), = numeros
+            bruto = f"{num:g}"
+            return _reparo_divergencia(ancora, bruto, str(af.get("valor", "")))
+    return {"tipo": "trecho", "sugestao": f"cite o trecho como esta na leitura: {segmento}"}
+
+
+def _segmento_ancora(texto: str, ancora: str):
+    """Segmento governado pela ancora: do rotulo ate o proximo
+    separador. None sem ancora declarada ou ausente."""
+    ancora_n = norm(ancora).strip()
+    if not ancora_n:
+        return None
+    texto_n = norm(texto)
+    pos = texto_n.find(ancora_n)
+    if pos < 0:
+        return None
+    segmento = texto_n[pos:]
+    for separador in ("|", ";"):
+        if separador in segmento:
+            segmento = segmento.split(separador)[0]
+    return segmento
+
+
+def _reparo_valor(af: dict, textos: str):
+    """RP-valor: mesmo numero, unidade ou formato diferente, so no
+    segmento governado pela ancora declarada. Formato ambiguo
+    (1.234 milhar ou decimal) nao gera sugestao."""
+    valor_bruto = str(af.get("valor", "")).strip()
+    valor_af = numero_canonico(valor_bruto)
+    if valor_af is None:
+        return None
+    if re.fullmatch(r"\d{1,3}\.\d{3}", valor_bruto.replace("R$", "").strip()):
+        return None
+    segmento = _segmento_ancora(textos, str(af.get("ancora", "")))
+    if segmento is None:
+        return None
+    for m in re.finditer(r"\d[\d.,]*%?", segmento):
+        bruto_ev = m.group()
+        canon_ev = numero_canonico(bruto_ev)
+        if canon_ev is not None and canon_ev[0] == valor_af[0] and canon_ev != valor_af:
+            return {"tipo": "valor",
+                    "sugestao": f"declare o valor na forma da evidencia: {bruto_ev}"}
+    return None
+
+
+def _reparo_id(af: dict, evidencias: dict, evid_ids: list):
+    """RP-id: id citado inexistente e exatamente uma evidencia do
+    pacote sustenta a afirmacao. Sem ancora declarada e presente na
+    evidencia candidata, nenhuma sugestao: numero de outro rotulo
+    nao sustenta a afirmacao."""
+    if not any(eid not in evidencias for eid in evid_ids):
+        return None
+    ancora = norm(str(af.get("ancora", ""))).strip()
+    if not ancora:
+        return None
+    valor_af = numero_canonico(str(af.get("valor", "")))
+    candidatos = []
+    for eid, ev in evidencias.items():
+        texto = norm(str(ev.get("trecho", "")) + " " + str(ev.get("conteudo", "")))
+        if ancora not in texto:
+            continue
+        if valor_af is not None:
+            segmento = _segmento_ancora(texto, ancora) or ""
+            numeros = {numero_canonico(m.group()) for m in re.finditer(r"\d[\d.,]*%?", segmento)}
+            if valor_af not in numeros:
+                continue
+        candidatos.append(eid)
+    if len(candidatos) == 1:
+        return {"tipo": "id", "sugestao": f"cite a evidencia {candidatos[0]}"}
+    return None
+
+
 def auditar(pacote: dict) -> dict:
     pergunta = pacote.get("pergunta", "")
     rascunho_original = pacote.get("rascunho", "")
@@ -1147,11 +1250,14 @@ def auditar(pacote: dict) -> dict:
     alvos_livro = {}
     falhas = []
 
-    def falha(regra, trecho, motivo, correcao, evidencia=""):
-        falhas.append({
+    def falha(regra, trecho, motivo, correcao, evidencia="", reparo=None):
+        f = {
             "regra": regra, "trecho": trecho[:220], "motivo": motivo,
             "correcao": correcao, "evidencia": evidencia,
-        })
+        }
+        if reparo:
+            f["reparo"] = reparo
+        falhas.append(f)
 
     assuntos = carregar_assuntos()
     if assuntos is None:
@@ -1250,10 +1356,20 @@ def auditar(pacote: dict) -> dict:
                 elif len(valores_ev) <= 1:
                     valor_sustentado = valor_af in valores_ev
                     if valor_af not in valores_ev:
+                        reparo = _reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos)
+                        if reparo is None and len(valores_ev) == 1:
+                            ancora_af = str(af.get("ancora", "")).strip()
+                            # Sem ancora declarada e presente na evidencia,
+                            # nenhuma sugestao de valor: o numero unico
+                            # pode ter outro rotulo e outro sentido.
+                            if ancora_af and norm(ancora_af) in norm(textos):
+                                (num, _pct), = valores_ev
+                                reparo = _reparo_divergencia(
+                                    ancora_af, f"{num:g}", valor_bruto)
                         falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
                               f"valor {valor_bruto} nao aparece no texto da evidencia citada",
                               "corrigir o valor para o da fonte ou citar a evidencia certa",
-                              evid_ids[0])
+                              evid_ids[0], reparo=reparo)
                 else:
                     ancora = str(af.get("ancora", "")).strip()
                     if not ancora:
@@ -1276,10 +1392,18 @@ def auditar(pacote: dict) -> dict:
                             vinculado = valor_af if valor_af in numeros_segmento else None
                         valor_sustentado = vinculado == valor_af
                         if vinculado != valor_af:
+                            reparo = _reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos)
+                            if reparo is None and pos_ancora >= 0:
+                                numeros_seg = {numero_canonico(m.group())
+                                               for m in _re.finditer(r"\d[\d.,]*", segmento)}
+                                numeros_seg.discard(None)
+                                if len(numeros_seg) == 1:
+                                    (num, _pct), = numeros_seg
+                                    reparo = _reparo_divergencia(ancora, f"{num:g}", valor_bruto)
                             falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
                                   f"numero vinculado a ancora '{ancora}' nao e {valor_bruto}",
                                   "corrigir o valor para o numero do rotulo certo",
-                                  evid_ids[0])
+                                  evid_ids[0], reparo=reparo)
         # Validade temporal
         tipo = af.get("tipo", "historico")
         for eid in evid_ids:
@@ -1317,7 +1441,8 @@ def auditar(pacote: dict) -> dict:
                 if info["estado"] == "trecho_fora":
                     falha("LEITURA", af.get("texto", ""),
                           "trecho nao consta na saida gravada da leitura citada",
-                          "citar o trecho como esta na leitura registrada", eid)
+                          "citar o trecho como esta na leitura registrada", eid,
+                          reparo=_reparo_trecho(af, evidencias.get(eid, {}), ctx_livro))
                 elif info["estado"] == "inexistente":
                     falha("LEITURA", af.get("texto", ""),
                           "leitura citada nao consta no livro",
@@ -1336,7 +1461,8 @@ def auditar(pacote: dict) -> dict:
             falha("NIVEL", af.get("texto", ""),
                   f"classe declarada {classe} promete nivel ate N{promessa}; nivel calculado {nivel} (porta: {porta})",
                   "elevar a evidencia por uma das portas do nivel ou rebaixar a classe declarada",
-                  evid_ids[0] if evid_ids else "")
+                  evid_ids[0] if evid_ids else "",
+                  reparo=_reparo_id(af, evidencias, evid_ids))
         factual = bool(valor_bruto) or classe in ("A", "B", "C", "D", "E") or tipo == "condicao_atual"
         marcado = bool(af.get("nao_verificado")) or "nao verificado" in texto_af or "nao confirmado" in texto_af
         if nivel == "N4" and factual and not marcado:
@@ -1521,6 +1647,9 @@ def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_
         "tentativa": tentativa,
         "regras_violadas": sorted({f["regra"] for f in falhas}),
         "quantidade_falhas": len(falhas),
+        # I3: o log guarda o tipo de reparo e o id, nunca o texto sugerido.
+        "reparos": [{"tipo": f["reparo"]["tipo"], "evidencia": f.get("evidencia", "")}
+                    for f in falhas if f.get("reparo")],
         "dispensa_auditoria_factual": dispensa,
         "alvos_livro": alvos_livro or {},
         "decisao_usuario": pacote.get("decisao_usuario", ""),
@@ -1547,8 +1676,12 @@ def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_
                    f"CORRECAO NECESSARIA: {f['correcao']}",
                    f"TENTATIVA: {tentativa}/3",
                    "DECISAO: RESPOSTA DEVOLVIDA PARA CORRECAO."]
+        if f.get("reparo"):
+            linhas.append(f"REPARO SUGERIDO [{f['reparo']['tipo']}]: {f['reparo']['sugestao']}")
         for extra in falhas[1:]:
             linhas.append(f"FALHA ADICIONAL [{extra['regra']}]: {extra['motivo']}")
+            if extra.get("reparo"):
+                linhas.append(f"REPARO SUGERIDO [{extra['reparo']['tipo']}]: {extra['reparo']['sugestao']}")
     else:
         linhas += [f"MOTIVO: {motivo_bloqueio or 'insuficiencia de evidencias'}",
                    "VERIFICACOES NAO EXECUTADAS: " + (", ".join(sorted({f['regra'] for f in falhas})) or "nenhuma"),
