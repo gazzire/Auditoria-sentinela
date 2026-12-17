@@ -16,9 +16,27 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 |---|---|
 | **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->493/493<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
-| **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento |
+| **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; publicação no PyPI preparada e adiada (PR #20) |
 
 Desenho não é implementação: cada peça da 3.0 só conta como implementada depois de fundida na main com CI verde.
+
+## Como nasceu
+
+A Sentinela foi construída em um único dia, 17 de dezembro de 2026, entre o dono e duas inteligências artificiais em rodadas divergentes: uma propunha, a outra atacava começando pelas invariantes, e o dono decidia cada fusão.
+
+Os números, conferidos no GitHub e na execução:
+
+- **20 pull requests fundidos** no dia (do #1 ao #24), cada PR de código com testes que falham no código anterior e CI verde antes da fusão. O primeiro commit do repositório é das 07h26 e a última fusão do dia, das 17h47 (horário de Brasília).
+- **Testes de regressão:** contagem no quadro acima, gerada pela execução. **Fase 2:** 73 testes.
+- **Benchmark sintético:** 0 escapes em 58 ataques; 7 alarmes falsos declarados em 18 casos legítimos.
+- **Uso real (modo fechado):** 0 escapes em 125 respostas a barrar; 3 alarmes falsos declarados em 65.
+- **Gerador de variações:** 6914 frases combinadas por família, 0 escapes em 5154 e 0 alarmes falsos em 1760, rodando no CI.
+- **Conjunto escondido do revisor:** 284 casos em 8 famílias; os 11 escapes achados em duas rodadas foram reproduzidos e fechados, cada um com teste que falha no código anterior.
+- **Escapes conhecidos:** o ANC-8, único da lista, foi fechado no PR #23 e saiu da lista em PR próprio.
+- A guarda da lista de escapes foi **provada nos dois sentidos**: deixa passar o certo (PR #19) e barra o errado (PR #21, fusão bloqueada).
+- A branch principal é protegida: nenhum código entra sem os testes e a guarda verdes, administradores incluídos.
+
+O método virou regra do projeto: quem escreve o código não aprova o código. Toda mudança passa por revisão cruzada com ataque adversarial antes de fundir, e escape conhecido não funde.
 
 ## Por que existe
 
