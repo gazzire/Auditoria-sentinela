@@ -473,21 +473,48 @@ def executar(senha_id, carga):
                                          "motivo": "senha reutilizada",
                                          "registrada_em": _agora().isoformat()})
         return {"executada": False, "motivo": "senha reutilizada"}
+    if _contrato_vigente(senha["contrato_id"]) is None:
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "estado": "recusada",
+                                         "motivo": "contrato vencido",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "recusada",
+                "motivo": "contrato vencido"}
     ferramenta = senha["ferramenta"]
     if ferramenta not in _FERRAMENTAS:
-        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
-                                         "estado": "executada sem recibo",
+        # Nada foi executado: a senha nao e consumida, e o agente segue
+        # pelo caminho do relato (registrar_escrita, origem relato).
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "estado": "nao executada",
                                          "motivo": "ferramenta fora do registro",
                                          "registrada_em": _agora().isoformat()})
-        return {"executada": True, "estado": "executada sem recibo",
+        return {"executada": False, "estado": "nao executada",
                 "motivo": "ferramenta fora do registro"}
     # Senha consumida antes da chamada: o elo de consumo entra primeiro.
     _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
                                      "estado": "consumida",
                                      "registrada_em": _agora().isoformat()})
     funcao = _FERRAMENTAS[ferramenta]["funcao"]
-    resposta = funcao(senha["acao"], senha["alvo"], carga)
+    try:
+        resposta = funcao(senha["acao"], senha["alvo"], carga)
+    except Exception as exc:
+        # So o nome da classe: a mensagem pode trazer dado (I3).
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
+                                         "estado": "falhou",
+                                         "motivo": type(exc).__name__,
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "falhou",
+                "motivo": type(exc).__name__}
     recibo = _extrair_recibo(ferramenta, resposta)
+    campos = _FERRAMENTAS[ferramenta].get("campos", {})
+    if campos and not any(nome in recibo for nome in campos):
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
+                                         "estado": "executada sem recibo",
+                                         "motivo": "resposta sem os campos declarados",
+                                         "recibo": {"origem": "relato"},
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": True, "estado": "executada sem recibo",
+                "motivo": "resposta sem os campos declarados"}
     alvo_resposta = resposta.get("alvo") if isinstance(resposta, dict) else None
     if alvo_resposta is not None and not _casa(alvo_resposta, senha["alvo"]):
         _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,

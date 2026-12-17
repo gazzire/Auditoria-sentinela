@@ -329,7 +329,7 @@ with tempfile.TemporaryDirectory() as tmp:
     registro.BASE = Path(tmp)
     senha = _montar_contrato_e_senha()
     r = registro.executar(senha["id"], "conteudo")
-    caso("RC4 ferramenta fora do registro fica sem recibo", r["estado"] == "executada sem recibo")
+    caso("RC4 ferramenta fora do registro nao executa", r["executada"] is False and r["estado"] == "nao executada")
 
 with tempfile.TemporaryDirectory() as tmp:
     registro.BASE = Path(tmp)
@@ -340,6 +340,47 @@ with tempfile.TemporaryDirectory() as tmp:
     r = registro.executar(senha["id"], "conteudo")
     caso("RC5 campo ausente fica ausente", "id" not in r["recibo"])
     caso("RC6 campo sensivel so como hash", r["recibo"]["email"] != "pessoa@exemplo.com" and len(r["recibo"]["email"]) == 64)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    r = registro.executar(senha["id"], "conteudo")
+    relato = registro.registrar_escrita(senha["id"], "feito por fora")
+    caso("RC7 fora do registro nao queima a senha e o relato e aceito",
+         r["executada"] is False and relato is True)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {}, {"id": "opaco", "sha": "opaco"})
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC8 resposta sem campos declarados fica sem recibo",
+         r["estado"] == "executada sem recibo")
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    def _explode(acao, alvo, carga):
+        raise TimeoutError("detalhe com dado pessoal pessoa@exemplo.com")
+    registro.registrar_ferramenta("ferramenta_teste", _explode, {"id": "opaco"})
+    r = registro.executar(senha["id"], "conteudo")
+    livro = (Path(tmp) / "escritas.jsonl").read_text(encoding="utf-8")
+    caso("RC9 excecao vira elo falhou so com a classe",
+         r["estado"] == "falhou" and r["motivo"] == "TimeoutError" and "pessoa@exemplo.com" not in livro)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-3", "alvo": alvo}, {"id": "opaco"})
+    # O contrato vence entre a emissao e a execucao.
+    contratos = [json.loads(l) for l in (Path(tmp) / "contratos.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    vencido = dict(contratos[-1]); vencido["valido_ate"] = "2020-01-01T00:00:00+00:00"
+    registro._anexar(Path(tmp) / "contratos.jsonl", vencido)
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC10 contrato vencido recusa a execucao",
+         r["executada"] is False and r["motivo"] == "contrato vencido")
 
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
