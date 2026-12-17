@@ -1381,6 +1381,19 @@ def _caso_an():
     ok = r["estado"] == "OK"
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | AN18b mesma moeda sustenta")
+    # AN9: escape conhecido que nao escapa mais reprova o benchmark
+    import json as _json, os as _os, subprocess as _sp, tempfile as _tf
+    from pathlib import Path as _P
+    _raiz = _P(__file__).resolve().parent
+    with _tf.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as _fh:
+        _json.dump([{"id": "NSF-1", "motivo": "teste AN9", "pr_origem": 0}], _fh)
+        _lista = _fh.name
+    _env = dict(_os.environ, SENTINELA_ESCAPES_CONHECIDOS=_lista)
+    _r = _sp.run([_os.sys.executable, str(_raiz / "benchmark" / "benchmark.py")],
+                 capture_output=True, text=True, env=_env)
+    ok = _r.returncode != 0 and "NSF-1" in _r.stdout
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9 escape conhecido velho reprova o benchmark")
 
 
 _caso_an()
