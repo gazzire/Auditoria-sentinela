@@ -1371,6 +1371,16 @@ def _caso_an():
     ok = r["estado"] == "OK"
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | AN17c fim de segmento sustenta")
+    # AN18: moeda antes do valor tem que ser a mesma, inclusive a ausencia
+    for trecho in ("preco: US$ 100", "preco: 100"):
+        r = _auditar("O preco e R$ 100, com certeza", "100", "preco", trecho)
+        ok = r["estado"] != "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | AN18 moeda diferente nao sustenta ({trecho})")
+    r = _auditar("O preco e R$ 100, com certeza", "100", "preco", "preco: R$ 100")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN18b mesma moeda sustenta")
 
 
 _caso_an()
