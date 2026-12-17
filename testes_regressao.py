@@ -662,8 +662,6 @@ for i, (frase, esperado) in enumerate(ASPAS_R, 1):
     }, esperado)
 
 
-total = len(resultados)
-passaram = sum(resultados)
 caso("VALOR-SEM-EVIDENCIA 86 citando evidencia de 69", {
     "pergunta": "quantos faltam?",
     "rascunho": "Faltam 86 itens.",
@@ -672,6 +670,9 @@ caso("VALOR-SEM-EVIDENCIA 86 citando evidencia de 69", {
                     "trecho": "restam 69 itens no estoque"}],
     "agora": AGORA,
 }, "RETRY")
+
+total = len(resultados)
+passaram = sum(resultados)
 
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")
 
