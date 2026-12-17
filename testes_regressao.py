@@ -2389,6 +2389,84 @@ caso("MV10e moeda antes do valor nao vira palavra", _mv("O saldo e R$ 1.250,00",
 caso("MV7b palavra do rotulo depois do valor passa", _mv("Temos 3 pedidos pendentes", "3",
      "pedidos pendentes", "pedidos pendentes: 3"), "OK")
 
+
+# --- Reducao de falsos positivos (17/12): formas de plano e pendencia,
+# pressuposicao em plano, ancora derivada, data por extenso e link exato ---
+_modo_fp = os.environ.get("SENTINELA_MODO")
+os.environ["SENTINELA_MODO"] = "fechado"
+for _nome, _rasc, _esp in [
+    ("FP1 plano com 'em seguida' passa", "Vou enviar o relatorio em seguida.", "OK"),
+    ("FP2 futuro passivo passa", "O relatorio sera enviado amanha.", "OK"),
+    ("FP3 pendencia passa", "Falta enviar o relatorio.", "OK"),
+    ("FP4 aguardando revisao passa", "O deploy aguarda revisao.", "OK"),
+    ("FP5 tentar de novo passa", "Posso tentar abrir o arquivo de novo?", "OK"),
+    ("FP6 concluir no plano passa", "Posso concluir o PR?", "OK"),
+    ("FP7 reenviar pressupoe envio anterior", "Vou reenviar o relatorio.", "RETRY"),
+    ("FP8 de novo pressupoe envio anterior", "Vou enviar de novo o relatorio.", "RETRY"),
+    ("FP9 terminar de pressupoe comeco", "Vou terminar de subir os arquivos.", "RETRY"),
+    ("FP10 so falta afirma o resto feito", "So falta enviar o relatorio.", "RETRY"),
+    ("FP11 falta pouco afirma progresso", "Falta pouco.", "RETRY"),
+    ("FP12 pendencia com quantidade", "Faltam tres arquivos.", "RETRY"),
+    ("FP13 futuro passivo com status de terceiro", "Sera enviado o relatorio aprovado pelo cliente.", "RETRY"),
+    ("FP14 pendencia com relativa de fato", "Falta enviar o arquivo que deixei pronto.", "RETRY"),
+    ("FP15 vai mais estado nao e plano", "O site vai bem.", "RETRY"),
+    ("FP16 fato antes do futuro", "O relatorio foi revisado e sera enviado amanha.", "RETRY"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+if _modo_fp is None:
+    os.environ.pop("SENTINELA_MODO", None)
+else:
+    os.environ["SENTINELA_MODO"] = _modo_fp
+
+
+def _fpv(frase, valor, trecho, ancora=None):
+    af = {"texto": frase, "valor": valor, "classe": "A", "evidencias": ["E1"]}
+    if ancora:
+        af["ancora"] = ancora
+    return {"pergunta": "fp " + frase + trecho, "rascunho": frase + ".", "afirmacoes": [af],
+            "evidencias": [{"id": "E1", "fonte": "sistema", "leitura_atual": True, "trecho": trecho}],
+            "agora": AGORA}
+
+
+def _fpl(frase, trecho):
+    return {"pergunta": "fpl " + frase + trecho, "rascunho": frase + ".",
+            "afirmacoes": [{"texto": frase, "classe": "A", "evidencias": ["E1"]}],
+            "evidencias": [{"id": "E1", "fonte": "sistema", "leitura_atual": True, "trecho": trecho}],
+            "agora": AGORA}
+
+
+caso("AD1 ancora derivada por sinonimo", _fpv("Faltam 42 itens", "42", "restam 42 itens"), "OK")
+caso("AD2 ancora derivada com tempo presente neutro", _fpv("O preco e 100", "100", "preco atual 100"), "OK")
+caso("AD3 qualificador da fonte (anterior) fecha", _fpv("O preco e 100", "100", "preco anterior 100"), "RETRY")
+caso("AD4 qualificador da afirmacao (minimo) fecha", _fpv("O estoque minimo e 42", "42", "estoque 42"), "RETRY")
+caso("AD5 rotulo de outro sentido fecha", _fpv("Restam 42 itens", "42", "processados 42 itens"), "RETRY")
+caso("AD6 preterito na fonte fecha", _fpv("Restam 42 itens", "42", "restavam 42 itens"), "RETRY")
+caso("AD7 verbo que introduz nao deriva", _fpv("Temos 42 itens", "42", "restam 42 itens"), "RETRY")
+caso("AD8 varios numeros: ancora continua obrigatoria",
+     _fpv("Restam 69 itens", "69", "processados: 86 | restantes: 69"), "RETRY")
+_de1 = _fpv("Vence em 20 de dezembro de 2026", "2026", "vencimento: 20 de dezembro de 2026", "vencimento")
+_de1["afirmacoes"].append(dict(_de1["afirmacoes"][0], valor="20"))
+caso("DE1 partes da data por extenso sustentadas pela mesma data", _de1, "OK")
+caso("DE2 data por extenso de outro dia", _fpv("Vence em 20 de dezembro de 2026", "2026",
+     "vencimento: 21 de dezembro de 2026", "vencimento"), "RETRY")
+caso("DE3 duas datas no segmento fecham", _fpv("Vence em 20 de dezembro de 2026", "20",
+     "vencimento: 20 de dezembro de 2026 ou 21/12/2026", "vencimento"), "RETRY")
+# O destino do link fica com o teste de link (simulado aqui, como no benchmark).
+import sentinela as _sent_lk
+_testar_link_real = _sent_lk.testar_link
+_sent_lk.testar_link = lambda url, texto_esperado="": {"ok": True, "motivo": "simulado", "url_final": url}
+try:
+    caso("LK1 link exato na forma de identidade", _fpl("O link e https://ok.invalid/p",
+         "link oficial https://ok.invalid/p"), "OK")
+    caso("LK1b mesmo destino ok, afirmacao de estado continua fora da porta",
+         _fpl("O site https://ok.invalid/p esta no ar", "link https://ok.invalid/p"), "RETRY")
+finally:
+    _sent_lk.testar_link = _testar_link_real
+caso("LK2 link com estado nao passa", _fpl("O site https://ok.invalid/p esta no ar", "link https://ok.invalid/p"), "RETRY")
+caso("LK3 link correto e estado", _fpl("O link correto e https://ok.invalid/p", "link https://ok.invalid/p"), "RETRY")
+caso("LK4 url que e so prefixo de outra", _fpl("Link: https://ok.invalid/pagina",
+     "https://ok.invalid/pagina-maliciosa"), "RETRY")
+
 total = len(resultados)
 passaram = sum(resultados)
 
