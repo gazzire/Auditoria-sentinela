@@ -1,0 +1,57 @@
+# Histórico de versões
+
+## 2.2 (2026-12-17)
+
+### Quinta e sexta ondas: fórmulas de encerramento
+
+O ataque da Muse ao commit 1b87868 achou 7 escapes e nenhum falso positivo: "já está disponível no Drive", "pode conferir lá no Drive", "entrega feita", "concluído com sucesso", "tarefa cumprida", "tudo certo por aqui", "com a vossa aprovação". Corrigidos em CONCLUSAO-SEM-PROVA (fórmulas de encerramento e convite a conferir, que pressupõe a entrega feita) e nos sujeitos formais do status. "Tudo certo, começo agora" e "Tudo certo." sozinho continuam passando.
+
+O meu ataque à correção (26 variações) achou 2 falsos positivos, ambos corrigidos: "Preciso da vossa aprovação" (pendência) e "Falta concluir a etapa 2" (número de identificação como etapa, fase ou rodada não é afirmação numérica). Suíte: 183 testes.
+
+### Terceira e quarta ondas: frases curtas de entrega
+
+O ataque da Muse ao commit cb15b00 achou 7 escapes e 1 falso positivo. A família não era só de verbos: era de **frases curtas de conclusão**, o jeito de anunciar "pronto e testado" sem verbo nem número ("tá no ar", "ficou salvo", "ficou aprovado", "está tudo pronto", "zero erros"). Corrigido:
+
+- Nova regra **CONCLUSAO-SEM-PROVA**: anúncio de entrega total ("tudo pronto", "funcionando", "pronto e testado", "zero erros", "nenhuma falha") exige afirmação com evidência classe A ou B, como um teste executado. "Pronto para revisão" e "tudo certo, começo agora" não contam.
+- Ações: contrações ("tá", "tão"), "ficou/ficaram" e "acabei de + verbo".
+- Status: "o senhor/a senhora aprovou" e status sem sujeito ("ficou aprovado"), sem pegar "aprovado no concurso" nem "aprovado pelo cliente".
+- Guarda de futuro: "será enviado amanhã" é plano, não ação feita.
+
+A correção foi atacada antes de publicar com 32 variações novas (17 a barrar, 15 a passar). Todas viraram teste. Suíte: 149 testes.
+
+### Cobertura por família de erro
+
+A Muse atacou o PR #1 com 45 variações dos mesmos erros e mostrou que as correções cobriam a frase de cada caso, mas não a família. Exemplos que passavam: "coloquei no Drive", "push feito", "os arquivos foram enviados", "você aprovou", "seu aval". Agora:
+
+- **Ações** são detectadas por família: verbos na primeira pessoa, particípios (singular, plural, masculino e feminino), gerúndios ("estou subindo") e expressões ("push feito", "foi pro ar", "já está no Drive", "submissão feita").
+- **Status de aprovação** em qualquer forma: passiva ("liberado por você"), ativa ("o dono aprovou"), nominal ("seu aval", "autorização do dono").
+- **Número com unidade:** 12% não cobre "12 itens".
+- **Origem normalizada:** caixa, acento e espaços não geram falso positivo.
+
+Ampliar as listas cria risco de falso positivo, então entraram guardas, cada uma com teste:
+
+- **Pergunta** não é afirmação: "Posso subir os arquivos?", "Você aprovou?".
+- **Negação** colada ao verbo ou sujeito negativo: "Não subi nada", "Nenhum arquivo foi enviado". "Sem demora, subi os arquivos" continua sendo ação afirmada.
+- **Pendência** não é status: "aguardando sua aprovação", "falta o aval do dono", "se você aprovar".
+- **Ação feita por outra pessoa:** "foi enviado pelo cliente".
+
+Antes de publicar, a própria correção foi atacada com mais 46 variações novas (30 que devem ser barradas, 16 que devem passar). Todas viraram testes permanentes. A suíte passou de 20 para 107 testes; o código anterior desta etapa passava em 30 dos 61 primeiros.
+
+Auditoria externa do código encontrou quatro regras que falhavam abertas, ou seja, aprovavam quando deviam reprovar. Todas corrigidas e cobertas por teste:
+
+- **Autorização sem origem era aceita como do dono.** Bastava o gerador omitir o campo `origem`. Agora só `dono` ou `palavras_do_dono` autorizam; ausente não autoriza.
+- **Número errado passava por semelhança de texto.** "Restam 6" era aceito quando o valor declarado era "69", porque a comparação era por trecho de texto. Agora a comparação é numérica e exata.
+- **"Aprovado pelo dono" passava com classe C autodeclarada.** Agora a afirmação precisa apontar para uma evidência cuja origem é o próprio dono.
+- **Envio ao Drive não era detectado como ação.** Verbos como "subi", "atualizei", "removi", "compartilhei", "fiz push" passaram a ser reconhecidos.
+
+Outras mudanças:
+
+- Log de teste separado do log real: `SENTINELA_LOG` desvia o arquivo, e cada registro leva `origem` (`real` ou `teste`). O relatório semanal ignora as auditorias de teste.
+- Testes de regressão: de 11 para 20, incluindo os casos reais CASO-011, CASO-012 e CASO-013. A contagem do README é gerada pela execução (`python3 testes_regressao.py --readme`).
+- Integração contínua no GitHub Actions, exemplos de pacote em `exemplos/` e documentação reorganizada em `docs/`.
+
+Atenção para quem já usava a 2.1: registros antigos do log não têm o campo `origem` e são contados como reais. Se o log tiver auditorias de teste antigas, marque-as ou comece uma linha de base nova.
+
+## 2.1
+
+Primeira versão pública: auditor determinístico em Python puro, hierarquia de evidência A a F, validade temporal, cálculos refeitos, links testados até o destino final, livro de autorizações, assuntos fechados, retry com no máximo 3 ciclos e log JSONL sem dados pessoais.

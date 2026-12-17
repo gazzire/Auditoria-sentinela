@@ -1,0 +1,28 @@
+name: testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  regressao:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Testes de regressao (sem dependencias externas)
+        run: python testes_regressao.py
+      - name: Exemplos de uso
+        env:
+          SENTINELA_LOG: /tmp/exemplos.jsonl
+          SENTINELA_TESTE: "1"
+        run: |
+          python sentinela.py exemplos/pacote_aprovado.json
+          if python sentinela.py exemplos/pacote_reprovado.json; then
+            echo "o pacote reprovado deveria ter sido devolvido"; exit 1
+          fi
