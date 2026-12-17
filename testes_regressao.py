@@ -1356,6 +1356,21 @@ def _caso_an():
     ok = r["estado"] == "OK"
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | AN16b valor exato sustenta")
+    # AN17: multiplicador depois do numero nao some
+    for trecho in ("restantes: 10 mil", "restantes: 10k"):
+        r = _auditar("Restam 10 arquivos, com certeza", "10", "restantes", trecho)
+        ok = r["estado"] != "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | AN17 multiplicador nao sustenta ({trecho})")
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "restantes",
+                 "restantes: 69 arquivos")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN17b mesma unidade sustenta")
+    r = _auditar("Restam 10 arquivos, com certeza", "10", "restantes", "restantes: 10")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN17c fim de segmento sustenta")
 
 
 _caso_an()
