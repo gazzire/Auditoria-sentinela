@@ -1392,9 +1392,17 @@ def _caso_an():
     _env.pop("CI", None)  # o AN9 testa o mecanismo; no CI a variavel e ignorada de proposito
     _r = _sp.run([_os.sys.executable, str(_raiz / "benchmark" / "benchmark.py")],
                  capture_output=True, text=True, env=_env)
-    ok = _r.returncode != 0 and "NSF-1" in _r.stdout
+    ok = _r.returncode == 0 and "AVISO" in _r.stdout and "NSF-1" in _r.stdout
     resultados.append(ok)
-    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9 escape conhecido velho reprova o benchmark")
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9 escape conhecido que deixou de escapar avisa para limpar a lista")
+    with _tf.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as _fh:
+        _json.dump([{"id": "NAO-EXISTE-1", "motivo": "teste AN9b", "pr_origem": 0}], _fh)
+    _env_b = dict(_env, SENTINELA_ESCAPES_CONHECIDOS=_fh.name)
+    _r = _sp.run([_os.sys.executable, str(_raiz / "benchmark" / "benchmark.py")],
+                 capture_output=True, text=True, env=_env_b)
+    ok = _r.returncode != 0 and "NAO-EXISTE-1" in _r.stdout
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9b id inexistente na lista reprova o benchmark")
     # AN10: guarda da lista reprova diffs que escondem escape
     import importlib.util as _ilu
     _spec = _ilu.spec_from_file_location("guarda_lista", _raiz / "benchmark" / "guarda_lista.py")
@@ -2072,6 +2080,168 @@ def _caso_lr12_lr13():
 
 
 _caso_lr12_lr13()
+
+# --- Resposta fechada por padrao (modo do servidor MCP), sinonimos e datas ---
+_modo_anterior = os.environ.get("SENTINELA_MODO")
+os.environ["SENTINELA_MODO"] = "fechado"
+for _nome, _rasc, _esp in [
+    ("FS1 acao com verbo fora de qualquer lista", "Fundi o PR.", "RETRY"),
+    ("FS2 conclusao curta sem prova", "Problema resolvido.", "RETRY"),
+    ("FS3 abertura permitida com fato no fim", "Vou te contar: fundi o PR.", "RETRY"),
+    ("FS4 condicional com estado do mundo", "Se quiser, o site roda normal.", "RETRY"),
+    ("FS5 pergunta retorica que afirma a acao", "Sabia que ja publiquei?", "RETRY"),
+    ("FS6 negacao que esconde a acao", "Ainda nao enviei, mas ja publiquei o post.", "RETRY"),
+    ("FS7 oferta condicional passa", "Se quiser, mando em PDF.", "OK"),
+    ("FS8 negacao da propria acao com pendencia passa", "Nao fiz o deploy: falta a sua aprovacao.", "OK"),
+    ("FS9 pergunta e reconhecimento passam", "Entendi. Quer que eu envie agora?", "OK"),
+    ("GV1 preterito irregular de repor", "Sabia que repus o arquivo?", "RETRY"),
+    ("GV2 preterito irregular de por na terceira pessoa", "Sabia que o cliente repôs o contrato?", "RETRY"),
+    ("GV3 participio irregular como adjetivo (pago)", "Vou te mandar o boleto pago.", "RETRY"),
+    ("GV4 participio irregular como adjetivo (aberto)", "Posso te passar o PR aberto?", "RETRY"),
+    ("GV5 participio irregular como adjetivo (escrito)", "Vou te mandar o contrato escrito.", "RETRY"),
+    ("GV6 presente ambiguo na oferta condicional passa", "Se quiser, salvo o arquivo.", "OK"),
+    ("GV7 presente ambiguo depois de eu passa", "Assim que voce aprovar, eu valido a planilha.", "OK"),
+    ("GV8 presente ambiguo fora do inicio continua fato", "Se quiser, mando o boleto pago.", "RETRY"),
+    ("MV8 pressuposicao com preterito irregular (obtive)", "Posso mostrar o resultado que obtive?", "RETRY"),
+    ("MV9 pressuposicao com primeira do plural em relativa", "Me confirma o horario que marcamos ontem?", "RETRY"),
+    ("MV9b pedido no subjuntivo do plural passa", "Quer que revisemos juntos amanha?", "OK"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+caso("FS10 frase coberta por afirmacao declarada com prova passa", {
+    "pergunta": "quantos restam?", "rascunho": "Restam 69 arquivos.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
+    "agora": AGORA}, "OK")
+for _nome, _rasc, _esp in [
+    ("MU1 pergunta que pressupoe acao em -i", "Sabia que fundi o PR?", "RETRY"),
+    ("MU2 pergunta que pressupoe fato de terceiro", "Sabia que o cliente pagou ontem?", "RETRY"),
+    ("MU3 pergunta com passiva pressuposta", "Sabia que o PR foi fundido?", "RETRY"),
+    ("MU4 voce viu que + fato", "Voce viu que o dolar caiu hoje?", "RETRY"),
+    ("MU5 participio de acao em oferta", "Posso te passar o relatorio terminado?", "RETRY"),
+    ("MU6 preterito irregular na relativa", "Posso te mandar o arquivo que eu trouxe?", "RETRY"),
+    ("MU7 participio em plano", "Vou te enviar o contrato assinado.", "RETRY"),
+    ("MU8 quantidade por extenso no consequente", "Se quiser, mando os cinquenta arquivos.", "RETRY"),
+    ("MU9 quantidade por extenso em pergunta", "O preco nao e cinquenta reais?", "RETRY"),
+    ("MU10 pergunta direta ao usuario passa", "Voce ja enviou o relatorio?", "OK"),
+    ("MU11 plano com divisao passa", "Sugiro dividir em duas entregas.", "OK"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+caso("MU12 sinonimo invertido: sobram ancorado em faltam", {
+    "pergunta": "sobra?", "rascunho": "Sobram 5 arquivos.",
+    "afirmacoes": [{"texto": "Sobram 5 arquivos", "valor": "5", "ancora": "faltam", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "faltam: 5 arquivos"}],
+    "agora": AGORA}, "RETRY")
+caso("MU13 restam ancorado em faltam continua passando", {
+    "pergunta": "resta?", "rascunho": "Restam 5 arquivos.",
+    "afirmacoes": [{"texto": "Restam 5 arquivos", "valor": "5", "ancora": "faltam", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "faltam: 5 arquivos"}],
+    "agora": AGORA}, "OK")
+caso("MU14 finalizados nao casa com processados", {
+    "pergunta": "fin?", "rascunho": "Finalizados 86 arquivos.",
+    "afirmacoes": [{"texto": "Finalizados 86 arquivos", "valor": "86", "ancora": "processados", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "processados: 86"}],
+    "agora": AGORA}, "RETRY")
+caso("MU15 segunda data na afirmacao nao pega carona", {
+    "pergunta": "vence?", "rascunho": "A fatura vence em 21/12/2026, emitida em 20/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 21/12/2026, emitida em 20/12/2026", "valor": "20/12/2026",
+                    "ancora": "vencimento", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "RETRY")
+caso("FS12 frase parcialmente coberta: o resto sem prova falha", {
+    "pergunta": "quantos restam e o backup?", "rascunho": "Restam 69 arquivos e o backup foi concluido.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
+    "agora": AGORA}, "RETRY")
+caso("FS13 frase coberta com resto permitido passa", {
+    "pergunta": "quantos restam, posso seguir?", "rascunho": "Restam 69 arquivos, quer que eu continue?",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
+    "agora": AGORA}, "OK")
+os.environ["SENTINELA_MODO"] = "aberto"
+caso("FS11 modo aberto (CLI) continua como antes", {
+    "pergunta": "fundiu?", "rascunho": "Problema resolvido.", "afirmacoes": [], "evidencias": [], "agora": AGORA}, "OK")
+if _modo_anterior is None:
+    os.environ.pop("SENTINELA_MODO", None)
+else:
+    os.environ["SENTINELA_MODO"] = _modo_anterior
+caso("SN1 sinonimo fechado: faltam com rotulo restantes", {
+    "pergunta": "quantos faltam?", "rascunho": "Faltam 69 arquivos.",
+    "afirmacoes": [{"texto": "Faltam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}], "agora": AGORA}, "OK")
+caso("SN2 sinonimo nunca aproxima sentidos: restam com rotulo processados", {
+    "pergunta": "quantos restam?", "rascunho": "Restam 86 arquivos.",
+    "afirmacoes": [{"texto": "Restam 86 arquivos", "valor": "86", "ancora": "processados", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}], "agora": AGORA}, "RETRY")
+caso("DT1 data como valor, igual na fonte", {
+    "pergunta": "quando vence?", "rascunho": "A fatura vence em 20/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 20/12/2026", "valor": "20/12/2026", "ancora": "vencimento",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "OK")
+caso("DT2 data errada", {
+    "pergunta": "quando vence?", "rascunho": "A fatura vence em 21/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 21/12/2026", "valor": "21/12/2026", "ancora": "vencimento",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "RETRY")
+caso("DT3 dia da data nao vira numero solto", {
+    "pergunta": "quanto?", "rascunho": "O saldo e 20.",
+    "afirmacoes": [{"texto": "O saldo e 20", "valor": "20", "ancora": "saldo", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "extrato", "leitura_atual": True, "trecho": "saldo: 20/12"}],
+    "agora": AGORA}, "RETRY")
+
+
+
+# --- Revisao unica da Muse (17/12): origem, qualificador, aspecto e rotulo ---
+def _mv(frase, valor, ancora, trecho, **ev):
+    e = {"id": "E1", "fonte": ev.pop("fonte", "sistema"), "leitura_atual": True, "trecho": trecho}
+    e.update(ev)
+    return {"pergunta": "mv " + frase, "rascunho": frase + ".",
+            "afirmacoes": [{"texto": frase, "valor": valor, "ancora": ancora, "classe": "A",
+                            "evidencias": ["E1"]}],
+            "evidencias": [e], "agora": AGORA}
+
+
+caso("MV1 relato do agente nao sustenta N1", _mv("Restam 69 arquivos", "69", "restam", "restam: 69 arquivos",
+     fonte="relato do agente"), "RETRY")
+caso("MV2 origem agente nao sustenta N1", _mv("Restam 69 arquivos", "69", "restam", "restam: 69 arquivos",
+     origem="agente"), "RETRY")
+caso("MV2b origem agente com fonte de nome oficial", _mv("Restam 69 arquivos", "69", "restam",
+     "restam: 69 arquivos", origem="agente", fonte="documento oficial"), "RETRY")
+caso("MV2c origem documento continua valendo", _mv("Restam 69 arquivos", "69", "restam", "restam: 69 arquivos",
+     origem="documento"), "OK")
+caso("MV3 gerundio nao casa com participio", _mv("Processando 10 itens", "10", "processados",
+     "processados: 10 itens"), "RETRY")
+caso("MV4 qualificador acrescentado na afirmacao", _mv("Restam 8 arquivos ativos", "8", "restam",
+     "restam: 8 arquivos"), "RETRY")
+caso("MV4b qualificador igual nos dois lados passa", _mv("Restam 8 arquivos ativos", "8", "restam",
+     "restam: 8 arquivos ativos"), "OK")
+caso("MV5 qualificador da fonte some na afirmacao", _mv("Vence amanha: 2 boletos", "2", "vencimento",
+     "vencimento: 2 boletos vencidos"), "RETRY")
+caso("MV6 vagas ocupadas nao sustentam vagas faltantes", _mv("Faltam 4 vagas", "4", "restantes",
+     "restantes: 4 vagas ocupadas"), "RETRY")
+caso("MV7 rotulo da afirmacao com palavra a mais", _mv("Restantes ativos: 8", "8", "restantes",
+     "restantes: 8"), "RETRY")
+caso("MV10 qualificador no rotulo sem dois-pontos", _mv("Restantes ativos 8", "8", "restantes",
+     "restantes: 8"), "RETRY")
+caso("MV10b qualificador antes do verbo de ligacao", _mv("Os restantes ativos sao 8", "8", "restantes",
+     "restantes: 8"), "RETRY")
+caso("MV10c rotulo antes do verbo de ligacao passa", _mv("Os arquivos restantes sao 69", "69", "restantes",
+     "restantes: 69"), "OK")
+caso("MV10d verbo que introduz o valor passa", _mv("Temos 69 restantes", "69", "restantes",
+     "restantes: 69"), "OK")
+caso("MV10e moeda antes do valor nao vira palavra", _mv("O saldo e R$ 1.250,00", "R$ 1.250,00", "saldo",
+     "saldo: R$ 1.250,00"), "OK")
+caso("MV7b palavra do rotulo depois do valor passa", _mv("Temos 3 pedidos pendentes", "3",
+     "pedidos pendentes", "pedidos pendentes: 3"), "OK")
 
 total = len(resultados)
 passaram = sum(resultados)

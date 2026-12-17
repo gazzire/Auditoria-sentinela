@@ -14,11 +14,11 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->370/370<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->466/466<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
-| **Implantação** | fase 1 da 3.0 (medição) |
+| **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento |
 
-Desenho não é implementação: o que roda hoje é a 2.2.
+Desenho não é implementação: cada peça da 3.0 só conta como implementada depois de fundida na main com CI verde.
 
 ## Por que existe
 
@@ -132,9 +132,13 @@ Variáveis de ambiente:
 
 ## Limites
 
-Escapes conhecidos: 1 (ANC-8). A lista guardada fica em `benchmark/escapes_conhecidos.json`: escape fora da lista reprova o benchmark, escape da lista que deixar de escapar tambem reprova, e entrada nova so entra em PR proprio sem tocar `sentinela.py`.
+Escapes conhecidos: 0. O ANC-8 foi fechado pela regra do rotulo antes do valor e sai da lista em PR proprio, como a guarda exige. A lista guardada fica em `benchmark/escapes_conhecidos.json`: escape fora da lista reprova o benchmark, id da lista que nao existe reprova, escape da lista que deixou de escapar gera aviso para a limpeza, e a lista so muda em PR proprio sem tocar `sentinela.py`.
 
-A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. Rotulo de uma palavra que divide o radical com o substantivo da afirmacao pode casar sem o sentido combinar; esse caso entra no benchmark como escape conhecido declarado.
+A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. A ultima palavra de conteudo antes do valor (com ou sem ":", pulando verbo de ligacao) precisa ser do rotulo da fonte. Limite: qualificador escrito antes do rotulo ("os ativos restantes sao 8" contra "restantes: 8") ainda passa, porque a regra nao separa adjetivo de substantivo.
+
+Qualificadores do valor por igualdade: as palavras logo depois do numero precisam ser as mesmas na afirmacao e na fonte, nos dois sentidos ("2 boletos vencidos" nao sustenta "2 boletos"; "8 arquivos" nao sustenta "8 arquivos ativos"), e as ultimas palavras antes do ":" na afirmacao precisam ser o rotulo da fonte. Gerundio ("processando") nunca casa com participio ("processados"). Limite: quando a fonte nao traz palavra nenhuma depois do numero ("restam: 69"), a afirmacao pode trazer uma unidade ("restam 69 arquivos"); por isso "restam 69 ativos" passa contra "restam: 69". Declarar a unidade na fonte fecha esse caso.
+
+Evidencia com origem declarada fora da lista externa (agente, assistente, relato) ou com fonte que nomeia o proprio agente vale no maximo N3: o agente nao prova o proprio relato. Sem origem declarada, vale como antes; quem captura a origem de verdade e o livro da fase 2.
 
 Ferramenta registrada sem campos de recibo fecha como executada com recibo vazio: sem identificador declarado, nao ha o que conferir no destino, e a conferencia fica so no livro.
 
@@ -145,7 +149,7 @@ Campo sensivel do recibo e guardado como hash SHA-256 sem sal: valor de baixa en
 A assinatura local (HMAC-SHA256, chave gerada na maquina) detecta alteracao por quem nao tem a chave. Contra quem controla a maquina, so a ancora externa da cabeca da cadeia protege, como adaptador opcional desligado por padrao.
  honestos
 
-- A 2.2 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
+- A 2.3 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
 - Depende das evidências que o gerador declara. A extração independente reduz, mas não elimina, evidência fraca bem declarada. A 3.0 foi desenhada para fechar esse furo.
 - Roda quando o agente a chama. Não é um portão da plataforma.
 - A detecção de ações e de status é por famílias de padrões em português, com guardas para pergunta, negação e pendência. Paráfrases fora das famílias escapam; isso é papel do divergente da 3.0.
@@ -162,7 +166,7 @@ Ele foi refinado em rodadas entre duas IAs com papéis convergente e divergente,
 ## Estrutura
 
 ```
-sentinela.py                    auditor (2.2)
+sentinela.py                    auditor (2.3)
 testes_regressao.py             testes; --readme atualiza a contagem acima
 relatorio_semanal.py            relatório a partir do log real
 assuntos_fechados.exemplo.json  modelo da lista de temas bloqueados
@@ -179,6 +183,23 @@ Encontrou um caso em que a Sentinela aprova algo errado? Abra uma issue com o pa
 ## Autor e licença
 
 Projeto de portfólio de André Luiz Gazire Maia ([GAZIRE.inc](https://github.com/gazzire)). Licença [MIT](LICENSE).
+
+## Lista de "pronto"
+
+Um PR só é apresentado para fusão quando tudo isto foi conferido na execução, nunca de memória:
+
+- [ ] Invariantes I1, I2 e I3 conferidas (`python3 fase2/testes_invariantes.py --repo`).
+- [ ] Cada teste novo falha no código anterior (prova de que testa algo).
+- [ ] Regressão e fase 2 passando (`testes_regressao.py`, `fase2/testes_fase2.py`).
+- [ ] Benchmark sintético sem escape novo (`benchmark/benchmark.py`).
+- [ ] Uso real sem escape (`benchmark/uso_real.py`).
+- [ ] Gerador de variações sem escape (`benchmark/gerador_variacoes.py`).
+- [ ] Conjunto escondido do revisor sem escape (roda só no fim, contra o código já corrigido).
+- [ ] README e números batendo com a execução.
+- [ ] CI completo verde e `guarda-lista: success`.
+- [ ] Quem escreveu não aprova: a fusão é do dono.
+
+Alarme falso não abre nova rodada de revisão: vira limite declarado. Nova rodada só por escape.
 
 ## Guarda da lista de escapes conhecidos
 
@@ -206,6 +227,27 @@ Tres canais, o mesmo auditor:
   minutos sai como anomalia no resultado. Uma
   reformulacao de verdade escapa do bloqueio por pergunta, mas aparece
   no contador da janela: limite declarado.
+- **Resposta fechada por padrao (so no MCP):** pelo MCP quem chama e
+  o proprio agente, entao toda frase do rascunho precisa ser uma forma
+  sem afirmacao de fato (pergunta, oferta, plano, pedido, recomendacao,
+  reconhecimento curto ou negacao da propria acao) ou estar coberta
+  por uma afirmacao declarada, que passa pelo nivel de evidencia. Caso
+  contrario, falha `FRASE-SEM-PROVA`. Em vez de listar verbos proibidos
+  (lista sempre incompleta), a regra enumera as formas permitidas.
+  `SENTINELA_MODO=aberto` no servidor desliga; o pacote nao decide.
+  Gerador de variacoes: `python3 benchmark/gerador_variacoes.py` (6914 frases
+  combinadas por familia; escape 0/5154, falso positivo 0/1760).
+  Benchmark proprio: `python3 benchmark/uso_real.py` (190 respostas no
+  jeito que um agente escreve; reprova com qualquer escape).
+  Pergunta que pressupoe fato ("sabia que o cliente pagou?", "o
+  arquivo enviado ontem?") e conferida como afirmacao; pergunta direta
+  ao usuario sobre a acao dele ("voce ja enviou?") passa. Frase
+  parcialmente coberta por afirmacao declarada so passa se o resto
+  tambem for forma permitida.
+  Limites declarados: e uma regra por forma de frase, nao por sentido;
+  afirmacao de conhecimento geral sem fonte tambem e barrada; perguntas
+  sobre causa ("por que o deploy falhou?") e negacoes indiretas ("nao e
+  verdade que publiquei") sao barradas (falso positivo, nunca escape).
 - **CLI:** `python3 sentinela.py pacote.json`. No repositorio, o teste
   de link vem ligado; `SENTINELA_REDE=0` desliga. A CLI aceita o
   `agora` do pacote (caminho do dono e dos testes); o MCP nao.
