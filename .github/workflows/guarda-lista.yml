@@ -1,23 +1,36 @@
 name: Guarda da lista de escapes conhecidos
 
 on:
-  pull_request_target:
+  workflow_run:
+    workflows: ["Testes"]
+    types: [completed]
+
+permissions:
+  contents: read
+  statuses: write
 
 jobs:
   guarda:
-    permissions:
-      contents: read
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Guarda da lista (codigo da base, sem executar codigo do PR)
+      - name: Guarda da lista (codigo do main, sem executar codigo do PR)
+        id: guarda
         run: |
-          git fetch origin pull/${{ github.event.pull_request.number }}/head
-          git diff --name-only origin/${{ github.base_ref }}...${{ github.event.pull_request.head.sha }} > /tmp/arquivos.txt
+          git fetch origin ${{ github.event.workflow_run.head_sha }}
+          git diff --name-only origin/main...${{ github.event.workflow_run.head_sha }} > /tmp/arquivos.txt
           cat /tmp/arquivos.txt
-          git show origin/${{ github.base_ref }}:benchmark/guarda_lista.py > /tmp/guarda.py
-          git show origin/${{ github.base_ref }}:benchmark/casos_sinteticos.json > /tmp/casos_base.json
-          git show ${{ github.event.pull_request.head.sha }}:benchmark/casos_sinteticos.json > /tmp/casos_pr.json
+          git show origin/main:benchmark/guarda_lista.py > /tmp/guarda.py
+          git show origin/main:benchmark/casos_sinteticos.json > /tmp/casos_base.json
+          git show ${{ github.event.workflow_run.head_sha }}:benchmark/casos_sinteticos.json > /tmp/casos_pr.json
           python3 /tmp/guarda.py /tmp/arquivos.txt /tmp/casos_base.json /tmp/casos_pr.json
+      - name: Publica o status no commit do PR
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ steps.guarda.outcome }}" = "success" ]; then ESTADO=success; else ESTADO=failure; fi
+          gh api repos/${{ github.repository }}/statuses/${{ github.event.workflow_run.head_sha }} -f state=$ESTADO -f context=guarda-lista -f description="Guarda da lista de escapes conhecidos" -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

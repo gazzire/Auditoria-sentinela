@@ -179,3 +179,32 @@ Encontrou um caso em que a Sentinela aprova algo errado? Abra uma issue com o pa
 ## Autor e licença
 
 Projeto de portfólio de André Luiz Gazire Maia ([GAZIRE.inc](https://github.com/gazzire)). Licença [MIT](LICENSE).
+
+## Distribuicao
+
+Tres canais, o mesmo auditor:
+
+- **MCP (principal):** `python3 mcp/servidor.py` sobe um servidor MCP em
+  Python puro sobre stdio, sem SDK. Ferramentas: `auditar` e `versao`.
+  Diferencas para a CLI: o teste de link vem **desligado**
+  (`SENTINELA_REDE=1` liga; desligado, o link fica nao verificado e
+  nunca sustenta OK) e a tentativa nao vem do pacote, o servidor conta
+  no log as auditorias da mesma pergunta normalizada numa janela de 24
+  horas (`SENTINELA_JANELA_HORAS`). Todo resultado leva o
+  `auditoria_id`, as reprovacoes anteriores da pergunta e as
+  reprovacoes da janela. Da quarta tentativa em diante, BLOQUEADO. O
+  relogio e do servidor: o `agora` do pacote e sobrescrito e fica
+  registrado so como `agora_declarado`; divergencia maior que 5
+  minutos sai como anomalia no resultado. Uma
+  reformulacao de verdade escapa do bloqueio por pergunta, mas aparece
+  no contador da janela: limite declarado.
+- **CLI:** `python3 sentinela.py pacote.json`. No repositorio, o teste
+  de link vem ligado; `SENTINELA_REDE=0` desliga. A CLI aceita o
+  `agora` do pacote (caminho do dono e dos testes); o MCP nao.
+- **Adaptadores:** exemplos em `adaptadores/`, desligados por padrao.
+  Nada e instalado automaticamente.
+
+Instalacao opcional pelo `pyproject.toml` (`pip install .`), sem
+dependencias: comandos `sentinela` e `sentinela-mcp`. Instalado, o log
+padrao vai para `~/.sentinela/auditorias.jsonl`; no repositorio, fica
+ao lado do codigo. `SENTINELA_LOG` manda nos dois casos.

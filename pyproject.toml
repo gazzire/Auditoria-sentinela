@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auditoria-sentinela"
+version = "2.3.0"
+description = "Auditor deterministico de respostas de IA: confere fatos, numeros, links e acoes contra evidencias antes da entrega."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+sentinela = "sentinela:main"
+sentinela-mcp = "mcp.servidor:main"
+
+[tool.setuptools]
+py-modules = ["sentinela"]
+packages = ["fase2", "mcp"]
