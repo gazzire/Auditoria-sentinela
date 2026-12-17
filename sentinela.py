@@ -1333,10 +1333,13 @@ def auditar(pacote: dict) -> dict:
                         reparo = _reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos)
                         if reparo is None and len(valores_ev) == 1:
                             ancora_af = str(af.get("ancora", "")).strip()
-                            if not ancora_af or norm(ancora_af) in norm(textos):
+                            # Sem ancora declarada e presente na evidencia,
+                            # nenhuma sugestao de valor: o numero unico
+                            # pode ter outro rotulo e outro sentido.
+                            if ancora_af and norm(ancora_af) in norm(textos):
                                 (num, _pct), = valores_ev
                                 reparo = _reparo_divergencia(
-                                    ancora_af or "fonte", f"{num:g}", valor_bruto)
+                                    ancora_af, f"{num:g}", valor_bruto)
                         falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
                               f"valor {valor_bruto} nao aparece no texto da evidencia citada",
                               "corrigir o valor para o da fonte ou citar a evidencia certa",
