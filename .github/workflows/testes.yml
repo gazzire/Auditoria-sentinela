@@ -5,14 +5,21 @@ on:
 jobs:
   testes:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Suite principal
         run: python3 testes_regressao.py
+      - name: Exemplos (pacote aprovado e reprovado)
+        run: |
+          python3 sentinela.py exemplos/pacote_aprovado.json | grep -q "RESULTADO: OK"
+          python3 sentinela.py exemplos/pacote_reprovado.json | grep -q "RESULTADO: RETRY"
       - name: Fase 2, entrega 1
         run: python3 fase2/testes_fase2.py
-      - name: Invariantes do ESCOPO (I1, I2, I3) e CASO-015
-        run: python3 fase2/testes_invariantes.py fase2/registro.py fase2/testes_fase2.py fase2/README-FASE2.md fase2/adaptadores/__init__.py fase2/adaptadores/github.py fase2/reconciliacao/reconciliacao-github.yml
+      - name: Invariantes do ESCOPO (I1, I2, I3) e CASO-015, repositorio inteiro
+        run: python3 fase2/testes_invariantes.py --repo
