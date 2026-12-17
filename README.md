@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->337/337<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->370/370<!--/testes--> aprovados (contagem gerada pela execução) |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | fase 1 da 3.0 (medição) |
 
@@ -131,6 +131,8 @@ Variáveis de ambiente:
 - `SENTINELA_TESTE=1`: marca as auditorias como teste.
 
 ## Limites
+
+A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. Rotulo de uma palavra que divide o radical com o substantivo da afirmacao pode casar sem o sentido combinar; esse caso entra no benchmark como escape conhecido declarado.
 
 Ferramenta registrada sem campos de recibo fecha como executada com recibo vazio: sem identificador declarado, nao ha o que conferir no destino, e a conferencia fica so no livro.
 
