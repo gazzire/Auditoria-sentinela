@@ -13,6 +13,7 @@ Uso:
 """
 
 import ast
+import hashlib
 import json
 import operator
 import os
@@ -28,7 +29,14 @@ VERSAO = "SENTINELA-2.3"
 BASE = Path(__file__).resolve().parent
 # O log pode ser desviado por variavel de ambiente (os testes usam isso para
 # nao contaminar a linha de base com auditorias de teste).
-LOG = Path(os.environ.get("SENTINELA_LOG") or (BASE / "auditorias.jsonl"))
+def log_padrao(base: Path) -> Path:
+    """Instalado (site-packages), o log vai para o diretorio do usuario."""
+    if "site-packages" in base.parts:
+        return Path.home() / ".sentinela" / "auditorias.jsonl"
+    return base / "auditorias.jsonl"
+
+
+LOG = Path(os.environ.get("SENTINELA_LOG") or log_padrao(BASE))
 ASSUNTOS = BASE / "assuntos_fechados.json"
 LINK_CACHE = BASE / "links_cache.json"
 
@@ -317,6 +325,10 @@ def precisa_auditoria(extracao: dict, rascunho: str) -> bool:
 
 def testar_link(url: str, texto_esperado: str = "") -> dict:
     """Segue redirecionamentos, identifica o destino final e confere o conteudo."""
+    if os.environ.get("SENTINELA_REDE") == "0":
+        # Rede desligada (padrao no MCP): o link fica nao verificado, nunca OK.
+        return {"url": url, "ok": False, "destino_final": "", "status": None,
+                "motivo": "rede desligada (SENTINELA_REDE=0): link nao verificado"}
     cache = {}
     if LINK_CACHE.exists():
         try:
@@ -1798,9 +1810,21 @@ def auditar(pacote: dict) -> dict:
     return _resultado("OK", falhas, tentativa, agora, pacote, alvos_livro=alvos_livro)
 
 
+def chave_pergunta(pergunta: str) -> str:
+    """Hash da pergunta normalizada: sem acento, minusculas, pontuacao e
+    espacos colapsados. Reformulacoes com pontuacao diferente caem na
+    mesma chave."""
+    texto = re.sub(r"[^a-z0-9 ]+", " ", norm(pergunta or ""))
+    texto = re.sub(r"\s+", " ", texto).strip()
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
+
+
 def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_bloqueio="", alvos_livro=None):
     registro = {
         "auditoria_id": f"SENT-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')}",
+        # Chave da pergunta normalizada (hash, sem o texto): o MCP conta
+        # tentativas por ela no log, numa janela de tempo.
+        "chave": chave_pergunta(pacote.get("pergunta", "")),
         "versao": VERSAO,
         "data_hora": agora,
         "resultado": estado,
@@ -1817,6 +1841,7 @@ def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_
         "origem": "teste" if pacote.get("teste") or os.environ.get("SENTINELA_TESTE") else "real",
     }
     try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)
         with LOG.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(registro, ensure_ascii=False) + "\n")
     except Exception:
