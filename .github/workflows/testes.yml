@@ -1,11 +1,9 @@
-name: testes
-
+name: Testes
 on:
   push:
   pull_request:
-
 jobs:
-  regressao:
+  testes:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -15,14 +13,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Testes de regressao (sem dependencias externas)
-        run: python testes_regressao.py
-      - name: Exemplos de uso
-        env:
-          SENTINELA_LOG: /tmp/exemplos.jsonl
-          SENTINELA_TESTE: "1"
+      - name: Suite principal
+        run: python3 testes_regressao.py
+      - name: Exemplos (pacote aprovado e reprovado)
         run: |
-          python sentinela.py exemplos/pacote_aprovado.json
-          if python sentinela.py exemplos/pacote_reprovado.json; then
-            echo "o pacote reprovado deveria ter sido devolvido"; exit 1
-          fi
+          python3 sentinela.py exemplos/pacote_aprovado.json | grep -q "RESULTADO: OK"
+          python3 sentinela.py exemplos/pacote_reprovado.json | grep -q "RESULTADO: RETRY"
+      - name: Fase 2, entrega 1
+        run: python3 fase2/testes_fase2.py
+      - name: Invariantes do ESCOPO (I1, I2, I3) e CASO-015, repositorio inteiro
+        run: python3 fase2/testes_invariantes.py --repo

@@ -1,0 +1,59 @@
+name: Reconciliacao Sentinela (GitHub)
+# Roda nos servidores do GitHub, fora do agente. Compara commits e fusoes
+# do repositorio com as senhas ancoradas (arquivo senhas-ancoradas.jsonl
+# na branch ancoras, com horario do servidor). Escrita sem par
+# vira registro no resumo.
+on:
+  schedule:
+    - cron: "15 11 * * 1"  # segundas 08:15 America/Sao_Paulo
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reconciliar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Comparar escritas com senhas ancoradas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - << 'PYEOF'
+          import json, subprocess, datetime
+          # Senhas ancoradas: so hash e horario, sem metadados
+          try:
+              senhas = [json.loads(l) for l in open("senhas-ancoradas.jsonl") if l.strip()]
+          except FileNotFoundError:
+              senhas = []
+          disponiveis = list(senhas)
+          log = subprocess.check_output(
+              ["git", "log", "--since=8 days ago", "--pretty=format:%H|%cI|%s"], text=True)
+          sem_senha = []
+          for linha in log.splitlines():
+              sha, data, assunto = linha.split("|", 2)
+              if assunto.startswith("ancora:"):
+                  continue
+              # Pareamento 1 para 1 dentro da janela de 24h
+              par = None
+              for s in disponiveis:
+                  emitida = datetime.datetime.fromisoformat(s["emitida_em"].replace("Z", "+00:00"))
+                  quando = datetime.datetime.fromisoformat(data.replace("Z", "+00:00"))
+                  if emitida <= quando <= emitida + datetime.timedelta(hours=24):
+                      par = s
+                      break
+              if par is None:
+                  sem_senha.append({"sha": sha[:7], "data": data, "assunto": assunto})
+              else:
+                  disponiveis.remove(par)
+          resumo = {"reconciliado_em": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "escritas_sem_senha": sem_senha, "total_senhas_ancoradas": len(senhas)}
+          print(json.dumps(resumo, ensure_ascii=False, indent=2))
+          with open("reconciliacao-github.json", "w") as f:
+              json.dump(resumo, f, ensure_ascii=False, indent=2)
+          PYEOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reconciliacao-github
+          path: reconciliacao-github.json
