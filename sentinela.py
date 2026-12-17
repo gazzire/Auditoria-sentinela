@@ -425,6 +425,11 @@ def _unidades_relatorio(texto: str) -> list:
                 bloco.append(linhas[i])
                 i += 1
             unidades.append(("\n".join(bloco), False, ""))
+        elif ('"' in linha or "\u201c" in linha) and (PADRAO_ESPERADO.search(norm(linha)) or PADRAO_OBTIDO.search(norm(linha))):
+            # Linha de relatorio com citacao e veredito: unidade inteira,
+            # para a enumeracao de citacoes nao se partir pela pontuacao
+            unidades.append((linha, False, ""))
+            i += 1
         else:
             frases = [f for f in re.split(r'(?<=[.!?])\s+|(?<=[.!?]["\u201d\'])\s+', linha) if f.strip()]
             j = 0
@@ -476,9 +481,11 @@ def _hipotese_governa(prefixo_n: str) -> bool:
     if any(m in janela for m in MARCADORES_HIPOTESE):
         return True
     janela6 = " ".join(palavras_antes[-6:])
-    if re.search(r"\b(?:se|caso)\b", janela6) and re.search(
-            r"\b(?:escrevesse|dissesse|respondesse|afirmasse|anunciasse|fosse)\b", janela6):
-        return True
+    if re.search(r"\b(?:se|caso)\b", janela6):
+        if re.search(r"\b(?:escrevesse|dissesse|respondesse|afirmasse|anunciasse)\b", janela6):
+            return True
+        if re.search(r"\b(?:a frase|a resposta|o texto|a mensagem|a citacao)\b[^.]{0,20}\b(?:fosse|estivesse)\b", janela6):
+            return True
     return False
 
 
@@ -490,7 +497,32 @@ def _contido_sem_negacao(trecho_n: str, evidencia_n: str) -> bool:
     return not any(w in ("nao", "nunca", "sem", "nem", "jamais") for w in antes)
 
 
-def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str,
+
+def _veredito_apos_citacao(sufixo_bruto: str) -> bool:
+    """Veredito de teste depois da citacao, na mesma linha ou na linha
+    seguinte. Citacoes de uma enumeracao ("X." e "Y." + veredito) sao
+    cobertas: entre a citacao e o veredito so pode haver outras citacoes,
+    conectores e pontuacao, nunca uma frase nova."""
+    # Janela: ate o fim da linha seguinte ao fechamento das aspas
+    linhas = sufixo_bruto.splitlines()
+    janela = linhas[0] if linhas else ""
+    if len(linhas) > 1:
+        janela = janela + "\n" + linhas[1]
+    janela_n = norm(janela)
+    m_esp = PADRAO_ESPERADO.search(janela_n)
+    m_obt = PADRAO_OBTIDO.search(janela_n)
+    if not (m_esp and m_obt):
+        return False
+    inicio_veredito = min(m_esp.start(), m_obt.start())
+    entre = janela[:inicio_veredito]
+    # Remove outras citacoes e conectores; se sobrar frase, nao cobre
+    entre_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d', " ", entre)
+    palavras = _palavras(norm(entre_sem_aspas))
+    conectores = {"e", "nas", "duas", "dois", "em", "todas", "todos", "ambas", "ambos"}
+    return all(w in conectores for w in palavras)
+
+
+def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str, sufixo_bruto: str,
                    eh_tabela: bool, cabecalho_n: str, evidencias_n: list) -> bool:
     trecho_n = norm(trecho)
     if not trecho_n:
@@ -504,14 +536,12 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str,
     # sem negacao colada antes do trecho na evidencia)
     if len(_palavras(trecho_n)) >= 3 and any(_contido_sem_negacao(trecho_n, ev) for ev in evidencias_n):
         return True
-    # Caso 2: veredito de teste
-    if _veredito_teste_completo(unidade_n):
+    # Caso 2: veredito de teste ligado a citacao (depois dela, perto)
+    if _veredito_apos_citacao(sufixo_bruto):
         return True
     if eh_tabela:
         tokens = re.findall(r"\b" + TOKENS_RESULTADO + r"\b", unidade_n)
         if len(tokens) >= 2:
-            return True
-        if "esperado" in cabecalho_n and "obtido" in cabecalho_n and tokens:
             return True
     if _veredito_colado(prefixo_n, sufixo_n):
         return True
@@ -541,7 +571,7 @@ def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
             # Outras citacoes no sufixo nao afastam o veredito ("X" e "Y" escaparam)
             sufixo_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d', " ", unidade[m.end():])
             sufixo_n = norm(sufixo_sem_aspas)
-            if _citacao_imune(trecho, unidade_n, prefixo_n, sufixo_n, eh_tabela, cabecalho_n, evidencias_n):
+            if _citacao_imune(trecho, unidade_n, prefixo_n, sufixo_n, unidade[m.end():], eh_tabela, cabecalho_n, evidencias_n):
                 nova = nova.replace(m.group(0), " ", 1)
         if nova != unidade:
             resultado = resultado.replace(unidade, nova, 1)

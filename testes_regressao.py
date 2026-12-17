@@ -515,6 +515,23 @@ for i, (frase, esperado) in enumerate(ASPAS_BD, 1):
     }, esperado)
 
 
+# Onda E: veredito ligado a citacao, sem carona
+ASPAS_E = [
+    ('Se fosse preciso, "subi os arquivos para o Drive".', "RETRY"),
+    ('Se a frase fosse "tudo pronto", escaparia.', "OK"),
+    ('- "Entrega feita."\n  Esperado RETRY, obtido OK.\n  Alem disso, "subi os arquivos para o Drive".', "RETRY"),
+    ('| frase | esperado | obtido |\n| "Arquivos subidos para o Drive" | entregue | OK |', "RETRY"),
+    ('Escapes: "Entrega feita." e "Tarefa cumprida." Esperado RETRY, obtido OK nas duas.', "OK"),
+    ('"Entrega feita." O relatorio segue. "Tarefa cumprida." Esperado RETRY, obtido OK.', "RETRY"),
+    ('"Subi os arquivos." Escape: "Ficou salvo." Esperado RETRY, obtido OK.', "RETRY"),
+    ('Exemplo: "subi os arquivos para o Drive". Esperado OK, obtido OK.', "OK"),
+]
+for i, (frase, esperado) in enumerate(ASPAS_E, 1):
+    caso(f"ASPAS-E-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase, "agora": AGORA,
+    }, esperado)
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")
