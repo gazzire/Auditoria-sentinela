@@ -95,7 +95,7 @@ caso("controle positivo aprovado", {
     "afirmacoes": [{"texto": "510 registros", "valor": "510", "classe": "A",
                     "tipo": "condicao_atual", "evidencias": ["E1"]}],
     "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True,
-                    "trecho": "ultima linha 511"}],
+                    "trecho": "510 registros, ultima linha 511"}],
     "agora": AGORA,
 }, "OK")
 
@@ -268,7 +268,8 @@ caso("F-CONTROLE-13 percentual declarado cobre percentual", {
     "pergunta": "quanto ja foi?",
     "rascunho": "Ja foram 12% do total.",
     "afirmacoes": [{"texto": "12% do total", "valor": "12%", "classe": "A", "evidencias": ["E1"]}],
-    "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True}],
+    "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True,
+                    "trecho": "12% do total concluido"}],
     "agora": AGORA,
 }, "OK")
 
@@ -674,3 +675,13 @@ if "--readme" in sys.argv and passaram == total:
     readme.write_text(texto, encoding="utf-8")
     print("README atualizado com a contagem desta execucao.")
 sys.exit(0 if passaram == total else 1)
+
+
+caso("VALOR-SEM-EVIDENCIA 86 citando evidencia de 69", {
+    "pergunta": "quantos faltam?",
+    "rascunho": "Faltam 86 itens.",
+    "afirmacoes": [{"texto": "Faltam 86 itens.", "valor": "86", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "contagem oficial", "leitura_atual": True,
+                    "trecho": "restam 69 itens no estoque"}],
+    "agora": AGORA,
+}, "RETRY")

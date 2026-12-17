@@ -677,6 +677,18 @@ def auditar(pacote: dict) -> dict:
                 falha("MATRIZ-EVIDENCIA", af.get("texto", ""),
                       f"evidencia {eid} nao existe no pacote",
                       "corrigir a referencia ou consultar a fonte", eid)
+        # O valor declarado precisa estar no texto da evidencia citada:
+        # declarar 86 citando uma evidencia que diz 69 nao sustenta nada.
+        valor_af = numero_canonico(str(af.get("valor", "")))
+        if valor_af is not None and evid_ids:
+            textos = " ".join(str(evidencias.get(eid, {}).get("trecho", "")) for eid in evid_ids)
+            valores_ev = {numero_canonico(n) for n in extrair_afirmacoes_mecanicas(textos)["numeros"]}
+            valores_ev |= {numero_canonico(n) for n in extrair_afirmacoes_mecanicas(textos)["precos"]}
+            if valor_af not in valores_ev:
+                falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
+                      f"valor {af.get('valor')} nao aparece no texto da evidencia citada",
+                      "corrigir o valor para o da fonte ou citar a evidencia certa",
+                      evid_ids[0])
         # Validade temporal
         tipo = af.get("tipo", "historico")
         for eid in evid_ids:
