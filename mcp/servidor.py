@@ -190,6 +190,9 @@ def gate(entrada: str, pergunta_padrao: str = "") -> tuple:
     except Exception:
         dado = None
     if isinstance(dado, dict) and "rascunho" in dado:
+        if not isinstance(dado.get("rascunho"), str) or not dado["rascunho"].strip():
+            # Texto vazio nunca sai como resposta aprovada.
+            return 3, "RESULTADO: NAO VERIFICADO\nMOTIVO: rascunho vazio no pacote"
         pacote = dado
     elif entrada.strip() and not isinstance(dado, (dict, list)):
         # Sem pergunta, o contador de tentativas e por resposta: insistir
