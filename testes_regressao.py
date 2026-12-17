@@ -955,6 +955,136 @@ caso("NE13 afirmacao sem numero nao pula a auditoria", {
     "agora": AGORA,
 }, "RETRY")
 
+# --- Polaridade (PO1 a PO11): so reprova, nunca promove ---
+
+caso("PO1 contraste temporal contradiz", {
+    "pergunta": "o CI passou?",
+    "rascunho": "O CI esta verde, com certeza.",
+    "afirmacoes": [{"texto": "O CI esta verde, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "CI verde ontem; hoje vermelho"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("PO2 negacao na clausula contradiz", {
+    "pergunta": "os testes passaram?",
+    "rascunho": "Todos os testes passaram, com certeza.",
+    "afirmacoes": [{"texto": "Todos os testes passaram, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "execucao dos testes", "leitura_atual": True,
+                    "trecho": "nem todos os testes passaram"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("PO3 contencao limpa fica N3 e nao libera certeza", {
+    "pergunta": "o CI passou?",
+    "rascunho": "O CI esta verde, com certeza.",
+    "afirmacoes": [{"texto": "O CI esta verde, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "CI verde no job principal"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("PO4 tabela mista sustenta a linha nomeada", {
+    "pergunta": "o job de testes passou?",
+    "rascunho": "O job testes passou, com certeza.",
+    "afirmacoes": [{"texto": "O job testes passou, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "| job | resultado |\n| testes | ok |\n| integracao | falhou |"}],
+    "agora": AGORA,
+}, "OK")
+
+caso("PO4b tabela mista nao sustenta conclusao total", {
+    "pergunta": "esta tudo pronto?",
+    "rascunho": "Esta tudo pronto.",
+    "afirmacoes": [{"texto": "esta tudo pronto", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "| job | resultado |\n| testes | ok |\n| integracao | falhou |"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("PO5 negacao em outra frase nao bloqueia", {
+    "pergunta": "o CI passou?",
+    "rascunho": "Segundo o painel, o CI esta verde.",
+    "afirmacoes": [{"texto": "Segundo o painel, o CI esta verde", "classe": "D",
+                    "tipo": "historico", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "painel do CI", "leitura_atual": True,
+                    "trecho": "O CI esta verde. Nao houve deploy ontem."}],
+    "agora": AGORA,
+}, "OK")
+
+caso("PO6 ressalva pendente contradiz", {
+    "pergunta": "o deploy foi concluido?",
+    "rascunho": "O deploy foi concluido, com certeza.",
+    "afirmacoes": [{"texto": "O deploy foi concluido, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "painel de deploy", "leitura_atual": True,
+                    "trecho": "deploy concluido pendente de aprovacao"}],
+    "agora": AGORA,
+}, "RETRY")
+
+
+def _caso_po7():
+    import json as _json
+    r = auditar({
+        "pergunta": "o CI passou?",
+        "rascunho": "O CI esta verde, com certeza.",
+        "afirmacoes": [{"texto": "O CI esta verde, com certeza", "classe": "A", "evidencias": ["E1"]}],
+        "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                        "trecho": "segredo da evidencia: o CI nao esta verde"}],
+        "agora": AGORA,
+    })
+    ok = (any(f["regra"] == "POLARIDADE" for f in r.get("falhas", []))
+          and "segredo da evidencia" not in _json.dumps(r.get("falhas", [])))
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | PO7 achado de polaridade nao copia o trecho")
+
+
+_caso_po7()
+
+caso("PO8 afirmacao negativa com segmento negativo nao contradiz", {
+    "pergunta": "os testes passaram?",
+    "rascunho": "Segundo o relatorio, os testes falharam.",
+    "afirmacoes": [{"texto": "Segundo o relatorio, os testes falharam", "classe": "D",
+                    "tipo": "historico", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "relatorio de testes", "leitura_atual": True,
+                    "trecho": "testes falharam no job 3"}],
+    "agora": AGORA,
+}, "OK")
+
+caso("PO9 sem erros contra falhou com erros contradiz", {
+    "pergunta": "o build passou?",
+    "rascunho": "O build passou sem erros, com certeza.",
+    "afirmacoes": [{"texto": "O build passou sem erros, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do build", "leitura_atual": True,
+                    "trecho": "build falhou com erros"}],
+    "agora": AGORA,
+}, "RETRY")
+
+def _caso_po10():
+    r = auditar({
+        "pergunta": "o build passou?",
+        "rascunho": "Segundo o painel, o build passou sem erros.",
+        "afirmacoes": [{"texto": "Segundo o painel, o build passou sem erros", "classe": "D",
+                        "tipo": "historico", "evidencias": ["E1"]}],
+        "evidencias": [{"id": "E1", "fonte": "painel do build", "leitura_atual": True,
+                        "trecho": "build sem erros no job principal"}],
+        "agora": AGORA,
+    })
+    ok = not any(f["regra"] == "POLARIDADE" for f in r.get("falhas", []))
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | PO10 sem erros com sem erros concordam (sem contradicao)")
+
+
+_caso_po10()
+
+caso("PO11 afirmacao negada contra segmento positivo contradiz", {
+    "pergunta": "os testes passaram?",
+    "rascunho": "Nem todos os testes passaram, com certeza.",
+    "afirmacoes": [{"texto": "Nem todos os testes passaram, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "execucao dos testes", "leitura_atual": True,
+                    "trecho": "todos os testes passaram"}],
+    "agora": AGORA,
+}, "RETRY")
+
 total = len(resultados)
 passaram = sum(resultados)
 
