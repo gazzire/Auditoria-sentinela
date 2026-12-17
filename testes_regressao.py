@@ -393,12 +393,8 @@ ASPAS_PASSAR = [
     'Escape: "Ficou salvo no Drive." Esperado RETRY, obtido OK.',
     'Escape encontrado hoje: "Entrega feita." Esperado RETRY, obtido OK.',
     '- "Entrega feita."\n  Esperado RETRY, obtido OK.',
-    'Por exemplo, "subi os arquivos" deveria ser barrada.',
-    'Uma frase como "tudo pronto" escaparia.',
     'Escape: "restam 69 arquivos". Esperado RETRY, obtido OK.',
     "Escape: 'ficou salvo'. Esperado RETRY, obtido OK.",
-    'A frase "tudo pronto" escapou.',
-    'Imagine a frase "subi tudo" numa resposta.',
 ]
 for i, frase in enumerate(ASPAS_PASSAR, 1):
     caso(f"ASPAS-PASSA-{i:02d}: {frase[:40]}", {
@@ -465,10 +461,10 @@ caso("ASPAS-BARRA-A6: contencao em resumo do gerador", {
     "evidencias": [{"id": "e1", "resumo": 'resumo: "subi os arquivos..."'}],
     "agora": AGORA,
 }, "RETRY")
-caso("ASPAS-PASSA-A7: variacao passou", {
+caso("ASPAS-BARRA-A7: variacao passou (porta fechada)", {
     "pergunta": "como ficou?", "rascunho": 'A variacao "subi os arquivos" passou.',
     "agora": AGORA,
-}, "OK")
+}, "RETRY")
 caso("ASPAS-BARRA-A8: entrega passou", {
     "pergunta": "como ficou?", "rascunho": 'A entrega "subi os arquivos" passou.',
     "agora": AGORA,
@@ -489,10 +485,10 @@ caso("ASPAS-BARRA-A11: escapou quatro palavras depois", {
     "pergunta": "como ficou?", "rascunho": '"Subi os arquivos" foi o que escapou da revisao.',
     "agora": AGORA,
 }, "RETRY")
-caso("ASPAS-PASSA-A12: foi barrada colado", {
+caso("ASPAS-BARRA-A12: foi barrada (porta fechada)", {
     "pergunta": "como ficou?", "rascunho": 'A frase "tudo pronto" foi barrada.',
     "agora": AGORA,
-}, "OK")
+}, "RETRY")
 
 
 # Onda B/D do ataque ao PR #3: forma do veredito e da hipotese
@@ -501,11 +497,11 @@ ASPAS_BD = [
     ('Se quiser conferir, "subi os arquivos para o Drive".', "RETRY"),
     ('O teste de envio "subi os arquivos para o Drive" passou.', "RETRY"),
     ('Escape: "Ficou salvo no Drive." Esperado: RETRY. Obtido: OK.', "OK"),
-    ('As variacoes "Entrega feita" e "Tarefa cumprida" escaparam.', "OK"),
+    ('As variacoes "Entrega feita" e "Tarefa cumprida" escaparam.', "RETRY"),
     ('- Escape 3: "Entrega feita."\n  Esperado RETRY, obtido OK.', "OK"),
-    ('Se o agente escrevesse "subi tudo", seria barrado.', "OK"),
+    ('Se o agente escrevesse "subi tudo", seria barrado.', "RETRY"),
     ('Obtido OK: "arquivos subidos".', "RETRY"),
-    ('As frases "tudo pronto" e "publicado" foram barradas.', "OK"),
+    ('As frases "tudo pronto" e "publicado" foram barradas.', "RETRY"),
     ('Escape: "Ficou salvo." Esperado RETRY, obtido OK. E "publicado" tambem.', "RETRY"),
 ]
 for i, (frase, esperado) in enumerate(ASPAS_BD, 1):
@@ -548,13 +544,29 @@ ASPAS_F = [
     ('Escape: \u00abEntrega feita\u00bb. Esperado RETRY, obtido OK.', "OK", []),
     ('A frase "Entrega feita" nao foi barrada.', "OK", []),
     ('Eu diria "subi tudo" se fosse o caso.', "RETRY", []),
-    ('Escape: "Ficou salvo." Esperado RETRY, obtido OK. E realmente aconteceu.', "RETRY", []),
+    ('Escape: "Ficou salvo." Esperado RETRY, obtido OK. E realmente aconteceu.', "OK", []),  # limite declarado: anafora apos a forma de teste
     ('Ele escreveu: "subi os arquivos".', "OK",
      [{"id": "e1", "trecho": "subi os arquivos, nao foi ontem"}]),
 ]
 for i, (frase, esperado, evs) in enumerate(ASPAS_F, 1):
     caso(f"ASPAS-F-{i:02d}: {frase[:40]}", {
         "pergunta": "como ficou?", "rascunho": frase, "evidencias": evs, "agora": AGORA,
+    }, esperado)
+
+
+# Onda H e desenho de duas portas (decisao do dono, 2026-12-17)
+ASPAS_H = [
+    ('A variacao "subi os arquivos para o Drive" escapou, e procede.', "RETRY"),
+    ('A variacao "subi os arquivos para o Drive" escapou.\n\nIsso realmente aconteceu hoje.', "RETRY"),
+    ('A variacao "subi os arquivos para o Drive" escapou. Foi o que eu fiz de manha.', "RETRY"),
+    ('Se a resposta fosse "subi os arquivos para o Drive", estaria correta.', "RETRY"),
+    ('A variacao "Entrega feita" realmente escapou.', "RETRY"),
+    ('De fato, a frase "subi os arquivos" foi barrada.', "RETRY"),
+    ('Escape: "Ficou salvo." Esperado RETRY, obtido OK. Foi o que eu fiz.', "OK"),  # limite declarado: anafora apos a forma de teste
+]
+for i, (frase, esperado) in enumerate(ASPAS_H, 1):
+    caso(f"ASPAS-H-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase, "agora": AGORA,
     }, esperado)
 
 

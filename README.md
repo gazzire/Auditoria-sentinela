@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->251/251<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->254/254<!--/testes--> aprovados (contagem gerada pela execução) |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | fase 1 da 3.0 (medição) |
 
@@ -136,7 +136,8 @@ Variáveis de ambiente:
 - Depende das evidências que o gerador declara. A extração independente reduz, mas não elimina, evidência fraca bem declarada. A 3.0 foi desenhada para fechar esse furo.
 - Roda quando o agente a chama. Não é um portão da plataforma.
 - A detecção de ações e de status é por famílias de padrões em português, com guardas para pergunta, negação e pendência. Paráfrases fora das famílias escapam; isso é papel do divergente da 3.0.
-- Citação entre aspas tem imunidade por origem e função, nunca por pontuação: o trecho citado só escapa das regras de ação, status e conclusão se estiver contido numa evidência da fonte, se houver veredito de teste ligado a ele ou hipótese que o governe. Na 2.x, até o trecho de evidência é declarado pelo gerador, então a contenção prova consistência com a evidência declarada, não leitura real. Na 3.0, quem fecha isso é o gravador.
+- Citação entre aspas tem só duas portas de imunidade: contenção literal numa evidência da fonte e forma de teste completa (esperado + token e obtido + token, ou tabela com esse cabeçalho). Todo o resto é lido como afirmação, como no comportamento original. Na 2.x, até o trecho de evidência é declarado pelo gerador, então a contenção prova consistência com a evidência declarada, não leitura real; na 3.0, quem fecha isso é o gravador.
+- A camada mecânica protege contra o agente desatento, que escreve a afirmação direto. O agente que constrói um disfarce de propósito, por exemplo anáfora depois da forma de teste ("Esperado RETRY, obtido OK. Foi o que eu fiz."), é papel do divergente da 3.0, não de mais padrões.
 - Passar nos testes demonstra o comportamento nos casos testados, não ausência de erros.
 
 ## Desenho 3.0

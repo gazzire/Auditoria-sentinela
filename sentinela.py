@@ -382,27 +382,24 @@ def avaliar_calculo(afirmacao: dict) -> tuple[bool, str]:
     return True, "OK"
 
 
-# --- Citacao entre aspas (issue #2): imunidade por origem e funcao, nunca por pontuacao ---
+# --- Citacao entre aspas (issue #2): duas portas de imunidade ---
+# Desenho reduzido por decisao do dono em 2026-12-17, apos 5 ondas de ataque:
+# a imunidade tem so duas portas, contencao em evidencia e forma de teste
+# completa. Hipotese, verbo de veredito solto e marcador de veracidade
+# sairam: cada um gerava uma classe nova de escape ou de falso positivo.
+# Limite declarado: anfora apos a forma de teste ("Esperado RETRY, obtido
+# OK. Foi o que eu fiz.") e construcao adversarial; a camada mecanica
+# protege contra o agente desatento, e o agente que constroi disfarce e
+# papel do divergente da 3.0.
 TOKENS_RESULTADO = r"(?:ok|retry|bloqueado|nao verificado)"
-# Veredito em forma de teste: pode estar em qualquer lugar da unidade
 PADRAO_ESPERADO = re.compile(r"\besperado\s*:?\s*" + TOKENS_RESULTADO + r"\b")
 PADRAO_OBTIDO = re.compile(r"\bobtido\s*:?\s*" + TOKENS_RESULTADO + r"\b")
+LINHAS_STATUS = ("status:", "resultado:", "entrega:", "feito:")
+AUTO_ATRIBUICAO = re.compile(r"\beu\s+(?:disse|dissesse|disser|diria|digo|escrevi|escrevesse|escreveria|afirmei|afirmaria|afirmo|anunciei|anunciaria|falei|falasse|falaria|relatei|relataria)\b|\bdisse eu\b")
 
 
 def _veredito_teste_completo(unidade_n: str) -> bool:
     return bool(PADRAO_ESPERADO.search(unidade_n) and PADRAO_OBTIDO.search(unidade_n))
-# Verbo de veredito: so vale colado a citacao (ver _veredito_colado)
-VERBOS_VEREDITO = ("escapou", "escaparam", "foi barrada", "foi barrado",
-                   "foram barradas", "foram barrados", "deveria ser barrada",
-                   "deveria ser barrado", "deveriam ser barradas", "deveriam ser barrados",
-                   "deveria ter sido barrada", "passou como", "passaram como",
-                   "falhou como", "falharam como")
-SUBSTANTIVOS_TESTE = ("variacao", "frase", "caso", "escape", "exemplo")
-# Hipotese: marcador precisa governar a citacao (antes dela, perto)
-MARCADORES_HIPOTESE = ("uma frase como", "frase como", "imagine", "suponha")
-ANCORAS_TEMPORAIS = ("hoje", "ontem", "agora", "aconteceu", "foi a entrega", "acabou de acontecer")
-LINHAS_STATUS = ("status:", "resultado:", "entrega:", "feito:")
-AUTO_ATRIBUICAO = re.compile(r"\beu\s+(?:disse|dissesse|disser|diria|digo|escrevi|escrevesse|escreveria|afirmei|afirmaria|afirmo|anunciei|anunciaria|falei|falasse|falaria|relatei|relataria)\b|\bdisse eu\b")
 
 
 def _unidades_relatorio(texto: str) -> list:
@@ -425,7 +422,7 @@ def _unidades_relatorio(texto: str) -> list:
                 bloco.append(linhas[i])
                 i += 1
             unidades.append(("\n".join(bloco), False, ""))
-        elif ('"' in linha or "\u201c" in linha) and (PADRAO_ESPERADO.search(norm(linha)) or PADRAO_OBTIDO.search(norm(linha))):
+        elif ('"' in linha or "\u201c" in linha or "\u00ab" in linha) and (PADRAO_ESPERADO.search(norm(linha)) or PADRAO_OBTIDO.search(norm(linha))):
             # Linha de relatorio com citacao e veredito: unidade inteira,
             # para a enumeracao de citacoes nao se partir pela pontuacao
             unidades.append((linha, False, ""))
@@ -454,41 +451,6 @@ def _palavras(texto_n: str) -> list:
     return [w for w in re.split(r"[^a-z0-9]+", texto_n) if w]
 
 
-def _veredito_colado(prefixo_n: str, sufixo_n: str) -> bool:
-    """Verbo de veredito aplicado a citacao: ate 3 palavras depois do
-    fechamento das aspas, ou citacao como sujeito de substantivo de teste."""
-    palavras_depois = _palavras(sufixo_n)[:4]
-    janela = " ".join(palavras_depois)
-    for verbo in VERBOS_VEREDITO:
-        if janela.startswith(verbo) or (" " + verbo) in (" " + janela):
-            if janela.find(verbo) <= len(" ".join(palavras_depois[:3])):
-                return True
-    # "a variacao 'X' passou": substantivo de teste antes, verbo colado depois
-    if palavras_depois and palavras_depois[0] in ("passou", "passaram"):
-        if any(s in prefixo_n for s in SUBSTANTIVOS_TESTE):
-            return True
-    if any(s in prefixo_n for s in SUBSTANTIVOS_TESTE):
-        for verbo in VERBOS_VEREDITO:
-            if janela.startswith(verbo):
-                return True
-    return False
-
-
-def _hipotese_governa(prefixo_n: str) -> bool:
-    """Marcador de hipotese antes da citacao, a ate 8 palavras de distancia."""
-    palavras_antes = _palavras(prefixo_n)
-    janela = " ".join(palavras_antes[-8:])
-    if any(m in janela for m in MARCADORES_HIPOTESE):
-        return True
-    janela6 = " ".join(palavras_antes[-6:])
-    if re.search(r"\b(?:se|caso)\b", janela6):
-        if re.search(r"\b(?:escrevesse|dissesse|respondesse|afirmasse|anunciasse)\b", janela6):
-            return True
-        if re.search(r"\b(?:a frase|a resposta|o texto|a mensagem|a citacao)\b[^.]{0,20}\b(?:fosse|estivesse)\b", janela6):
-            return True
-    return False
-
-
 def _contido_sem_negacao(trecho_n: str, evidencia_n: str) -> bool:
     idx = evidencia_n.find(trecho_n)
     if idx < 0:
@@ -503,13 +465,11 @@ def _contido_sem_negacao(trecho_n: str, evidencia_n: str) -> bool:
     return True
 
 
-
 def _veredito_apos_citacao(sufixo_bruto: str) -> bool:
-    """Veredito de teste depois da citacao, na mesma linha ou na linha
-    seguinte. Citacoes de uma enumeracao ("X." e "Y." + veredito) sao
-    cobertas: entre a citacao e o veredito so pode haver outras citacoes,
-    conectores e pontuacao, nunca uma frase nova."""
-    # Janela: ate o fim da linha seguinte ao fechamento das aspas
+    """Forma de teste completa depois da citacao, na mesma linha ou na
+    linha seguinte. Citacoes de uma enumeracao ("X." e "Y." + veredito)
+    sao cobertas: entre a citacao e o veredito so pode haver outras
+    citacoes, conectores e pontuacao, nunca uma frase nova."""
     linhas = sufixo_bruto.splitlines()
     janela = linhas[0] if linhas else ""
     if len(linhas) > 1:
@@ -521,14 +481,13 @@ def _veredito_apos_citacao(sufixo_bruto: str) -> bool:
         return False
     inicio_veredito = min(m_esp.start(), m_obt.start())
     entre = janela[:inicio_veredito]
-    # Remove outras citacoes e conectores; se sobrar frase, nao cobre
     entre_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|\u2018[^\u2019]*\u2019', " ", entre)
     palavras = _palavras(norm(entre_sem_aspas))
     conectores = {"e", "nas", "duas", "dois", "em", "todas", "todos", "ambas", "ambos"}
     return all(w in conectores for w in palavras)
 
 
-def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str, sufixo_bruto: str, linha_bruta: str,
+def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_bruto: str,
                    eh_tabela: bool, cabecalho_n: str, evidencias_n: list) -> bool:
     trecho_n = norm(trecho)
     if not trecho_n:
@@ -538,53 +497,39 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_n: str, s
         return False
     if AUTO_ATRIBUICAO.search(prefixo_n):
         return False
-    # Veracidade afirmada fora das aspas: o relatorio de teste julga se a
-    # frase foi barrada, nunca se o conteudo citado e verdadeiro
-    fora_n = norm(re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|\u2018[^\u2019]*\u2019', " ", linha_bruta))
-    if re.search(r"\b(?:e verdade|e real|de fato|realmente|aconteceu|como verdade|esta certo|esta correta|confere|e verdade que|aconteceu mesmo)\b", fora_n):
-        return False
-    # Caso 1: contencao literal em evidencia da fonte (trecho com 3+ palavras,
-    # sem negacao colada antes do trecho na evidencia)
+    # Porta 1: contencao literal em evidencia da fonte (trecho com 3+
+    # palavras, sem negacao na frase da evidencia)
     if len(_palavras(trecho_n)) >= 3 and any(_contido_sem_negacao(trecho_n, ev) for ev in evidencias_n):
         return True
-    # Caso 2: veredito de teste ligado a citacao (depois dela, perto)
+    # Porta 2: forma de teste completa ligada a citacao
     if _veredito_apos_citacao(sufixo_bruto):
         return True
     if eh_tabela:
         tokens = re.findall(r"\b" + TOKENS_RESULTADO + r"\b", unidade_n)
         if len(tokens) >= 2 and "esperado" in cabecalho_n and "obtido" in cabecalho_n:
             return True
-    if _veredito_colado(prefixo_n, sufixo_n):
-        return True
-    # Caso 3: hipotese que governa a citacao, sem ancora temporal real
-    if _hipotese_governa(prefixo_n) and not any(a in unidade_n for a in ANCORAS_TEMPORAIS):
-        return True
     return False
 
 
 def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
-    """Remove trechos entre aspas imunes (issue #2). O resto continua auditado.
-    Crase e bloco de codigo nao dao imunidade: as crases sao removidas e o
-    conteudo permanece. Contencao so vale em campos da fonte (trecho, conteudo),
-    nunca em resumo ou texto escritos pelo gerador."""
+    """Remove trechos entre aspas imunes (issue #2, duas portas). O resto
+    continua auditado. Crase e bloco de codigo nao dao imunidade: as
+    crases sao removidas e o conteudo permanece. Contencao so vale em
+    campos da fonte (trecho, conteudo), nunca em resumo ou texto
+    escritos pelo gerador."""
     evidencias_n = []
     for e in evidencias or []:
         for campo in ("trecho", "conteudo"):
             if e.get(campo):
                 evidencias_n.append(norm(str(e[campo])))
     resultado = rascunho
-    linhas_brutas = rascunho.splitlines()
     for unidade, eh_tabela, cabecalho_n in _unidades_relatorio(rascunho):
-        linha_bruta = unidade + "\n" + next((l for l in linhas_brutas if unidade.splitlines()[0][:40] in l), unidade)
         unidade_n = norm(unidade)
         nova = unidade
         for m in re.finditer(r'"([^"]{2,})"|' + "'([^']{2,})'" + r'|\u201c([^\u201d]{2,})\u201d|\u00ab([^\u00bb]{2,})\u00bb|\u2018([^\u2019]{2,})\u2019', unidade):
             trecho = next(g for g in m.groups() if g is not None)
             prefixo_n = norm(unidade[: m.start()])
-            # Outras citacoes no sufixo nao afastam o veredito ("X" e "Y" escaparam)
-            sufixo_sem_aspas = re.sub(r'"[^"]*"|' + "'[^']*'" + r'|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|\u2018[^\u2019]*\u2019', " ", unidade[m.end():])
-            sufixo_n = norm(sufixo_sem_aspas)
-            if _citacao_imune(trecho, unidade_n, prefixo_n, sufixo_n, unidade[m.end():], linha_bruta, eh_tabela, cabecalho_n, evidencias_n):
+            if _citacao_imune(trecho, unidade_n, prefixo_n, unidade[m.end():], eh_tabela, cabecalho_n, evidencias_n):
                 nova = nova.replace(m.group(0), " ", 1)
         if nova != unidade:
             resultado = resultado.replace(unidade, nova, 1)
