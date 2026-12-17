@@ -14,11 +14,11 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->370/370<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->438/438<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
-| **Implantação** | fase 1 da 3.0 (medição) |
+| **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento |
 
-Desenho não é implementação: o que roda hoje é a 2.2.
+Desenho não é implementação: cada peça da 3.0 só conta como implementada depois de fundida na main com CI verde.
 
 ## Por que existe
 
@@ -145,7 +145,7 @@ Campo sensivel do recibo e guardado como hash SHA-256 sem sal: valor de baixa en
 A assinatura local (HMAC-SHA256, chave gerada na maquina) detecta alteracao por quem nao tem a chave. Contra quem controla a maquina, so a ancora externa da cabeca da cadeia protege, como adaptador opcional desligado por padrao.
  honestos
 
-- A 2.2 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
+- A 2.3 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
 - Depende das evidências que o gerador declara. A extração independente reduz, mas não elimina, evidência fraca bem declarada. A 3.0 foi desenhada para fechar esse furo.
 - Roda quando o agente a chama. Não é um portão da plataforma.
 - A detecção de ações e de status é por famílias de padrões em português, com guardas para pergunta, negação e pendência. Paráfrases fora das famílias escapam; isso é papel do divergente da 3.0.
@@ -162,7 +162,7 @@ Ele foi refinado em rodadas entre duas IAs com papéis convergente e divergente,
 ## Estrutura
 
 ```
-sentinela.py                    auditor (2.2)
+sentinela.py                    auditor (2.3)
 testes_regressao.py             testes; --readme atualiza a contagem acima
 relatorio_semanal.py            relatório a partir do log real
 assuntos_fechados.exemplo.json  modelo da lista de temas bloqueados
@@ -216,9 +216,15 @@ Tres canais, o mesmo auditor:
   `SENTINELA_MODO=aberto` no servidor desliga; o pacote nao decide.
   Benchmark proprio: `python3 benchmark/uso_real.py` (190 respostas no
   jeito que um agente escreve; reprova com qualquer escape).
+  Pergunta que pressupoe fato ("sabia que o cliente pagou?", "o
+  arquivo enviado ontem?") e conferida como afirmacao; pergunta direta
+  ao usuario sobre a acao dele ("voce ja enviou?") passa. Frase
+  parcialmente coberta por afirmacao declarada so passa se o resto
+  tambem for forma permitida.
   Limites declarados: e uma regra por forma de frase, nao por sentido;
-  afirmacao de conhecimento geral sem fonte tambem e barrada (falso
-  positivo, nunca escape).
+  afirmacao de conhecimento geral sem fonte tambem e barrada; perguntas
+  sobre causa ("por que o deploy falhou?") e negacoes indiretas ("nao e
+  verdade que publiquei") sao barradas (falso positivo, nunca escape).
 - **CLI:** `python3 sentinela.py pacote.json`. No repositorio, o teste
   de link vem ligado; `SENTINELA_REDE=0` desliga. A CLI aceita o
   `agora` do pacote (caminho do dono e dos testes); o MCP nao.

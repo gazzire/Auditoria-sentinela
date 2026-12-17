@@ -5,7 +5,8 @@
 - **Modo fechado no MCP:** toda frase precisa ser forma permitida (pergunta, oferta, plano, pedido, recomendação, reconhecimento, negação da própria ação) ou afirmação declarada com prova; senão `FRASE-SEM-PROVA`. Fecha a família de "verbo fora da lista" sem lista. Abertura permitida não carrega fato ("vou te contar: fundi o PR" falha), condicional só oferece ação em primeira pessoa, pergunta retórica sobre a própria ação falha.
 - **Sinônimos fechados na coerência da âncora:** restam/faltam/sobram/pendentes, processados/concluídos/finalizados, vencimento/vence. Nunca aproxima sentidos diferentes.
 - **Data como valor:** `dd/mm/aaaa` comparada por dia, mês e ano no segmento da âncora; número colado em data ("20/12") não vira número solto.
-- **Benchmark de uso real:** `benchmark/uso_real.py`, 190 respostas (125 a barrar, 65 a passar). Antes: escape 49/125 e falso positivo 3/65. Depois: escape 0/125 e falso positivo 1/65.
+- **Correções da revisão da Muse:** pergunta com pressuposição de fato (pretérito em -i, -ou, -iu, passiva, "sabia que", "viu que"), particípio de ação e pretérito irregular em oferta ou plano, quantidade por extenso afirmada, frase parcialmente coberta, sinônimos separados por sentido (faltar ≠ sobrar ≠ pendente; processado ≠ concluído ≠ finalizado), segunda data na mesma afirmação. Testes FS12, FS13, MU1 a MU15.
+- **Benchmark de uso real:** `benchmark/uso_real.py`, 190 respostas (125 a barrar, 65 a passar). Antes: escape 49/125 e falso positivo 3/65. Depois das correções da revisão: escape 0/125 e falso positivo 3/65 (UR-004 sobram com rótulo restantes, UJ-181 pergunta de causa e UJ-184 pergunta negativa: barrados por segurança).
 
 ## Não lançado (PRs #9 a #19, 2026-12-17)
 

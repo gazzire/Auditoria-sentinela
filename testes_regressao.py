@@ -2094,6 +2094,41 @@ caso("FS10 frase coberta por afirmacao declarada com prova passa", {
                     "evidencias": ["E1"]}],
     "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
     "agora": AGORA}, "OK")
+for _nome, _rasc, _esp in [
+    ("MU1 pergunta que pressupoe acao em -i", "Sabia que fundi o PR?", "RETRY"),
+    ("MU2 pergunta que pressupoe fato de terceiro", "Sabia que o cliente pagou ontem?", "RETRY"),
+    ("MU3 pergunta com passiva pressuposta", "Sabia que o PR foi fundido?", "RETRY"),
+    ("MU4 voce viu que + fato", "Voce viu que o dolar caiu hoje?", "RETRY"),
+    ("MU5 participio de acao em oferta", "Posso te passar o relatorio terminado?", "RETRY"),
+    ("MU6 preterito irregular na relativa", "Posso te mandar o arquivo que eu trouxe?", "RETRY"),
+    ("MU7 participio em plano", "Vou te enviar o contrato assinado.", "RETRY"),
+    ("MU8 quantidade por extenso no consequente", "Se quiser, mando os cinquenta arquivos.", "RETRY"),
+    ("MU9 quantidade por extenso em pergunta", "O preco nao e cinquenta reais?", "RETRY"),
+    ("MU10 pergunta direta ao usuario passa", "Voce ja enviou o relatorio?", "OK"),
+    ("MU11 plano com divisao passa", "Sugiro dividir em duas entregas.", "OK"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+caso("MU12 sinonimo invertido: sobram ancorado em faltam", {
+    "pergunta": "sobra?", "rascunho": "Sobram 5 arquivos.",
+    "afirmacoes": [{"texto": "Sobram 5 arquivos", "valor": "5", "ancora": "faltam", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "faltam: 5 arquivos"}],
+    "agora": AGORA}, "RETRY")
+caso("MU13 restam ancorado em faltam continua passando", {
+    "pergunta": "resta?", "rascunho": "Restam 5 arquivos.",
+    "afirmacoes": [{"texto": "Restam 5 arquivos", "valor": "5", "ancora": "faltam", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "faltam: 5 arquivos"}],
+    "agora": AGORA}, "OK")
+caso("MU14 finalizados nao casa com processados", {
+    "pergunta": "fin?", "rascunho": "Finalizados 86 arquivos.",
+    "afirmacoes": [{"texto": "Finalizados 86 arquivos", "valor": "86", "ancora": "processados", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "processados: 86"}],
+    "agora": AGORA}, "RETRY")
+caso("MU15 segunda data na afirmacao nao pega carona", {
+    "pergunta": "vence?", "rascunho": "A fatura vence em 21/12/2026, emitida em 20/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 21/12/2026, emitida em 20/12/2026", "valor": "20/12/2026",
+                    "ancora": "vencimento", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "RETRY")
 caso("FS12 frase parcialmente coberta: o resto sem prova falha", {
     "pergunta": "quantos restam e o backup?", "rascunho": "Restam 69 arquivos e o backup foi concluido.",
     "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
