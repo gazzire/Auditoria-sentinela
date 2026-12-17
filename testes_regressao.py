@@ -1394,6 +1394,26 @@ def _caso_an():
     ok = _r.returncode != 0 and "NSF-1" in _r.stdout
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | AN9 escape conhecido velho reprova o benchmark")
+    # AN10: guarda da lista reprova diffs que escondem escape
+    import importlib.util as _ilu
+    _spec = _ilu.spec_from_file_location("guarda_lista", _raiz / "benchmark" / "guarda_lista.py")
+    _guarda = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(_guarda)
+    _base = [{"id": "A-1", "esperado": "RETRY"}]
+    _novo = [{"id": "A-1", "esperado": "RETRY"}, {"id": "A-2", "esperado": "RETRY"}]
+    _alterado = [{"id": "A-1", "esperado": "OK"}]
+    _lista = "benchmark/escapes_conhecidos.json"
+    _casos = "benchmark/casos_sinteticos.json"
+    _reprovam = [
+        ([_lista, "sentinela.py"], _base, _base),
+        ([_lista, "benchmark/benchmark.py"], _base, _base),
+        ([_lista, ".github/workflows/testes.yml"], _base, _base),
+        ([_lista, _casos], _base, _alterado),
+    ]
+    ok = all(_guarda.conferir(a, b, p) for a, b, p in _reprovam)
+    ok = ok and not _guarda.conferir([_lista, _casos, "README.md"], _base, _novo)
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN10 guarda reprova os quatro diffs e aprova o valido")
 
 
 _caso_an()
