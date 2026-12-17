@@ -1,0 +1,23 @@
+name: Guarda da lista de escapes conhecidos
+
+on:
+  pull_request_target:
+
+jobs:
+  guarda:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Guarda da lista (codigo da base, sem executar codigo do PR)
+        run: |
+          git fetch origin pull/${{ github.event.pull_request.number }}/head
+          git diff --name-only origin/${{ github.base_ref }}...${{ github.event.pull_request.head.sha }} > /tmp/arquivos.txt
+          cat /tmp/arquivos.txt
+          git show origin/${{ github.base_ref }}:benchmark/guarda_lista.py > /tmp/guarda.py
+          git show origin/${{ github.base_ref }}:benchmark/casos_sinteticos.json > /tmp/casos_base.json
+          git show ${{ github.event.pull_request.head.sha }}:benchmark/casos_sinteticos.json > /tmp/casos_pr.json
+          python3 /tmp/guarda.py /tmp/arquivos.txt /tmp/casos_base.json /tmp/casos_pr.json

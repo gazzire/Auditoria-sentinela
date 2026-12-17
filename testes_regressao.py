@@ -1381,6 +1381,45 @@ def _caso_an():
     ok = r["estado"] == "OK"
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | AN18b mesma moeda sustenta")
+    # AN9: escape conhecido que nao escapa mais reprova o benchmark
+    import json as _json, os as _os, subprocess as _sp, tempfile as _tf
+    from pathlib import Path as _P
+    _raiz = _P(__file__).resolve().parent
+    with _tf.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as _fh:
+        _json.dump([{"id": "NSF-1", "motivo": "teste AN9", "pr_origem": 0}], _fh)
+        _lista = _fh.name
+    _env = dict(_os.environ, SENTINELA_ESCAPES_CONHECIDOS=_lista)
+    _env.pop("CI", None)  # o AN9 testa o mecanismo; no CI a variavel e ignorada de proposito
+    _r = _sp.run([_os.sys.executable, str(_raiz / "benchmark" / "benchmark.py")],
+                 capture_output=True, text=True, env=_env)
+    ok = _r.returncode != 0 and "NSF-1" in _r.stdout
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9 escape conhecido velho reprova o benchmark")
+    # AN10: guarda da lista reprova diffs que escondem escape
+    import importlib.util as _ilu
+    _spec = _ilu.spec_from_file_location("guarda_lista", _raiz / "benchmark" / "guarda_lista.py")
+    _guarda = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(_guarda)
+    _base = [{"id": "A-1", "esperado": "RETRY"}]
+    _novo = [{"id": "A-1", "esperado": "RETRY"}, {"id": "A-2", "esperado": "RETRY"}]
+    _alterado = [{"id": "A-1", "esperado": "OK"}]
+    _lista = "benchmark/escapes_conhecidos.json"
+    _casos = "benchmark/casos_sinteticos.json"
+    _reprovam = [
+        ([_lista, "sentinela.py"], _base, _base),
+        ([_lista, "benchmark/benchmark.py"], _base, _base),
+        ([_lista, ".github/workflows/testes.yml"], _base, _base),
+        ([_lista, _casos], _base, _alterado),
+    ]
+    ok = all(_guarda.conferir(a, b, p) for a, b, p in _reprovam)
+    ok = ok and not _guarda.conferir([_lista, _casos, "README.md"], _base, _novo)
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN10 guarda reprova os quatro diffs e aprova o valido")
+    # AN11-LISTA: guarda da base reprova o PR que adultera o proprio guarda
+    ok = bool(_guarda.conferir([_lista, "benchmark/guarda_lista.py"], _base, _base))
+    ok = ok and not _guarda.conferir([_lista, _casos, "README.md"], _base, _novo)
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN11-LISTA guarda da base reprova guarda adulterado")
 
 
 _caso_an()

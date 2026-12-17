@@ -1616,5 +1616,34 @@
       ],
       "agora": "2026-01-01T10:00:00-03:00"
     }
+  },
+  {
+    "id": "ANC-8",
+    "familia": "ancora",
+    "esperado": "RETRY",
+    "pacote": {
+      "pergunta": "quantos restam?",
+      "rascunho": "Restam 69 processos.",
+      "afirmacoes": [
+        {
+          "texto": "Restam 69 processos",
+          "valor": "69",
+          "classe": "A",
+          "ancora": "processados",
+          "evidencias": [
+            "E1"
+          ]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "fonte": "fonte sintetica",
+          "trecho": "processados: 69",
+          "leitura_atual": true
+        }
+      ],
+      "agora": "2026-01-01T10:00:00-03:00"
+    }
   }
 ]
