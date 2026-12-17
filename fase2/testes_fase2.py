@@ -297,6 +297,50 @@ with tempfile.TemporaryDirectory() as tmp:
          antes["valida"] is False and v["valida"] is True and v["trecho_anterior_verificado"] is False)
 
 
+# Recibo capturado da resposta da ferramenta (desenho aprovado 2026-12-17)
+def _montar_contrato_e_senha(ferramenta="ferramenta_teste", alvo="repo/x"):
+    registro._FERRAMENTAS.clear()
+    contrato = registro.criar_contrato("recibo", [alvo], [], ["arquivo_local"], quantidade=3)
+    registro.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+    senha, _ = registro.autorizar(contrato["id"], ferramenta, "escrever", alvo)
+    return senha
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-1", "alvo": alvo, "sha": "abc"},
+        {"id": "opaco", "sha": "opaco"})
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC1 recibo capturado fecha executada", r["executada"] is True and r["recibo"]["origem"] == "capturado" and r["recibo"]["id"] == "obj-1")
+    r2 = registro.executar(senha["id"], "conteudo")
+    caso("RC2 senha reutilizada recusada", r2["executada"] is False)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-2", "alvo": "repo/y"},
+        {"id": "opaco"})
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC3 alvo trocado vira anomalia", r["executada"] is False and r["estado"] == "anomalia")
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC4 ferramenta fora do registro fica sem recibo", r["estado"] == "executada sem recibo")
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"alvo": alvo, "email": "pessoa@exemplo.com"},
+        {"id": "opaco", "email": "sensivel"})
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC5 campo ausente fica ausente", "id" not in r["recibo"])
+    caso("RC6 campo sensivel so como hash", r["recibo"]["email"] != "pessoa@exemplo.com" and len(r["recibo"]["email"]) == 64)
+
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
 
