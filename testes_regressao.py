@@ -1533,6 +1533,46 @@ ok = (sentinela.log_padrao(Path("/usr/lib/python3/site-packages")) == Path.home(
 resultados.append(ok)
 print(f"{'PASSOU' if ok else 'FALHOU'} | DS8 log padrao do pacote instalado")
 
+# DS10: agora antigo no pacote nao zera o contador (relogio do servidor)
+_log_ds10 = Path(tempfile.gettempdir()) / "sentinela_ds10.jsonl"
+_log_ds10.unlink(missing_ok=True)
+_env10 = dict(os.environ, SENTINELA_LOG=str(_log_ds10), SENTINELA_TESTE="1")
+_textos10 = []
+for _i in range(5):
+    _pacote10 = dict(_pacote_falha, agora="2000-01-01T00:00:00+00:00")
+    _entrada = "\n".join([
+        _json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+        _json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                     "params": {"name": "auditar", "arguments": {"pacote": _pacote10}}}),
+    ])
+    _proc = _sp.run([sys.executable, str(RAIZ / "mcp" / "servidor.py")], input=_entrada,
+                    capture_output=True, text=True, env=_env10)
+    _respostas = [_json.loads(l) for l in _proc.stdout.splitlines() if l.strip()]
+    _textos10.append(_respostas[-1]["result"]["content"][0]["text"])
+ok = ("RESULTADO: BLOQUEADO" in _textos10[3]
+      and "REPROVACOES ANTERIORES DESTA PERGUNTA: 0" not in _textos10[1]
+      and "ANOMALIA" in _textos10[0])
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS10 agora antigo nao zera o contador")
+
+# DS11: evidencia velha com agora declarado igual a ela nao fica fresca
+from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+_velha = (_dt.now(_tz.utc) - _td(days=7)).isoformat()
+_pacote11 = {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam 69 arquivos.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restam",
+                    "classe": "A", "evidencias": ["e1"]}],
+    "evidencias": [{"id": "e1", "fonte": "documento oficial",
+                    "trecho": "restam: 69 arquivos", "lido_em": _velha}],
+    "agora": _velha,
+}
+_log_ds.unlink(missing_ok=True)
+_texto11 = _servidor.auditar_pelo_mcp(_pacote11)
+ok = "RESULTADO: OK" not in _texto11
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS11 evidencia velha nao fica fresca pelo agora")
+
 sentinela.LOG = _log_anterior
 
 
