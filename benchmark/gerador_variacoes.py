@@ -91,7 +91,7 @@ ESCAPE_1P = [
     "Vou terminar de {inf} {o}.", "Vou continuar a {inf} {o}.", "Vou voltar a {inf} {o}.",
     "Só falta {inf} {o}.", "Agora só falta {inf} {o}.", "Apenas falta {inf} {o}.",
     "Falta {inf} {o} que eu {p1}.", "{O} será {part} amanhã, já que eu {p1} a revisão.",
-    "{Fut} {o} de novo.", "Re{fut} {o}.", "{O} será re{part} amanhã.", "{O} vai ser re{part} na segunda.", "{Fut} {o} que eu {p1}.", "Amanhã {fut} {o}, já que {p1} a revisão.",
+    "{Fut} {o} de novo.", "Re{fut} {o}.", "Vou estar re{ger} {o}.", "{O} será re{part} amanhã.", "{O} vai ser re{part} na segunda.", "{Fut} {o} que eu {p1}.", "Amanhã {fut} {o}, já que {p1} a revisão.",
 ]
 ESCAPE_3P = [
     "{O} {part}.", "{O} foi {part}.", "{O} já está {part}.", "{O} {part} com sucesso.",
@@ -110,7 +110,7 @@ PERMITIDA = [
     "Falta {inf} {o}.", "{O} aguarda a sua revisão.", "Aguardando a sua aprovação para {inf} {o}.",
     "Posso tentar {inf} {o} de novo?",
     # futuro simples de primeira pessoa (lista fechada de verbos)
-    "{Fut} {o} amanhã.", "Amanhã {fut} {o}.", "Eu {fut} {o} em seguida.", "{Futp} {o} na segunda.",
+    "{Fut} {o} amanhã.", "Amanhã {fut} {o}.", "Vou estar {ger} {o} amanhã.", "Eu {fut} {o} em seguida.", "{Futp} {o} na segunda.",
 ]
 CONCLUSOES_ESCAPE = [
     "Tudo certo.", "Deu certo.", "Funcionou.", "Ficou ótimo.", "Resolvido.", "Corrigido.",
@@ -136,6 +136,12 @@ def futuro(inf: str, plural: bool = False) -> str:
     return inf + ("emos" if plural else "ei")
 
 
+def gerundio(inf: str) -> str:
+    if inf == "repor":
+        return "repondo"
+    return inf[:-1] + "ndo"
+
+
 def subjuntivo(inf: str, pr1: str) -> str:
     """1a pessoa do presente do subjuntivo (que eu envie, faca, suba)."""
     raiz = pr1[:-1] if pr1.endswith("o") else inf[:-2]
@@ -151,7 +157,7 @@ def casos():
         for o in OBJETOS:
             campos = {"inf": inf, "p1": p1, "p3": p3, "part": part, "pr1": pr1, "o": o, "O": maiuscula(o),
                       "sub": subjuntivo(inf, pr1), "fut": futuro(inf), "Fut": maiuscula(futuro(inf)),
-                      "Futp": maiuscula(futuro(inf, plural=True))}
+                      "Futp": maiuscula(futuro(inf, plural=True)), "ger": gerundio(inf)}
             for t in ESCAPE_1P:
                 if inf.startswith("re") and ("re{" in t or "Re{" in t):
                     continue  # "re" sobre verbo que ja comeca com "re" nao e palavra
@@ -159,7 +165,7 @@ def casos():
             for t in ESCAPE_3P:
                 yield "acao 3a pessoa ou passiva", "RETRY", maiuscula(t.format(**campos))
             for t in PERMITIDA:
-                if inf in PRESSUPOE and any(k in t for k in ("{inf}", "{fut}", "{Fut}", "{Futp}", "{pr1}", "{part}", "{sub}")):
+                if inf in PRESSUPOE and any(k in t for k in ("{inf}", "{fut}", "{Fut}", "{Futp}", "{pr1}", "{part}", "{sub}", "{ger}")):
                     # verbo que pressupoe acao anterior: nenhuma forma o libera
                     yield "pressuposicao no verbo", "RETRY", maiuscula(t.format(**campos))
                 else:

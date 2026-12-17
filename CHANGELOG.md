@@ -10,7 +10,8 @@
 - Pressuposição também no futuro ("reenviarei", "terminarei de", "retomarei"); a regra de data relativa reconhece o futuro simples como plano; "restando enviar" entra como pendência.
 - **Ataque da Muse:** escape da família "repor" ("Reporei o arquivo", "Vou repor o arquivo"; o segundo já escapava no main). Fechado, e a família foi generalizada pelo gerador: o futuro passivo do #28 deixava passar "será reenviado" e "vai ser republicado" (escape que estava no main), e palavras reais fora da lista fechada de "re" passavam ("reativar", "reaprovado", "recolocar"). Agora o prefixo "re" sobre qualquer forma de verbo de ação da lista pressupõe ação anterior; "rever", "revisar", "responder" e "remover" continuam passando.
 - "Vamos publicar amanhã" deixa de ser barrado pela regra de data relativa ("vamos", "irei", "iremos" e "pretendo" reconhecidos como plano).
-- **Gerador:** 11334 casos, escape 0/7882, alarme falso 0/3452. Testes FU1 a FU24.
+- **Reataque da Muse:** o gerúndio ficou fora da regra geral ("Vou estar reenviando", "refazendo", "repondo", "republicando" davam OK). Fechado; "utilizar", "usar", "definir" e "passar" entram na lista (fecham "reutilizar", "redefinir", "repassar" e liberam "definirei", "passarei").
+- **Gerador:** 11634 casos, escape 0/8026, alarme falso 0/3608. Testes FU1 a FU30.
 
 ## Não lançado: redução de falsos positivos (2026-12-17)
 

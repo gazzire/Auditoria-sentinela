@@ -2438,6 +2438,14 @@ for _nome, _rasc, _esp in [
     ("FU22 re geral no participio (reaprovado)", "O PR sera reaprovado amanha.", "RETRY"),
     ("FU23 rever e revisar nao pressupoem", "Vou rever o contrato e revisar a planilha.", "OK"),
     ("FU24 verbos comuns com re na raiz passam", "Vou responder o cliente.", "OK"),
+    ("FU25 gerundio com re pressupoe (reenviando)", "Vou estar reenviando o relatorio.", "RETRY"),
+    ("FU26 gerundio com re pressupoe (refazendo)", "Vou estar refazendo o desenho.", "RETRY"),
+    ("FU27 gerundio com re pressupoe (repondo)", "Vou estar repondo o arquivo.", "RETRY"),
+    ("FU28 gerundio com re pressupoe (republicando)", "Vou estar republicando o post.", "RETRY"),
+    ("FU29a reutilizar pressupoe", "Vou reutilizar o modelo.", "RETRY"),
+    ("FU29b redefinir pressupoe", "Vou redefinir o escopo.", "RETRY"),
+    ("FU29c repassar pressupoe", "Vou repassar o arquivo.", "RETRY"),
+    ("FU30 gerundio sem re e futuro dos verbos novos passam", "Vou estar enviando o relatorio. Definirei o escopo amanha.", "OK"),
 ]:
     caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
 if _modo_fp is None:

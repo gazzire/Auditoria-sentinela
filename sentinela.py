@@ -1910,7 +1910,8 @@ _VERBOS_FUTURO = (
     "compartilhar documentar implementar ligar falar perguntar consultar levantar buscar procurar "
     "calcular medir registrar anotar incluir adicionar alterar mudar trocar substituir separar juntar "
     "baixar carregar importar imprimir digitalizar publicar desenhar projetar planejar estudar "
-    "investigar pesquisar acompanhar monitorar cobrar lembrar marcar desmarcar reservar contratar"
+    "investigar pesquisar acompanhar monitorar cobrar lembrar marcar desmarcar reservar contratar "
+    "utilizar usar definir passar"
 ).split()
 _FUTUROS_1P = {v + s for v in _VERBOS_FUTURO for s in ("ei", "emos")} | {
     "farei", "faremos", "direi", "diremos", "trarei", "traremos", "porei", "poremos", "reporei", "reporemos"}
@@ -1924,9 +1925,10 @@ def _formas_de_acao() -> set:
             continue
         raiz, vogal = v[:-2], v[-2]
         part = raiz + ("ad" if vogal == "a" else "id")
-        formas |= {v, v + "ei", v + "emos", part + "o", part + "a", part + "os", part + "as"}
+        gerundio = raiz + {"a": "ando", "e": "endo", "i": "indo"}.get(vogal, "ndo")
+        formas |= {v, v + "ei", v + "emos", part + "o", part + "a", part + "os", part + "as", gerundio}
     return formas | {"feito", "feita", "aberto", "aberta", "escrito", "escrita", "posto", "posta",
-                     "fazer", "farei", "faremos", "por", "porei", "poremos"} - {"por"}
+                     "fazer", "farei", "faremos", "fazendo", "pondo", "porei", "poremos"}
 
 
 _FORMAS_DE_ACAO = _formas_de_acao()
