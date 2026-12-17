@@ -26,7 +26,7 @@ A Sentinela foi construída em um único dia, 17 de dezembro de 2026, entre o do
 
 Os números, conferidos no GitHub e na execução:
 
-- **20 pull requests fundidos** no dia (do #1 ao #24), cada um com testes que falham no código anterior e CI verde antes da fusão. O primeiro commit do repositório é das 11h33 e a última fusão do dia, das 17h47 (horário de Brasília).
+- **20 pull requests fundidos** no dia (do #1 ao #24), cada PR de código com testes que falham no código anterior e CI verde antes da fusão. O primeiro commit do repositório é das 07h26 e a última fusão do dia, das 17h47 (horário de Brasília).
 - **Testes de regressão:** contagem no quadro acima, gerada pela execução. **Fase 2:** 73 testes.
 - **Benchmark sintético:** 0 escapes em 58 ataques; 7 alarmes falsos declarados em 18 casos legítimos.
 - **Uso real (modo fechado):** 0 escapes em 125 respostas a barrar; 3 alarmes falsos declarados em 65.
