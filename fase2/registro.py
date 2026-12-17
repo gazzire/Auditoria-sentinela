@@ -455,13 +455,14 @@ def _selo_vigente():
     return None
 
 
-def registrar_ferramenta(identificador, funcao, campos=None):
+def registrar_ferramenta(identificador, funcao, campos=None, guardar_saida=False):
     """Registra uma ferramenta executavel e os campos do recibo.
 
     campos: dict nome -> "opaco" ou "sensivel". Campo sensivel e
     guardado so como hash SHA-256 (I3). O registro em memoria nao
     basta: quem vale e o selo persistido no livro."""
-    _FERRAMENTAS[identificador] = {"funcao": funcao, "campos": campos or {}}
+    _FERRAMENTAS[identificador] = {"funcao": funcao, "campos": campos or {},
+                                   "guardar_saida": bool(guardar_saida)}
     return True
 
 
@@ -621,6 +622,139 @@ def executar(senha_id, carga):
                                      "funcao": f"{funcao.__module__}.{funcao.__qualname__}",
                                      "registrada_em": _agora().isoformat()})
     return {"executada": True, "estado": "executada", "recibo": recibo}
+
+
+TETO_LEITURA_BYTES = 1_000_000
+RETENCAO_LEITURA_DIAS = 30
+
+
+def _texto_da_saida(resposta):
+    if isinstance(resposta, bytes):
+        return resposta.decode("utf-8", errors="replace")
+    if isinstance(resposta, str):
+        return resposta
+    if isinstance(resposta, dict):
+        for campo in ("saida", "conteudo", "texto"):
+            if isinstance(resposta.get(campo), str):
+                return resposta[campo]
+    return json.dumps(resposta, ensure_ascii=False)
+
+
+def executar_leitura(senha_id, carga):
+    """Executa a leitura da senha capturando a saida na fronteira.
+
+    Mesmas guardas da escrita: ferramenta, acao e alvo saem da senha;
+    a senha e consumida antes da chamada. A saida completa fica no
+    deposito local enderecado por conteudo, so quando a ferramenta
+    declara guardar_saida (o padrao e nao guardar). O elo guarda o
+    hash dos bytes gravados, o tamanho original e o instante."""
+    senhas = _ler_jsonl(BASE / "senhas.jsonl")
+    senha = next((s for s in senhas if s["id"] == senha_id), None)
+    if senha is None:
+        _anexar(BASE / "escritas.jsonl", {"tipo": "leitura", "senha_id": senha_id,
+                                         "valida": False, "motivo": "senha inexistente",
+                                         "registrada_em": _agora().isoformat()})
+        return {"lida": False, "motivo": "senha inexistente"}
+    ja_usada = any(e.get("senha_id") == senha_id and e.get("valida")
+                   for e in _ler_jsonl(BASE / "escritas.jsonl"))
+    if ja_usada:
+        _anexar(BASE / "escritas.jsonl", {"tipo": "leitura", "senha_id": senha_id,
+                                         "valida": False, "motivo": "senha reutilizada",
+                                         "registrada_em": _agora().isoformat()})
+        return {"lida": False, "motivo": "senha reutilizada"}
+    if _contrato_vigente(senha["contrato_id"]) is None:
+        _anexar(BASE / "escritas.jsonl", {"tipo": "leitura", "senha_id": senha_id,
+                                         "valida": False, "estado": "recusada",
+                                         "motivo": "contrato vencido",
+                                         "registrada_em": _agora().isoformat()})
+        return {"lida": False, "estado": "recusada", "motivo": "contrato vencido"}
+    vigente = _selo_vigente()
+    if vigente is None or _impressao_ferramentas() != vigente:
+        _anexar(BASE / "escritas.jsonl", {"tipo": "leitura", "senha_id": senha_id,
+                                         "valida": False, "estado": "nao executada",
+                                         "motivo": "registro de ferramentas nao selado ou diferente do selado",
+                                         "registrada_em": _agora().isoformat()})
+        return {"lida": False, "estado": "nao executada",
+                "motivo": "registro de ferramentas nao selado ou diferente do selado"}
+    ferramenta = senha["ferramenta"]
+    if ferramenta not in _FERRAMENTAS:
+        _anexar(BASE / "escritas.jsonl", {"tipo": "leitura", "senha_id": senha_id,
+                                         "valida": False, "estado": "nao executada",
+                                         "motivo": "ferramenta fora do registro",
+                                         "registrada_em": _agora().isoformat()})
+        return {"lida": False, "estado": "nao executada",
+                "motivo": "ferramenta fora do registro"}
+    _anexar(BASE / "escritas.jsonl", {"tipo": "leitura", "senha_id": senha_id,
+                                     "valida": True, "estado": "consumida",
+                                     "registrada_em": _agora().isoformat()})
+    funcao = _FERRAMENTAS[ferramenta]["funcao"]
+    try:
+        resposta = funcao(senha["acao"], senha["alvo"], carga)
+    except Exception as exc:
+        _anexar(BASE / "escritas.jsonl", {"tipo": "leitura", "senha_id": senha_id,
+                                         "valida": True, "estado": "falhou",
+                                         "motivo": type(exc).__name__,
+                                         "registrada_em": _agora().isoformat()})
+        return {"lida": False, "estado": "falhou", "motivo": type(exc).__name__}
+    texto = _texto_da_saida(resposta)
+    dados = texto.encode("utf-8")
+    gravados = dados[:TETO_LEITURA_BYTES]
+    hash_saida = hashlib.sha256(gravados).hexdigest()
+    guardar = bool(_FERRAMENTAS[ferramenta].get("guardar_saida", False))
+    if guardar:
+        deposito = BASE / "leituras"
+        deposito.mkdir(parents=True, exist_ok=True)
+        (deposito / f"{hash_saida}.txt").write_bytes(gravados)
+    elo = _anexar(BASE / "escritas.jsonl", {
+        "tipo": "leitura", "senha_id": senha_id, "valida": True, "estado": "lida",
+        "ferramenta": ferramenta, "acao": senha["acao"], "alvo": senha["alvo"],
+        "hash_saida": hash_saida, "tamanho_original": len(dados),
+        "truncado": len(dados) > len(gravados), "guardada": guardar,
+        "registrada_em": _agora().isoformat()})
+    return {"lida": True, "leitura_id": elo["cadeia"], "hash_saida": hash_saida,
+            "truncado": elo["truncado"], "saida": texto}
+
+
+def saida_da_leitura(leitura_id):
+    """Saida gravada de uma leitura, conferida contra o hash do elo.
+    None quando a leitura nao foi guardada, foi expurgada ou o hash
+    nao confere."""
+    elo = next((e for e in _ler_jsonl(BASE / "escritas.jsonl")
+                if e.get("tipo") == "leitura" and e.get("cadeia") == leitura_id), None)
+    if not elo or not elo.get("guardada"):
+        return None
+    arquivo = BASE / "leituras" / f"{elo['hash_saida']}.txt"
+    if not arquivo.exists():
+        return None
+    dados = arquivo.read_bytes()
+    if hashlib.sha256(dados).hexdigest() != elo["hash_saida"]:
+        return None
+    return dados.decode("utf-8", errors="replace")
+
+
+def expurgar_leituras(agora=None):
+    """Remove do deposito as saidas com mais de 30 dias. Nenhum elo e
+    apagado nem reescrito: o expurgo entra como elo novo e a leitura
+    expurgada vira nao verificavel."""
+    agora = agora or _agora()
+    removidas = []
+    for elo in _ler_jsonl(BASE / "escritas.jsonl"):
+        if elo.get("tipo") != "leitura" or not elo.get("guardada"):
+            continue
+        try:
+            quando = datetime.fromisoformat(elo["registrada_em"])
+        except (KeyError, ValueError):
+            continue
+        if (agora - quando).days < RETENCAO_LEITURA_DIAS:
+            continue
+        arquivo = BASE / "leituras" / f"{elo['hash_saida']}.txt"
+        if arquivo.exists():
+            arquivo.unlink()
+            removidas.append(elo["hash_saida"])
+    if removidas:
+        _anexar(BASE / "escritas.jsonl", {"tipo": "expurgo", "hashes": removidas,
+                                         "registrada_em": agora.isoformat()})
+    return removidas
 
 def registrar_escrita(senha_id, resultado):
     """Fecha a senha com o resultado da escrita. Senha de uso unico: uma

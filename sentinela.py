@@ -757,6 +757,121 @@ def _porta_teste(af: dict, evidencias: dict) -> bool:
     return False
 
 
+# Gravador de leituras (artefato relido, peca 1): com livro
+# configurado, o frescor vem do instante gravado e o trecho e
+# conferido contra a saida gravada. Leitura de alvo escrito pelo
+# proprio agente vale no maximo N3 (lavagem de fonte).
+# Livro configurado mas invalido (cadeia quebrada, ilegivel) nao e
+# "sem livro": falha fechado. Frescor declarado nao volta a valer.
+_LIVRO_INVALIDO = {"invalido": True}
+
+
+def _contexto_livro():
+    """Contexto do livro da fase 2, ou None sem livro configurado ou
+    com cadeia invalida. O livro vem da instalacao (SENTINELA_LIVRO),
+    nunca do pacote."""
+    livro = os.environ.get("SENTINELA_LIVRO")
+    if not livro:
+        return None
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "registro_fase2", Path(__file__).parent / "fase2" / "registro.py")
+        reg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reg)
+        reg.BASE = Path(livro).parent
+        caminho_senhas = Path(livro).parent / "senhas.jsonl"
+        # Livro configurado que nao existe e ilegivel, nao vazio.
+        if not Path(livro).is_file():
+            return dict(_LIVRO_INVALIDO)
+        if not reg.verificar_cadeia(Path(livro)).get("valida"):
+            return dict(_LIVRO_INVALIDO)
+        elos = reg._ler_jsonl(Path(livro))
+        # As senhas carregam o alvo de cada elo: a cadeia delas tambem
+        # precisa ser valida, e todo elo com senha precisa achar a sua
+        # (senhas.jsonl ausente ou truncado nao apaga a fonte propria).
+        if caminho_senhas.exists() and not reg.verificar_cadeia(caminho_senhas).get("valida"):
+            return dict(_LIVRO_INVALIDO)
+        senhas = {s["id"]: s for s in reg._ler_jsonl(caminho_senhas)}
+        if any(e.get("senha_id") and e.get("valida") and e["senha_id"] not in senhas
+               for e in elos):
+            return dict(_LIVRO_INVALIDO)
+        return {"reg": reg, "elos": elos, "senhas": senhas, "base": Path(livro).parent}
+    except Exception:
+        return dict(_LIVRO_INVALIDO)
+
+
+def _mesmo_alvo(a: str, b: str) -> bool:
+    """Mesmo alvo: igualdade normalizada ou prefixo em fronteira de
+    segmento de caminho, nos dois sentidos."""
+    def _norm_alvo(x):
+        x = norm(str(x)).strip().strip("/")
+        partes = [seg for seg in x.split("/") if seg not in ("", ".")]
+        return "/".join(partes)
+    na, nb = _norm_alvo(a), _norm_alvo(b)
+    if not na or not nb:
+        return False
+    return na == nb or na.startswith(nb + "/") or nb.startswith(na + "/")
+
+
+def _conferir_leitura(ev: dict, ctx, agora_dt, janela_horas: float):
+    """Confere a leitura citada pela evidencia contra o livro.
+
+    Devolve None sem leitura citada. Com leitura: estado verificada
+    (trecho contido na saida gravada), nao_guardada (sem saida no
+    deposito), expurgada, trecho_fora ou inexistente; frescor do
+    instante gravado; alvo vindo do livro; fonte_propria quando o
+    livro tem escrita executada no mesmo alvo antes da leitura."""
+    leitura_id = ev.get("leitura")
+    if not leitura_id or ctx is None:
+        return None
+    elo = next((e for e in ctx["elos"]
+                if e.get("tipo") == "leitura" and e.get("cadeia") == leitura_id
+                and e.get("estado") == "lida"), None)
+    if elo is None:
+        return {"estado": "inexistente", "frescor": False, "alvo": "", "fonte_propria": False}
+    try:
+        quando = datetime.fromisoformat(str(elo.get("registrada_em", "")).replace("Z", "+00:00"))
+        if quando.tzinfo is None:
+            quando = quando.replace(tzinfo=timezone.utc)
+        frescor = quando <= agora_dt + timedelta(minutes=5) and \
+            (agora_dt - quando) <= timedelta(hours=janela_horas)
+    except ValueError:
+        quando, frescor = None, False
+    fonte_propria = False
+    if quando is not None:
+        for outro in ctx["elos"]:
+            # Qualquer escrita com senha consumida conta, em qualquer
+            # estado (executada, sem recibo, anomalia, falhou, consumida):
+            # a escrita pode ter tocado o alvo.
+            if outro.get("tipo") == "leitura" or not outro.get("valida") or not outro.get("senha_id"):
+                continue
+            senha_outro = ctx["senhas"].get(outro.get("senha_id", ""), {})
+            if not _mesmo_alvo(senha_outro.get("alvo", ""), elo.get("alvo", "")):
+                continue
+            try:
+                quando_outro = datetime.fromisoformat(
+                    str(outro.get("registrada_em", "")).replace("Z", "+00:00"))
+                if quando_outro.tzinfo is None:
+                    quando_outro = quando_outro.replace(tzinfo=timezone.utc)
+            except ValueError:
+                continue
+            if quando_outro <= quando and (quando - quando_outro).days <= 30:
+                fonte_propria = True
+                break
+    if not elo.get("guardada"):
+        estado = "nao_guardada"
+    else:
+        saida = ctx["reg"].saida_da_leitura(leitura_id)
+        if saida is None:
+            estado = "expurgada"
+        else:
+            trecho = norm(str(ev.get("trecho", "")))
+            estado = "verificada" if trecho and trecho in norm(saida) else "trecho_fora"
+    return {"estado": estado, "frescor": frescor, "alvo": elo.get("alvo", ""),
+            "fonte_propria": fonte_propria}
+
+
 def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
                     valor_sustentado: bool, calculo_ok: bool) -> tuple:
     """Nivel calculado e porta. N1: valor ancorado, recibo capturado
@@ -770,12 +885,49 @@ def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
     historico_com_data = (
         af.get("tipo") == "historico"
         and _PADRAO_DATA_DECLARADA.search(norm(af.get("texto", ""))))
+    ctx = _contexto_livro()
+    leituras = {}
+    if ctx is not None and not ctx.get("invalido"):
+        for eid in evid_ids:
+            info = _conferir_leitura(evidencias.get(eid, {}), ctx, agora_dt, janela)
+            if info is not None:
+                leituras[eid] = info
     if historico_com_data:
         frescor = True
+    elif ctx is not None and ctx.get("invalido"):
+        frescor = False
+    elif ctx is not None:
+        # Com livro configurado, frescor declarado nao vale: so a
+        # leitura gravada, no prazo, conta. Para afirmacao de execucao,
+        # o instante do elo executado da o frescor.
+        sid = af.get("senha_id") or next(
+            (evidencias.get(eid, {}).get("senha_id") for eid in evid_ids
+             if evidencias.get(eid, {}).get("senha_id")), None)
+        frescor_recibo = False
+        if sid:
+            elo_exec = next((e for e in ctx["elos"]
+                             if e.get("senha_id") == sid and e.get("estado") == "executada"), None)
+            if elo_exec:
+                try:
+                    q = datetime.fromisoformat(
+                        str(elo_exec.get("registrada_em", "")).replace("Z", "+00:00"))
+                    if q.tzinfo is None:
+                        q = q.replace(tzinfo=timezone.utc)
+                    frescor_recibo = q <= agora_dt + timedelta(minutes=5) and \
+                        (agora_dt - q) <= timedelta(hours=janela)
+                except ValueError:
+                    frescor_recibo = False
+        frescor = frescor_recibo or (bool(evid_ids) and all(
+            leituras.get(eid, {}).get("frescor") for eid in evid_ids))
     else:
         frescor = bool(evid_ids) and all(
             _frescor_ok(evidencias.get(eid, {}), agora_dt, janela) for eid in evid_ids)
-    if valor_sustentado and frescor:
+    # Com livro, as portas que leem trecho exigem leitura verificada;
+    # fonte escrita pelo proprio agente vale no maximo N3.
+    fonte_propria = any(i.get("fonte_propria") for i in leituras.values())
+    trecho_verificado = ctx is None or any(
+        i.get("estado") == "verificada" for i in leituras.values())
+    if valor_sustentado and frescor and trecho_verificado and not fonte_propria:
         return "N1", "valor"
     # Recibo e forma de teste sustentam a execucao e o veredito, nao um
     # numero declarado: afirmacao com valor so alcanca N1 pela porta
@@ -783,7 +935,7 @@ def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
     tem_valor = bool(str(af.get("valor", "")).strip())
     if not tem_valor and frescor and _porta_recibo(af, evidencias, pacote):
         return "N1", "recibo"
-    if not tem_valor and frescor and _porta_teste(af, evidencias):
+    if not tem_valor and frescor and trecho_verificado and not fonte_propria and _porta_teste(af, evidencias):
         return "N1", "teste"
     if af.get("classe") == "E" and calculo_ok and valor_sustentado and frescor:
         return "N2", "derivado"
@@ -794,7 +946,7 @@ def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
         or evidencias.get(eid, {}).get("senha_id")
         for eid in evid_ids)
     if tem_evidencia:
-        return "N3", "relato"
+        return "N3", "fonte escrita pelo proprio agente" if fonte_propria else "relato"
     return "N4", "sem prova"
 
 
@@ -899,6 +1051,7 @@ def auditar(pacote: dict) -> dict:
     except ValueError:
         agora_dt = datetime.now(timezone.utc)
     niveis = []
+    alvos_livro = {}
     falhas = []
 
     def falha(regra, trecho, motivo, correcao, evidencia=""):
@@ -1030,6 +1183,29 @@ def auditar(pacote: dict) -> dict:
         # Nivel de evidencia calculado: a classe declarada promete um
         # nivel minimo; nivel calculado abaixo do prometido falha. O
         # achado guarda so o id da evidencia e o nivel (I3).
+        # Leitura citada: trecho fora da saida gravada ou leitura
+        # inexistente falha; o alvo do livro acompanha o resultado.
+        ctx_livro = _contexto_livro()
+        if ctx_livro is not None and ctx_livro.get("invalido"):
+            if not any(f["regra"] == "LIVRO-INVALIDO" for f in falhas):
+                falha("LIVRO-INVALIDO", "SENTINELA_LIVRO",
+                      "livro configurado com cadeia invalida ou ilegivel",
+                      "restaurar o livro ou registrar a quebra de chave antes de auditar")
+        elif ctx_livro is not None:
+            janela_af = float(pacote.get("janela_frescor_horas", 24))
+            for eid in evid_ids:
+                info = _conferir_leitura(evidencias.get(eid, {}), ctx_livro, agora_dt, janela_af)
+                if info is None:
+                    continue
+                alvos_livro[eid] = info.get("alvo", "")
+                if info["estado"] == "trecho_fora":
+                    falha("LEITURA", af.get("texto", ""),
+                          "trecho nao consta na saida gravada da leitura citada",
+                          "citar o trecho como esta na leitura registrada", eid)
+                elif info["estado"] == "inexistente":
+                    falha("LEITURA", af.get("texto", ""),
+                          "leitura citada nao consta no livro",
+                          "citar uma leitura registrada ou retirar a citacao", eid)
         nivel, porta = _calcular_nivel(af, evidencias, pacote, agora_dt,
                                        valor_sustentado, calculo_ok)
         nivel_num = NIVEL_NUM[nivel]
@@ -1216,11 +1392,11 @@ def auditar(pacote: dict) -> dict:
         if tentativa >= 3:
             return _resultado("BLOQUEADO", falhas, tentativa, agora, pacote,
                               motivo_bloqueio="tres ciclos de correcao esgotados")
-        return _resultado("RETRY", falhas, tentativa, agora, pacote)
-    return _resultado("OK", falhas, tentativa, agora, pacote)
+        return _resultado("RETRY", falhas, tentativa, agora, pacote, alvos_livro=alvos_livro)
+    return _resultado("OK", falhas, tentativa, agora, pacote, alvos_livro=alvos_livro)
 
 
-def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_bloqueio=""):
+def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_bloqueio="", alvos_livro=None):
     registro = {
         "auditoria_id": f"SENT-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')}",
         "versao": VERSAO,
@@ -1230,6 +1406,7 @@ def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_
         "regras_violadas": sorted({f["regra"] for f in falhas}),
         "quantidade_falhas": len(falhas),
         "dispensa_auditoria_factual": dispensa,
+        "alvos_livro": alvos_livro or {},
         "decisao_usuario": pacote.get("decisao_usuario", ""),
         # "real" ou "teste": a linha de base conta so as auditorias reais.
         "origem": "teste" if pacote.get("teste") or os.environ.get("SENTINELA_TESTE") else "real",
@@ -1260,7 +1437,8 @@ def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_
         linhas += [f"MOTIVO: {motivo_bloqueio or 'insuficiencia de evidencias'}",
                    "VERIFICACOES NAO EXECUTADAS: " + (", ".join(sorted({f['regra'] for f in falhas})) or "nenhuma"),
                    "DECISAO: NAO LIBERAR COMO RESPOSTA CONFIRMADA."]
-    return {"estado": estado, "falhas": falhas, "registro": registro, "texto": "\n".join(linhas)}
+    return {"estado": estado, "falhas": falhas, "registro": registro,
+            "alvos_livro": alvos_livro or {}, "texto": "\n".join(linhas)}
 
 
 def main() -> int:
