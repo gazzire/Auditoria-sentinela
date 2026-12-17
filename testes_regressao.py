@@ -1415,11 +1415,11 @@ def _caso_an():
     ok = ok and not _guarda.conferir([_lista, _casos, "README.md"], _base, _novo)
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | AN10 guarda reprova os quatro diffs e aprova o valido")
-    # AN11: guarda da base reprova o PR que adultera o proprio guarda
+    # AN11-LISTA: guarda da base reprova o PR que adultera o proprio guarda
     ok = bool(_guarda.conferir([_lista, "benchmark/guarda_lista.py"], _base, _base))
     ok = ok and not _guarda.conferir([_lista, _casos, "README.md"], _base, _novo)
     resultados.append(ok)
-    print(f"{'PASSOU' if ok else 'FALHOU'} | AN11 guarda da base reprova guarda adulterado")
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN11-LISTA guarda da base reprova guarda adulterado")
 
 
 _caso_an()
