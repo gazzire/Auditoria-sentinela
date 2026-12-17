@@ -178,10 +178,34 @@ with tempfile.TemporaryDirectory() as tmp:
 
 with tempfile.TemporaryDirectory() as tmp:
     registro.BASE = Path(tmp)
+    registro._anexar(Path(tmp) / "ancoras.jsonl", {"tipo": "teste", "n": 1})
+    registro._anexar(Path(tmp) / "ancoras.jsonl", {"tipo": "teste", "n": 2})
     r = registro.rotacionar_chave("teste")
-    caso("AS4 rotacao sem chave antiga registra quebra", r["quebra_registrada"] is True)
+    caso("AS4 rotacao com chave antiga assina transicao", r["transicao_assinada"] is True)
+    registro._anexar(Path(tmp) / "ancoras.jsonl", {"tipo": "teste", "n": 3})
     v = registro.verificar_cadeia(Path(tmp) / "ancoras.jsonl")
-    caso("AS5 quebra aparece como anomalia", len(v["anomalias"]) == 1 and v["trecho_anterior_verificado"] is False)
+    caso("AS5 cadeia valida apos rotacao", v["valida"] is True and not v["anomalias"])
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    registro._anexar(Path(tmp) / "ancoras.jsonl", {"tipo": "teste", "n": 1})
+    kid = registro._kid_atual()
+    (Path(tmp) / "chaves" / f"{kid}.key").unlink()
+    registro._anexar(Path(tmp) / "ancoras.jsonl", {"tipo": "teste", "n": 2})
+    v = registro.verificar_cadeia(Path(tmp) / "ancoras.jsonl")
+    caso("AS6 perda de chave vira anomalia, cadeia nova valida",
+         v["valida"] is True and len(v["anomalias"]) >= 1 and v["trecho_anterior_verificado"] is False)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    registro._anexar(Path(tmp) / "ancoras.jsonl", {"tipo": "teste", "n": 1})
+    linhas = (Path(tmp) / "ancoras.jsonl").read_text(encoding="utf-8").splitlines()
+    adulterado = json.loads(linhas[0]); adulterado["kid"] = "00000000"
+    linhas[0] = json.dumps(adulterado, ensure_ascii=False)
+    (Path(tmp) / "ancoras.jsonl").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    v = registro.verificar_cadeia(Path(tmp) / "ancoras.jsonl")
+    caso("AS7 kid adulterado nao passa como valido",
+         v["valida"] is False or v["trecho_anterior_verificado"] is False)
 
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
