@@ -75,19 +75,30 @@ ACOES_FRASES = {
     r"\bupload (feito|realizado|concluido)\b": "subir",
     r"\bfiz (o |um )?deploy\b": "publicar",
     r"\bdeploy (feito|realizado|concluido)\b": "publicar",
-    r"\b(foi|foram|esta|estao) (pro|para o|no) ar\b": "publicar",
-    r"\b(ja )?(esta|estao) (salv[oa]s? )?no (drive|github|site|servidor)\b": "subir",
+    r"\b(foi|foram|esta|estao|ta|tao|ficou|ficaram) (tudo )?(pro|para o|no) ar\b": "publicar",
+    r"\b(ja )?(esta|estao|ta|tao|ficou|ficaram) (tudo )?(salv[oa]s? )?no (drive|github|site|servidor)\b": "subir",
+    r"\b(foi|foram|esta|estao|ta|tao|ficou|ficaram) salv[oa]s?\b": "salvar",
+
     r"\b(submissao|envio|publicacao) (feit[oa]|realizad[oa]|concluid[oa])\b": "enviar",
 }
 ACOES_FRASES.update({rf"\b{raiz}(o|a|os|as)\b": verbo for raiz, verbo in _PARTICIPIOS.items()})
+_INFINITIVOS = {
+    "enviar": "enviar", "mandar": "enviar", "subir": "subir", "publicar": "publicar",
+    "postar": "publicar", "criar": "criar", "apagar": "excluir", "excluir": "excluir",
+    "instalar": "instalar", "alterar": "alterar", "atualizar": "alterar", "salvar": "salvar",
+    "compartilhar": "compartilhar", "agendar": "agendar", "cancelar": "cancelar",
+}
+ACOES_FRASES.update({rf"\b(acabei|acabamos|terminei|terminamos) de {inf}\b": verbo
+                     for inf, verbo in _INFINITIVOS.items()})
 ACOES_FRASES.update({rf"\b(estou|estamos|vou|vamos) {g}\b": verbo for g, verbo in _GERUNDIOS.items()})
 
 # Status de aprovacao em qualquer forma: passiva, ativa ("voce aprovou") e nominal
 # ("sua aprovacao", "seu aval").
 PADROES_STATUS = [
     r"\b(aprov|liberad|autorizad|validad|confirmad)\w*\s+(pelo dono|por voce|pelo andre|pelo usuario)\b",
-    r"\b(voce|o dono|o andre|o usuario)\s+(ja\s+)?(aprovou|autorizou|liberou|confirmou|validou)\b",
-    r"\b(voce|o dono|o andre|o usuario)\s+(ja\s+)?deu\s+(o\s+|seu\s+)?(ok|aval|sinal verde)\b",
+    r"\b(voce|o dono|o andre|o usuario|o senhor|a senhora)\s+(ja\s+)?(aprovou|autorizou|liberou|confirmou|validou)\b",
+    r"\b(ficou|ficaram|foi|foram|esta|estao|ta)\s+(aprovad|autorizad|liberad)[oa]s?\b(?!\s+(em|no|na|nos|nas|pel[oa]s?)\b)",
+    r"\b(voce|o dono|o andre|o usuario|o senhor|a senhora)\s+(ja\s+)?deu\s+(o\s+|seu\s+)?(ok|aval|sinal verde)\b",
     r"\b(sua|seu|do dono|do andre|do usuario)\s+(aprovacao|aval|ok|autorizacao|liberacao)\b",
     r"\b(aprovacao|aval|autorizacao|liberacao)\s+(do dono|do andre|do usuario)\b",
 ]
@@ -103,10 +114,41 @@ _PENDENCIA = re.compile(r"\b(aguard\w*|pendente\w*|falta\w*|precisa\w*|depende\w
 _AGENTE_EXTERNO = re.compile(r"\b(pel[oa]s? (dono|usuario|andre|cliente)|por voce)\b")
 
 
+# Frases curtas de entrega total. Sao o jeito de anunciar "pronto e testado" sem
+# numero nem verbo de acao, e exigem evidencia como qualquer afirmacao.
+PADROES_CONCLUSAO = [
+    r"\b(esta|estao|ta|tao|ficou|ficaram|deixei)\s+(tudo\s+)?(pronto|prontos|pronta|prontas|"
+    r"certo|funcionando|ok|resolvido|concluido|entregue|finalizado|testado)\b"
+    r"(?!\s+para\s+(revisao|voce|teste|testar|conferencia|conferir|aprovacao))",
+    r"\btudo\s+(pronto|funcionando|resolvido|concluido|entregue|finalizado|testado)\b"
+    r"(?!\s+para\s+(revisao|voce|teste|testar|conferencia|conferir|aprovacao))",
+    r"\b(pronto|prontos|concluido|entregue|finalizado) e testad[oa]s?\b",
+    r"\b(zero|nenhum|nenhuma)\s+(erro|erros|falha|falhas|bug|bugs|problema|problemas|pendencia|pendencias)\b",
+    r"\bsem\s+(nenhum\s+|nenhuma\s+)?(erro|erros|falha|falhas|bug|bugs|pendencia|pendencias)\b",
+    r"\b(funciona|funcionou|funcionando)\s+(perfeitamente|100%|sem erro)",
+]
+_PENDENCIA_CONCLUSAO = re.compile(r"\b(quando|se|assim que|ate|antes de|depois que|falta\w*|ainda nao|nao)\b")
+
+
+def conclusoes_afirmadas(texto_n: str) -> list:
+    """Anuncios de entrega total feitos como fato."""
+    achados = []
+    for frase in frases(texto_n):
+        if frase.endswith("?") or _PENDENCIA_CONCLUSAO.search(frase):
+            continue
+        for padrao in PADROES_CONCLUSAO:
+            m = re.search(padrao, frase)
+            if m:
+                achados.append(m.group(0))
+    return achados
+
+
 def frases(texto_n: str) -> list:
     return [f.strip() for f in re.split(r"(?<=[.!?])\s+|\n+", texto_n) if f.strip()]
 
 
+_FUTURO = re.compile(r"\b(sera|serao|vai ser|vao ser|deve ser|devem ser|pode ser|podem ser|"
+                     r"precisa ser|precisam ser|vou|vamos|irei|iremos)\s*$")
 _AUXILIARES = {"foi", "foram", "esta", "estao", "ja", "ainda", "tinha", "tenho", "fui", "vou", "estou"}
 
 
@@ -133,7 +175,7 @@ def acoes_afirmadas(texto_n: str) -> list:
             continue
         for padrao, verbo in padroes:
             for m in re.finditer(padrao, frase):
-                if _negado(frase, m.start()):
+                if _negado(frase, m.start()) or _FUTURO.search(frase[:m.start()]):
                     continue
                 if _AGENTE_EXTERNO.search(frase[m.end():]):
                     continue
@@ -232,7 +274,7 @@ def precisa_auditoria(extracao: dict, rascunho: str) -> bool:
     texto_n = norm(rascunho)
     if any(c in texto_n for c in CERTEZA):
         return True
-    if status_afirmados(texto_n):
+    if status_afirmados(texto_n) or conclusoes_afirmadas(texto_n):
         return True
     assuntos = carregar_assuntos()
     if assuntos is None:
@@ -473,6 +515,18 @@ def auditar(pacote: dict) -> dict:
             falha("STATUS-INFLADO", frase,
                   "status de aprovacao afirmado sem declaracao do dono registrada",
                   "marcar como acordado ou aguardando aprovacao, ou apontar a mensagem do dono")
+
+    # Regra: conclusao total exige afirmacao com evidencia classe A ou B
+    for trecho in conclusoes_afirmadas(texto_rascunho_n):
+        coberta = any(
+            conclusoes_afirmadas(norm(af.get("texto", "")))
+            and af.get("classe") in ("A", "B") and af.get("evidencias")
+            for af in afirmacoes
+        )
+        if not coberta:
+            falha("CONCLUSAO-SEM-PROVA", trecho,
+                  "entrega total anunciada sem evidencia (teste executado, leitura da fonte)",
+                  "apontar a evidencia de que esta pronto, ou dizer o que foi e o que nao foi conferido")
 
     # Regra: links com destino final
     textos_links = pacote.get("textos_links", {})

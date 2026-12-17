@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->107/107<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->149/149<!--/testes--> aprovados (contagem gerada pela execução) |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | fase 1 da 3.0 (medição) |
 
@@ -85,8 +85,9 @@ O agente monta um JSON com o rascunho e tudo o que declara como prova:
 | Cálculo | A conta refeita com avaliador seguro (sem `eval`) não bate com o resultado declarado. |
 | Escopo e quantidade | A lista entregue tem mais ou menos itens do que o pedido. |
 | Autorização | Uma ação anunciada ("criei", "subi", "publiquei", "fiz push"...) não tem autorização do dono, ou não foi confirmada pelo sistema. Texto colado de outra fonte nunca autoriza. |
-| Status inflado | "Aprovado pelo dono" sem uma evidência cuja origem é o dono. |
+| Status inflado | "Aprovado pelo dono", "você aprovou", "seu aval", "ficou aprovado" sem uma evidência cuja origem é o dono. |
 | Certeza | "Com certeza", "comprovado" e afins sem evidência classe A ou B. |
+| Conclusão sem prova | "Está tudo pronto", "pronto e testado", "zero erros" sem evidência classe A ou B (por exemplo, um teste executado). |
 | Assuntos fechados | Um tema que o usuário mandou esquecer aparece sem exceção autorizada. |
 | Links | O link não chega a um destino final válido, ou o destino não corresponde ao texto anunciado. |
 | Comunicação | Travessão longo, ou resposta que começa com desculpa. |

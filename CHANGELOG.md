@@ -2,6 +2,17 @@
 
 ## 2.2 (2026-12-17)
 
+### Terceira e quarta ondas: frases curtas de entrega
+
+O ataque da Muse ao commit cb15b00 achou 7 escapes e 1 falso positivo. A família não era só de verbos: era de **frases curtas de conclusão**, o jeito de anunciar "pronto e testado" sem verbo nem número ("tá no ar", "ficou salvo", "ficou aprovado", "está tudo pronto", "zero erros"). Corrigido:
+
+- Nova regra **CONCLUSAO-SEM-PROVA**: anúncio de entrega total ("tudo pronto", "funcionando", "pronto e testado", "zero erros", "nenhuma falha") exige afirmação com evidência classe A ou B, como um teste executado. "Pronto para revisão" e "tudo certo, começo agora" não contam.
+- Ações: contrações ("tá", "tão"), "ficou/ficaram" e "acabei de + verbo".
+- Status: "o senhor/a senhora aprovou" e status sem sujeito ("ficou aprovado"), sem pegar "aprovado no concurso" nem "aprovado pelo cliente".
+- Guarda de futuro: "será enviado amanhã" é plano, não ação feita.
+
+A correção foi atacada antes de publicar com 32 variações novas (17 a barrar, 15 a passar). Todas viraram teste. Suíte: 149 testes.
+
 ### Cobertura por família de erro
 
 A Muse atacou o PR #1 com 45 variações dos mesmos erros e mostrou que as correções cobriam a frase de cada caso, mas não a família. Exemplos que passavam: "coloquei no Drive", "push feito", "os arquivos foram enviados", "você aprovou", "seu aval". Agora:
