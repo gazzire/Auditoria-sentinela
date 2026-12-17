@@ -1227,6 +1227,63 @@ def _caso_lr():
 
 _caso_lr()
 
+
+def _caso_lr12_lr13():
+    sys.path.insert(0, str(RAIZ / "fase2"))
+    import registro as _reg
+    import json as _json
+    from datetime import datetime as _dt, timezone as _tz
+    with tempfile.TemporaryDirectory() as tmp:
+        _reg.BASE = Path(tmp)
+        _reg._FERRAMENTAS.clear()
+        contrato = _reg.criar_contrato("leituras", ["planilha oficial", "notas/rascunho.txt"],
+                                       [], ["arquivo_local"], quantidade=10, validade_horas=24)
+        _reg.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+        _reg.registrar_ferramenta("leitor",
+            lambda acao, alvo, carga: {"saida": carga or "restantes: 50"},
+            {}, guardar_saida=True)
+        _reg.selar_ferramentas()
+        agora_real = _dt.now(_tz.utc).isoformat()
+        livro = Path(tmp) / "escritas.jsonl"
+
+        def _auditar(ev):
+            return auditar({
+                "pergunta": "quantos restam?",
+                "rascunho": "Restam 69 arquivos, com certeza.",
+                "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69",
+                                "classe": "A", "ancora": "restantes", "evidencias": ["E1"]}],
+                "evidencias": [ev], "agora": agora_real,
+            })
+
+        os.environ["SENTINELA_LIVRO"] = str(livro)
+        try:
+            # LR13: escrita pelo caminho do relato e releitura do mesmo alvo
+            sw, _ = _reg.autorizar(contrato["id"], "editor", "escrever", "notas/rascunho.txt")
+            _reg.registrar_escrita(sw["id"], {"ok": True})
+            sl, _ = _reg.autorizar(contrato["id"], "leitor", "ler", "notas/rascunho.txt")
+            lid = _reg.executar_leitura(sl["id"], "restantes: 69")["leitura_id"]
+            r = _auditar({"id": "E1", "fonte": "planilha oficial", "trecho": "restantes: 69",
+                          "leitura": lid})
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | LR13 escrita por relato e fonte propria, nunca N1")
+            # LR12: livro configurado com cadeia invalida falha fechado
+            linhas = livro.read_text(encoding="utf-8").splitlines()
+            elo = _json.loads(linhas[0])
+            elo["registrada_em"] = "2000-01-01T00:00:00+00:00"
+            linhas[0] = _json.dumps(elo, ensure_ascii=False)
+            livro.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+            r = _auditar({"id": "E1", "fonte": "planilha oficial", "trecho": "restantes: 69",
+                          "leitura_atual": True})
+            ok = r["estado"] != "OK" and any(f["regra"] == "LIVRO-INVALIDO" for f in r["falhas"])
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | LR12 livro invalido falha fechado, frescor declarado nao volta")
+        finally:
+            os.environ.pop("SENTINELA_LIVRO", None)
+
+
+_caso_lr12_lr13()
+
 total = len(resultados)
 passaram = sum(resultados)
 

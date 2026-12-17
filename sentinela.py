@@ -761,6 +761,11 @@ def _porta_teste(af: dict, evidencias: dict) -> bool:
 # configurado, o frescor vem do instante gravado e o trecho e
 # conferido contra a saida gravada. Leitura de alvo escrito pelo
 # proprio agente vale no maximo N3 (lavagem de fonte).
+# Livro configurado mas invalido (cadeia quebrada, ilegivel) nao e
+# "sem livro": falha fechado. Frescor declarado nao volta a valer.
+_LIVRO_INVALIDO = {"invalido": True}
+
+
 def _contexto_livro():
     """Contexto do livro da fase 2, ou None sem livro configurado ou
     com cadeia invalida. O livro vem da instalacao (SENTINELA_LIVRO),
@@ -776,12 +781,12 @@ def _contexto_livro():
         spec.loader.exec_module(reg)
         reg.BASE = Path(livro).parent
         if not reg.verificar_cadeia(Path(livro)).get("valida"):
-            return None
+            return dict(_LIVRO_INVALIDO)
         elos = reg._ler_jsonl(Path(livro))
         senhas = {s["id"]: s for s in reg._ler_jsonl(Path(livro).parent / "senhas.jsonl")}
         return {"reg": reg, "elos": elos, "senhas": senhas, "base": Path(livro).parent}
     except Exception:
-        return None
+        return dict(_LIVRO_INVALIDO)
 
 
 def _mesmo_alvo(a: str, b: str) -> bool:
@@ -824,7 +829,10 @@ def _conferir_leitura(ev: dict, ctx, agora_dt, janela_horas: float):
     fonte_propria = False
     if quando is not None:
         for outro in ctx["elos"]:
-            if outro.get("estado") != "executada" or outro.get("tipo") == "leitura":
+            # Qualquer escrita com senha consumida conta, em qualquer
+            # estado (executada, sem recibo, anomalia, falhou, consumida):
+            # a escrita pode ter tocado o alvo.
+            if outro.get("tipo") == "leitura" or not outro.get("valida") or not outro.get("senha_id"):
                 continue
             senha_outro = ctx["senhas"].get(outro.get("senha_id", ""), {})
             if not _mesmo_alvo(senha_outro.get("alvo", ""), elo.get("alvo", "")):
@@ -867,13 +875,15 @@ def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
         and _PADRAO_DATA_DECLARADA.search(norm(af.get("texto", ""))))
     ctx = _contexto_livro()
     leituras = {}
-    if ctx is not None:
+    if ctx is not None and not ctx.get("invalido"):
         for eid in evid_ids:
             info = _conferir_leitura(evidencias.get(eid, {}), ctx, agora_dt, janela)
             if info is not None:
                 leituras[eid] = info
     if historico_com_data:
         frescor = True
+    elif ctx is not None and ctx.get("invalido"):
+        frescor = False
     elif ctx is not None:
         # Com livro configurado, frescor declarado nao vale: so a
         # leitura gravada, no prazo, conta. Para afirmacao de execucao,
@@ -1164,7 +1174,12 @@ def auditar(pacote: dict) -> dict:
         # Leitura citada: trecho fora da saida gravada ou leitura
         # inexistente falha; o alvo do livro acompanha o resultado.
         ctx_livro = _contexto_livro()
-        if ctx_livro is not None:
+        if ctx_livro is not None and ctx_livro.get("invalido"):
+            if not any(f["regra"] == "LIVRO-INVALIDO" for f in falhas):
+                falha("LIVRO-INVALIDO", "SENTINELA_LIVRO",
+                      "livro configurado com cadeia invalida ou ilegivel",
+                      "restaurar o livro ou registrar a quebra de chave antes de auditar")
+        elif ctx_livro is not None:
             janela_af = float(pacote.get("janela_frescor_horas", 24))
             for eid in evid_ids:
                 info = _conferir_leitura(evidencias.get(eid, {}), ctx_livro, agora_dt, janela_af)
