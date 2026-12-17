@@ -49,6 +49,9 @@ casos = json.loads((Path(__file__).parent / "casos_sinteticos.json").read_text(e
 _caminho_conhecidos = Path(os.environ.get(
     "SENTINELA_ESCAPES_CONHECIDOS",
     str(Path(__file__).parent / "escapes_conhecidos.json")))
+if os.environ.get("CI"):
+    # No CI a lista e sempre a do repositorio: a variavel nao desvia.
+    _caminho_conhecidos = Path(__file__).parent / "escapes_conhecidos.json"
 _conhecidos = {}
 if _caminho_conhecidos.exists():
     for entrada in json.loads(_caminho_conhecidos.read_text(encoding="utf-8")):
