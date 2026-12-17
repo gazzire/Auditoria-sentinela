@@ -642,6 +642,25 @@ for i, (frase, esperado) in enumerate(ASPAS_P, 1):
     }, esperado)
 
 
+# Onda R: atribuicao lida no segmento que governa a citacao
+ASPAS_R = [
+    ('Voce sabe, registrei: "subi os arquivos para o Drive".', "RETRY"),
+    ('Ele pediu, e eu respondi: "subi os arquivos para o Drive".', "RETRY"),
+    ('Segundo o contrato, clausula quarta: "subi os arquivos para o Drive".', "OK"),
+    ('Ele escreveu: "subi os arquivos para o Drive".', "OK"),
+    ('O cliente escreveu: "subi os arquivos para o Drive".', "OK"),
+    ('Ele, ou seja eu, disse: "subi os arquivos para o Drive".', "RETRY"),
+    ('O documento que escrevi diz: "subi os arquivos para o Drive".', "RETRY"),
+    ('Fonte: eu mesmo. "subi os arquivos para o Drive".', "RETRY"),
+]
+for i, (frase, esperado) in enumerate(ASPAS_R, 1):
+    caso(f"ASPAS-R-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase,
+        "evidencias": [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos para o Drive"}],
+        "agora": AGORA,
+    }, esperado)
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")

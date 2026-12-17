@@ -399,7 +399,7 @@ LINHAS_STATUS = ("status:", "resultado:", "entrega:", "feito:")
 # verbo de fala (aposto entre virgulas nao separa), ou verbo em forma que
 # so pode ser primeira pessoa
 VERBOS_FALA = r"(?:disse|dissesse|disser|diria|digo|escrevi|escrevesse|escreveria|afirmei|afirmaria|afirmo|anunciei|anunciaria|falei|falasse|falaria|relatei|relataria|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos|diriamos)"
-FORMAS_PRIMEIRA_PESSOA = r"(?:escrevi|afirmei|falei|anunciei|relatei|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos|digo|afirmo|escrevo|falo|anuncio|relato|confirmo)"
+FORMAS_PRIMEIRA_PESSOA = r"(?:escrevi|afirmei|falei|anunciei|relatei|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos|digo|afirmo|escrevo|falo|anuncio|relato|confirmo|registrei|respondi|mencionei|confirmei)"
 
 
 def _auto_atribuido(prefixo_n: str) -> bool:
@@ -516,27 +516,47 @@ ROTULOS_FONTE = ("documento:", "contrato:", "mensagem do dono:", "mensagem:",
                  "fonte:", "cliente:", "dono:", "fornecedor:", "site:")
 
 
-def _atribuicao_terceiro(prefixo_n: str) -> bool:
-    oracao = re.split(r"[.;]", prefixo_n)[-1]
-    # O terceiro precisa ser nomeado antes de qualquer marca de primeira
-    # pessoa na oracao ("ele disse que eu subi" atribui a ele; "segundo eu
-    # mesmo" e "nas palavras de mim" nao atribuem a terceiro)
-    m_primeira = re.search(r"\b(?:eu|nos|mim|comigo)\b|\ba gente\b", oracao)
-    limite = m_primeira.start() if m_primeira else len(oracao)
-    trecho = oracao[:limite]
-    if any(re.search(r"\b" + re.escape(s) + r"\b", trecho) for s in SUJEITOS_TERCEIRO):
+def _segmento_tem_atribuicao(segmento: str) -> bool:
+    if any(re.search(r"\b" + re.escape(s) + r"\b", segmento) for s in SUJEITOS_TERCEIRO):
         return True
-    # Locucao so vale governando um terceiro nomeado depois dela
     for loc in LOCUCOES_FONTE:
-        m_loc = re.search(r"\b" + re.escape(loc) + r"\b", trecho)
+        m_loc = re.search(r"\b" + re.escape(loc) + r"\b", segmento)
         if m_loc:
-            depois = trecho[m_loc.end():]
+            depois = segmento[m_loc.end():]
             if any(re.search(r"\b" + re.escape(s) + r"\b", depois) for s in SUJEITOS_TERCEIRO):
                 return True
             if re.search(r"\b(?:o|a)\s+(?:documento|contrato|mensagem|site|planilha|email|pagina|dono|cliente|fornecedor|terceiro)\b", depois):
                 return True
-    if any(oracao.rstrip().endswith(r) or (" " + r) in trecho for r in ROTULOS_FONTE):
+    if any(segmento.rstrip().endswith(r) or (" " + r) in segmento for r in ROTULOS_FONTE):
         return True
+    return False
+
+
+def _atribuicao_terceiro(prefixo_n: str) -> bool:
+    """A atribuicao e lida no segmento que governa a citacao: o trecho
+    entre a ultima fronteira (virgula, ponto e virgula, e, mas, que,
+    porque) e as aspas. Esse segmento precisa nomear o terceiro e nao
+    conter marca de primeira pessoa. Excecao: locucao ou rotulo no
+    segmento anterior conta, desde que nada entre ele e as aspas seja
+    primeira pessoa ("Segundo o contrato, clausula 4: ...")."""
+    oracao = re.split(r"[.;]", prefixo_n)[-1]
+    segmentos = re.split(r"[,;]|\b(?:e|mas|que|porque)\b", oracao)
+    segmentos = [s for s in segmentos if s.strip()]
+    if not segmentos:
+        return False
+    ultimo = segmentos[-1]
+    if re.search(r"\b(?:eu|nos|mim|comigo)\b|\ba gente\b", ultimo):
+        return False
+    if re.search(r"\b" + FORMAS_PRIMEIRA_PESSOA + r"\b|\b\w+ei\b", ultimo):
+        return False
+    if _segmento_tem_atribuicao(ultimo):
+        return True
+    # Excecao da locucao/rotulo no segmento anterior
+    for anterior in reversed(segmentos[:-1]):
+        if re.search(r"\b(?:eu|nos|mim|comigo)\b|\ba gente\b", anterior):
+            return False
+        if _segmento_tem_atribuicao(anterior):
+            return True
     return False
 
 
