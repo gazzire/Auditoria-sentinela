@@ -1346,6 +1346,16 @@ def _caso_an():
     ok = r["estado"] != "OK"
     resultados.append(ok)
     print(f"{'PASSOU' if ok else 'FALHOU'} | AN15 palavra apos o separador fecha a porta")
+    # AN16: intervalo nao e valor exato
+    for trecho in ("restantes: 10-20", "restantes: 10 a 20"):
+        r = _auditar("Restam 10 arquivos, com certeza", "10", "restantes", trecho)
+        ok = r["estado"] != "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | AN16 intervalo nao sustenta valor exato ({trecho})")
+    r = _auditar("Restam 10 arquivos, com certeza", "10", "restantes", "restantes: 10")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN16b valor exato sustenta")
 
 
 _caso_an()
