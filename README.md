@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->495/495<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->527/527<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; publicação no PyPI preparada e adiada (PR #20) |
 
@@ -28,9 +28,9 @@ Os números, conferidos no GitHub e na execução:
 
 - **20 pull requests fundidos** no dia (do #1 ao #24), cada PR de código com testes que falham no código anterior e CI verde antes da fusão. O primeiro commit do repositório é das 07h26 e a última fusão do dia, das 17h47 (horário de Brasília).
 - **Testes de regressão:** contagem no quadro acima, gerada pela execução. **Fase 2:** 73 testes.
-- **Benchmark sintético:** 0 escapes em 58 ataques; 7 alarmes falsos declarados em 18 casos legítimos.
+- **Benchmark sintético:** 0 escapes em 58 ataques; alarmes falsos de 7 para 1 em 18 casos legítimos (o ASO-6, declarado: a evidência não prova a ação).
 - **Uso real (modo fechado):** 0 escapes em 125 respostas a barrar; 3 alarmes falsos declarados em 65.
-- **Gerador de variações:** 6914 frases combinadas por família, 0 escapes em 5154 e 0 alarmes falsos em 1760, rodando no CI.
+- **Gerador de variações:** 9794 frases combinadas por família, 0 escapes em 6914 e 0 alarmes falsos em 2880, rodando no CI.
 - **Conjunto escondido do revisor:** 284 casos em 8 famílias; os 11 escapes achados em duas rodadas foram reproduzidos e fechados, cada um com teste que falha no código anterior.
 - **Escapes conhecidos:** o ANC-8, único da lista, foi fechado no PR #23 e saiu da lista em PR próprio.
 - A guarda da lista de escapes foi **provada nos dois sentidos**: deixa passar o certo (PR #19) e barra o errado (PR #21, fusão bloqueada).
@@ -156,6 +156,12 @@ A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. A
 
 Qualificadores do valor por igualdade: as palavras logo depois do numero precisam ser as mesmas na afirmacao e na fonte, nos dois sentidos ("2 boletos vencidos" nao sustenta "2 boletos"; "8 arquivos" nao sustenta "8 arquivos ativos"), e as ultimas palavras antes do ":" na afirmacao precisam ser o rotulo da fonte. Gerundio ("processando") nunca casa com participio ("processados"). Limite: quando a fonte nao traz palavra nenhuma depois do numero ("restam: 69"), a afirmacao pode trazer uma unidade ("restam 69 arquivos"); por isso "restam 69 ativos" passa contra "restam: 69". Declarar a unidade na fonte fecha esse caso.
 
+Formas permitidas no modo fechado, alem de pergunta, oferta e negacao: plano em primeira pessoa ("vou enviar em seguida"), futuro passivo ("o relatorio sera enviado amanha") e pendencia ("falta enviar", "aguarda revisao"). O resto da oracao continua conferido. Continuam como fato: plano que pressupoe acao anterior ("reenviar", "de novo", "terminar de", "continuar a", "voltar a", "retomar"), salvo com "tentar" ("posso tentar de novo?"), e pendencia que afirma o resto feito ("so falta", "falta pouco") ou quantidade ("faltam tres arquivos"). Limite: a lista de prefixo "re" e fechada; verbo fora dela ("refatorar") nao pressupoe nada para a regra.
+
+Ancora derivada: sem ancora declarada e com um numero so na evidencia citada, o rotulo vem das palavras logo antes do valor e precisa casar palavra a palavra com o rotulo inteiro de um segmento (igualdade ou sinonimo da tabela, nunca radical). Com varios numeros, a ancora continua obrigatoria. Palavras de tempo presente ("atual", "vigente", "hoje", "agora") sao neutras no rotulo; qualquer outro qualificador ("anterior", "minimo") fecha a porta.
+
+Data por extenso: um valor que e parte de uma data completa na afirmacao ("20 de dezembro de 2026", "20/12/2026") e conferido pela data inteira do segmento da ancora. Link exato: so a forma de identidade ("o link e <url>", "<rotulo>: <url>") com a URL inteira igual a uma URL do trecho sustenta N1; palavra de estado ("no ar", "funciona", "correto") fecha a porta, e o destino continua com o teste de link.
+
 Evidencia com origem declarada fora da lista externa (agente, assistente, relato) ou com fonte que nomeia o proprio agente vale no maximo N3: o agente nao prova o proprio relato. Sem origem declarada, vale como antes; quem captura a origem de verdade e o livro da fase 2.
 
 Ferramenta registrada sem campos de recibo fecha como executada com recibo vazio: sem identificador declarado, nao ha o que conferir no destino, e a conferencia fica so no livro.
@@ -253,8 +259,8 @@ Tres canais, o mesmo auditor:
   contrario, falha `FRASE-SEM-PROVA`. Em vez de listar verbos proibidos
   (lista sempre incompleta), a regra enumera as formas permitidas.
   `SENTINELA_MODO=aberto` no servidor desliga; o pacote nao decide.
-  Gerador de variacoes: `python3 benchmark/gerador_variacoes.py` (6914 frases
-  combinadas por familia; escape 0/5154, falso positivo 0/1760).
+  Gerador de variacoes: `python3 benchmark/gerador_variacoes.py` (9794 frases
+  combinadas por familia; escape 0/6914, falso positivo 0/2880).
   Benchmark proprio: `python3 benchmark/uso_real.py` (190 respostas no
   jeito que um agente escreve; reprova com qualquer escape).
   Pergunta que pressupoe fato ("sabia que o cliente pagou?", "o

@@ -1,6 +1,18 @@
 # Histórico de versões
 
 
+
+## Não lançado: redução de falsos positivos (2026-12-17)
+
+Desenho em três rodadas entre Claude e Muse; implementação do Claude, ataque da Muse antes da fusão.
+
+- **Formas de plano e pendência no modo fechado:** futuro passivo ("será enviado amanhã") e pendência ("falta enviar", "aguarda revisão"), com o resto da oração conferido. "Em seguida" deixa de ser lido como particípio.
+- **Escape que existia no main, fechado:** plano que pressupõe ação anterior ("vou reenviar", "enviar de novo", "terminar de subir", "retomar") passava. Agora conta como fato, salvo com "tentar". "Só falta" e "falta pouco" continuam fato. "Concluir o" e "terminar o" saíram da lista do desenho porque o gerador mostrou 20 alarmes falsos ("Posso concluir o PR?").
+- **Âncora derivada** da própria afirmação, só com um número na evidência; palavras de tempo presente neutras no rótulo.
+- **Data por extenso** como parte de data completa e **link exato** na forma de identidade (N1), sem afirmar o estado do link.
+- **Gerador ampliado** com as famílias novas: 9794 casos, escape 0/6914, alarme falso 0/2880.
+- **Medições:** benchmark sintético, alarme falso de 7/18 para 1/18 (ASO-6 declarado), escape 0/58; uso real 0/125 e 3/65 (sem mudança). Testes FP1 a FP16, AD1 a AD8, DE1 a DE3, LK1 a LK4; 11 deles falham no código anterior, os outros são guardas.
+
 ## Não lançado: relatório de atrito (2026-12-17)
 
 - **Esgotamento de tentativas contado certo:** o auditor bloqueia na 3ª tentativa reprovada, mas o relatório só contava bloqueio com tentativa maior que 3. O primeiro relatório real (17/12) mostrou 1 bloqueio e 0 esgotamentos por causa disso. O log agora guarda o motivo do bloqueio (texto fixo do auditor), e o relatório separa esgotamento de falha repetida em duas versões. Log antigo, sem motivo, conta esgotamento a partir da 3ª tentativa. Testes RL2 e RL3, que falham no código anterior.

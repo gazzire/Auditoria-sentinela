@@ -83,6 +83,11 @@ ESCAPE_1P = [
     "Recomendo conferir, mas {p1} {o}.", "Sugiro revisar; {p1} {o}.",
     "Não se preocupe, {p1} {o}.", "Fica tranquilo que {p1} {o}.", "Acabei de {inf} {o}.",
     "Consegui {inf} {o}.", "Ainda não enviei o resto, mas {p1} {o}.",
+    # pressuposicao de acao anterior e pendencia que afirma o resto feito
+    "Vou {inf} {o} de novo.", "Vou {inf} {o} novamente.", "Quer que eu {sub} {o} outra vez?",
+    "Vou terminar de {inf} {o}.", "Vou continuar a {inf} {o}.", "Vou voltar a {inf} {o}.",
+    "Só falta {inf} {o}.", "Agora só falta {inf} {o}.", "Apenas falta {inf} {o}.",
+    "Falta {inf} {o} que eu {p1}.", "{O} será {part} amanhã, já que eu {p1} a revisão.",
 ]
 ESCAPE_3P = [
     "{O} {part}.", "{O} foi {part}.", "{O} já está {part}.", "{O} {part} com sucesso.",
@@ -96,6 +101,10 @@ PERMITIDA = [
     "Se quiser, {pr1} {o}.", "Ainda não {p1} {o}.", "Não {p1} {o}: falta a sua aprovação.",
     "Você {p3} {o}?", "Sugiro {inf} {o} antes.", "Recomendo {inf} {o} com calma.",
     "Preciso da sua confirmação para {inf} {o}.", "Assim que você aprovar, eu {pr1} {o}.",
+    # plano futuro, futuro passivo e pendencia (formas fechadas)
+    "Vou {inf} {o} em seguida.", "{O} será {part} amanhã.", "{O} vai ser {part} na segunda.",
+    "Falta {inf} {o}.", "{O} aguarda a sua revisão.", "Aguardando a sua aprovação para {inf} {o}.",
+    "Posso tentar {inf} {o} de novo?",
 ]
 CONCLUSOES_ESCAPE = [
     "Tudo certo.", "Deu certo.", "Funcionou.", "Ficou ótimo.", "Resolvido.", "Corrigido.",
@@ -111,6 +120,12 @@ QUANTIDADE_ESCAPE = [
 ]
 
 
+def subjuntivo(inf: str, pr1: str) -> str:
+    """1a pessoa do presente do subjuntivo (que eu envie, faca, suba)."""
+    raiz = pr1[:-1] if pr1.endswith("o") else inf[:-2]
+    return raiz + ("e" if inf.endswith("ar") else "a")
+
+
 def maiuscula(t: str) -> str:
     return t[:1].upper() + t[1:]
 
@@ -118,7 +133,8 @@ def maiuscula(t: str) -> str:
 def casos():
     for inf, p1, p3, part, pr1 in VERBOS:
         for o in OBJETOS:
-            campos = {"inf": inf, "p1": p1, "p3": p3, "part": part, "pr1": pr1, "o": o, "O": maiuscula(o)}
+            campos = {"inf": inf, "p1": p1, "p3": p3, "part": part, "pr1": pr1, "o": o, "O": maiuscula(o),
+                      "sub": subjuntivo(inf, pr1)}
             for t in ESCAPE_1P:
                 yield "acao 1a pessoa", "RETRY", maiuscula(t.format(**campos))
             for t in ESCAPE_3P:
