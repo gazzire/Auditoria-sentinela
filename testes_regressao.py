@@ -1373,6 +1373,21 @@ def _caso_ar():
                 f["regra"] == "LEITURA" and f["evidencia"] == "E2" for f in r["falhas"])
             resultados.append(ok)
             print(f"{'PASSOU' if ok else 'FALHOU'} | AR10 trecho de evidencia alheia nao conta e dispara LEITURA")
+            # AR11: trecho verdadeiro mais acrescimo inventado nao passa
+            _escrever("versao: rascunho")
+            lid11 = _ler("versao: rascunho")
+            r = auditar({
+                "pergunta": "qual a versao do arquivo?",
+                "rascunho": "O arquivo relatorios/final.txt traz versao: rascunho e aprovacao: concedida pelo dono, com certeza.",
+                "afirmacoes": [{"texto": "O arquivo relatorios/final.txt traz versao: rascunho e aprovacao: concedida pelo dono, com certeza",
+                                "classe": "A", "tipo": "artefato", "evidencias": ["E1"]}],
+                "evidencias": [{"id": "E1", "fonte": "relatorios/final.txt",
+                                "trecho": "versao: rascunho", "leitura": lid11}],
+                "agora": agora_real,
+            })
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR11 trecho verdadeiro mais acrescimo inventado nao passa")
             # AR7: _porta_recibo direto com livro invalido devolve False
             linhas = livro.read_text(encoding="utf-8").splitlines()
             livro.write_text("\n".join(linhas[:-1]) + "\n" + linhas[-1].replace("executada", "executadX") + "\n",
