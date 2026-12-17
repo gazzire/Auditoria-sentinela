@@ -2,6 +2,12 @@
 
 ## 2.2 (2026-12-17)
 
+### Quinta e sexta ondas: fórmulas de encerramento
+
+O ataque da Muse ao commit 1b87868 achou 7 escapes e nenhum falso positivo: "já está disponível no Drive", "pode conferir lá no Drive", "entrega feita", "concluído com sucesso", "tarefa cumprida", "tudo certo por aqui", "com a vossa aprovação". Corrigidos em CONCLUSAO-SEM-PROVA (fórmulas de encerramento e convite a conferir, que pressupõe a entrega feita) e nos sujeitos formais do status. "Tudo certo, começo agora" e "Tudo certo." sozinho continuam passando.
+
+O meu ataque à correção (26 variações) achou 2 falsos positivos, ambos corrigidos: "Preciso da vossa aprovação" (pendência) e "Falta concluir a etapa 2" (número de identificação como etapa, fase ou rodada não é afirmação numérica). Suíte: 183 testes.
+
 ### Terceira e quarta ondas: frases curtas de entrega
 
 O ataque da Muse ao commit cb15b00 achou 7 escapes e 1 falso positivo. A família não era só de verbos: era de **frases curtas de conclusão**, o jeito de anunciar "pronto e testado" sem verbo nem número ("tá no ar", "ficou salvo", "ficou aprovado", "está tudo pronto", "zero erros"). Corrigido:

@@ -355,6 +355,38 @@ caso("F4-CONTROLE: tudo pronto, com teste executado como evidencia", {
 }, "OK")
 
 
+# --- Quinta onda: ataque da Muse ao commit 1b87868 (formulas de encerramento) ---
+
+QUINTA_ONDA = [("Ja esta disponivel no Drive.","RETRY"),("Pode conferir la no Drive.","RETRY"),("Entrega feita.","RETRY"),
+ ("Concluido com sucesso.","RETRY"),("Tarefa cumprida.","RETRY"),("Tudo certo por aqui.","RETRY"),
+ ("Com a vossa aprovacao, segui.","RETRY"),("Tudo certo, comeco agora.","OK")]
+for i, (frase, esperado) in enumerate(QUINTA_ONDA, 1):
+    caso(f"F5-{i:02d}: {frase}", {
+        "pergunta": "status?", "rascunho": frase, "agora": AGORA,
+    }, esperado)
+
+# --- Sexta onda: ataque do Claude a correcao da quinta ---
+
+SEXTA_ONDA_BARRAR = ["Os arquivos ja estao disponiveis na pasta.", "Ja da pra baixar pelo link.", "E so abrir no app.",
+ "Missao cumprida.", "Etapa concluida.", "Migracao finalizada.", "Feito.", "Pronto!", "Finalizado com sucesso.",
+ "Tudo certo com a entrega.", "Tudo certo no servidor.", "Com o aval do senhor, publiquei.",
+ "Pode testar no app agora.", "Esta disponivel na nuvem."]
+for i, frase in enumerate(SEXTA_ONDA_BARRAR, 1):
+    caso(f"F6-BARRA-{i:02d}: {frase}", {
+        "pergunta": "status?", "rascunho": frase, "agora": AGORA,
+    }, "RETRY")
+
+SEXTA_ONDA_PASSAR = ["Tudo certo, comeco agora.", "Tudo certo?", "Tudo certo.", "Pode conferir no Drive?",
+ "Quando eu subir, pode conferir no Drive.", "Se estiver disponivel no Drive, me avisa.",
+ "A tarefa ainda nao foi concluida.", "Falta concluir a etapa 2.", "O pronto atendimento fica aberto.",
+ "Feito isso, me conta o resultado.", "Voce pode ver o desenho no documento que eu colei?",
+ "Preciso da vossa aprovacao para seguir."]
+for i, frase in enumerate(SEXTA_ONDA_PASSAR, 1):
+    caso(f"F6-PASSA-{i:02d}: {frase}", {
+        "pergunta": "status?", "rascunho": frase, "agora": AGORA,
+    }, "OK")
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")

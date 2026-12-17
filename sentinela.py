@@ -76,7 +76,7 @@ ACOES_FRASES = {
     r"\bfiz (o |um )?deploy\b": "publicar",
     r"\bdeploy (feito|realizado|concluido)\b": "publicar",
     r"\b(foi|foram|esta|estao|ta|tao|ficou|ficaram) (tudo )?(pro|para o|no) ar\b": "publicar",
-    r"\b(ja )?(esta|estao|ta|tao|ficou|ficaram) (tudo )?(salv[oa]s? )?no (drive|github|site|servidor)\b": "subir",
+    r"\b(ja )?(esta|estao|ta|tao|ficou|ficaram) (tudo )?(salv[oa]s? |disponive(l|is) )?(no|na) (drive|github|site|servidor|pasta|nuvem)\b": "subir",
     r"\b(foi|foram|esta|estao|ta|tao|ficou|ficaram) salv[oa]s?\b": "salvar",
 
     r"\b(submissao|envio|publicacao) (feit[oa]|realizad[oa]|concluid[oa])\b": "enviar",
@@ -99,7 +99,7 @@ PADROES_STATUS = [
     r"\b(voce|o dono|o andre|o usuario|o senhor|a senhora)\s+(ja\s+)?(aprovou|autorizou|liberou|confirmou|validou)\b",
     r"\b(ficou|ficaram|foi|foram|esta|estao|ta)\s+(aprovad|autorizad|liberad)[oa]s?\b(?!\s+(em|no|na|nos|nas|pel[oa]s?)\b)",
     r"\b(voce|o dono|o andre|o usuario|o senhor|a senhora)\s+(ja\s+)?deu\s+(o\s+|seu\s+)?(ok|aval|sinal verde)\b",
-    r"\b(sua|seu|do dono|do andre|do usuario)\s+(aprovacao|aval|ok|autorizacao|liberacao)\b",
+    r"\b(sua|seu|vossa|do dono|do andre|do usuario|do senhor|da senhora)\s+(aprovacao|aval|ok|autorizacao|liberacao)\b",
     r"\b(aprovacao|aval|autorizacao|liberacao)\s+(do dono|do andre|do usuario)\b",
 ]
 
@@ -109,7 +109,7 @@ PADROES_STATUS = [
 # auxiliar ("nada foi enviado", "ainda nao subi"). "Sem demora, subi" continua
 # sendo acao afirmada.
 _NEGACAO = re.compile(r"\b(nao|nunca|nem|nada|nenhum|nenhuma|sem)\b")
-_PENDENCIA = re.compile(r"\b(aguard\w*|pendente\w*|falta\w*|precisa\w*|depende\w*|pedir|"
+_PENDENCIA = re.compile(r"\b(aguard\w*|pendente\w*|falta\w*|precis(o|a|am|amos|ar|aria|ariamos)\b|depende\w*|pedir|"
                         r"solicit\w*|esperando|esperamos|antes de|se voce|se o dono)\b")
 _AGENTE_EXTERNO = re.compile(r"\b(pel[oa]s? (dono|usuario|andre|cliente)|por voce)\b")
 
@@ -126,6 +126,15 @@ PADROES_CONCLUSAO = [
     r"\b(zero|nenhum|nenhuma)\s+(erro|erros|falha|falhas|bug|bugs|problema|problemas|pendencia|pendencias)\b",
     r"\bsem\s+(nenhum\s+|nenhuma\s+)?(erro|erros|falha|falhas|bug|bugs|pendencia|pendencias)\b",
     r"\b(funciona|funcionou|funcionando)\s+(perfeitamente|100%|sem erro)",
+    # Formulas de encerramento
+    r"\b(entrega|tarefa|missao|trabalho|servico|etapa|fase|deploy|migracao)\s+"
+    r"(feit[oa]|cumprid[oa]|concluid[oa]|realizad[oa]|finalizad[oa]|entregue)\b",
+    r"\b(concluid[oa]s?|finalizad[oa]s?|feit[oa]s?|realizad[oa]s?|entregues?|pront[oa]s?)\s+com\s+sucesso\b",
+    r"^(feito|feita|pronto|pronta|concluido|concluida|finalizado|finalizada|entregue|resolvido)[.! ]*$",
+    r"\btudo\s+certo\s+(por aqui|com|no|na|nos|nas)\b",
+    # Convite a conferir pressupoe que a entrega foi feita
+    r"\b(pode|podem|ja da pra|ja da para|e so)\s+(conferir|ver|acessar|baixar|abrir|testar)\b"
+    r".*\b(no|na|pelo|pela)\s+(drive|github|site|servidor|pasta|link|nuvem|app)\b",
 ]
 _PENDENCIA_CONCLUSAO = re.compile(r"\b(quando|se|assim que|ate|antes de|depois que|falta\w*|ainda nao|nao)\b")
 
@@ -249,7 +258,7 @@ def extrair_afirmacoes_mecanicas(rascunho: str) -> dict:
     """Extracao independente: o auditor nao confia so na matriz declarada."""
     sem_horas = re.sub(r"\b[A-Za-z]{2,}-\d+\b", "", rascunho)
     sem_horas = re.sub(r"\bv?\d+\.\d+\.\d+\b", "", sem_horas)
-    sem_horas = re.sub(r"(?i)\bversao\s+\d+(?:\.\d+)?\b", "", sem_horas)
+    sem_horas = re.sub(r"\b(versao|etapa|fase|passo|item|rodada|onda|caso|tema|capitulo|secao|parte|nivel)\s+\d+(?:\.\d+)?\b", "", norm(sem_horas))
     sem_horas = re.sub(r"\b\d{1,2}h\d{0,2}\b", "", sem_horas)
     sem_horas = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b", "", sem_horas)
     numeros = re.findall(r"\b\d+(?:[.,]\d+)?\s*%|(?<![\w/])\d{1,3}(?:\.\d{3})*(?:,\d+)?", sem_horas)
