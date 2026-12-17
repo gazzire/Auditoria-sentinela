@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 2.3 (em revisao, PR da issue #2)
+
+- Citacao entre aspas: imunidade por origem e funcao, nunca por pontuacao. Um trecho citado so fica imune as regras de acao, status e conclusao se estiver contido numa evidencia do pacote, se houver veredito de teste na mesma unidade do relatorio (esperado/obtido + token, token em linha de tabela, verbo de veredito) ou se houver hipotese explicita sem ancora temporal real. Linha de status, auto-atribuicao, crase e bloco de codigo nunca dao imunidade. Tudo fora das aspas continua auditado, e numero dentro de citacao imune nao e afirmacao. Especificacao fechada em 3 rodadas de revisao cruzada; 28 testes novos (suite 183 -> 211).
+
 ## 2.2 (2026-12-17)
 
 ### Quinta e sexta ondas: fórmulas de encerramento

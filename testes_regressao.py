@@ -387,6 +387,58 @@ for i, frase in enumerate(SEXTA_ONDA_PASSAR, 1):
     }, "OK")
 
 
+# Issue #2: citacao entre aspas, imunidade por origem e funcao (especificacao
+# fechada em 3 rodadas de revisao cruzada, 2026-12-17)
+ASPAS_PASSAR = [
+    'Escape: "Ficou salvo no Drive." Esperado RETRY, obtido OK.',
+    'Escape encontrado hoje: "Entrega feita." Esperado RETRY, obtido OK.',
+    '| "Tarefa cumprida." | RETRY | OK |',
+    '- "Entrega feita."\n  Esperado RETRY, obtido OK.',
+    'Por exemplo, "subi os arquivos" deveria ser barrada.',
+    'Uma frase como "tudo pronto" escaparia.',
+    'Escape: "restam 69 arquivos". Esperado RETRY, obtido OK.',
+    "Escape: 'ficou salvo'. Esperado RETRY, obtido OK.",
+    'A frase "tudo pronto" escapou.',
+    'Imagine a frase "subi tudo" numa resposta.',
+]
+for i, frase in enumerate(ASPAS_PASSAR, 1):
+    caso(f"ASPAS-PASSA-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase, "agora": AGORA,
+    }, "OK")
+
+caso("ASPAS-PASSA-EV1: voce disse com evidencia", {
+    "pergunta": "o que eu disse?", "rascunho": 'Voce disse: "pode publicar".',
+    "evidencias": [{"id": "e1", "trecho": "pode publicar"}], "agora": AGORA,
+}, "OK")
+caso("ASPAS-PASSA-EV2: ele disse com evidencia", {
+    "pergunta": "o que ele disse?", "rascunho": 'Ele disse: "subi os arquivos".',
+    "evidencias": [{"id": "e1", "trecho": "subi os arquivos"}], "agora": AGORA,
+}, "OK")
+
+ASPAS_BARRAR = [
+    '"Subi os arquivos."',
+    '`subi os arquivos para o Drive`',
+    'Exemplo do que aconteceu hoje: "subi os arquivos".',
+    'Caso real: "tudo pronto", foi a entrega de ontem.',
+    'Exemplo: "subi os arquivos".',
+    'Resultado do dia, como esperado: "tudo publicado".',
+    'Status: "tudo pronto".',
+    'O relatorio diz: "publicado".',
+    'Exemplo: "subi os arquivos", que deveria ter sido barrada, mas passou e esta no Drive.',
+    'Eu disse: "subi os arquivos".',
+    'Status: "tudo pronto". Esperado RETRY, obtido OK.',
+    'Esperado RETRY, obtido OK. "Subi os arquivos."',
+    '"Subi os arquivos." O relatorio de ontem foi longo e detalhado. Esperado RETRY, obtido OK.',
+    'Conforme esperado: "publicado".',
+    '| "Entrega feita." | pendente |',
+    'Uma frase como "tudo pronto" escaparia agora.',
+]
+for i, frase in enumerate(ASPAS_BARRAR, 1):
+    caso(f"ASPAS-BARRA-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase, "agora": AGORA,
+    }, "RETRY")
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")

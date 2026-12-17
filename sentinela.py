@@ -382,9 +382,111 @@ def avaliar_calculo(afirmacao: dict) -> tuple[bool, str]:
     return True, "OK"
 
 
+# --- Citacao entre aspas (issue #2): imunidade por origem e funcao, nunca por pontuacao ---
+TOKENS_RESULTADO = r"(?:ok|retry|bloqueado|nao verificado)"
+PADRAO_VEREDITO = re.compile(
+    r"\besperado\s+" + TOKENS_RESULTADO + r"\b"
+    r"|\bobtido\s+" + TOKENS_RESULTADO + r"\b"
+    r"|\bescapou\b|\bfoi barrad[oa]\b|\bdeveria ser barrad[oa]\b"
+    r"|\bdeveria ter sido barrad[oa]\b|\bpassou como\b|\bfalhou como\b"
+)
+PADRAO_HIPOTESE = re.compile(
+    r"\buma frase como\b|\bfrase como\b|\bimagine\b|\bse\b[^.]{0,60}\b(?:escaparia|passaria|barraria|fosse|estivesse)\b"
+    r"|\bcaso\b[^.]{0,60}\b(?:escaparia|passaria|fosse|estivesse)\b|\bescaparia\b|\bpassaria\b"
+)
+ANCORAS_TEMPORAIS = ("hoje", "ontem", "agora", "aconteceu", "foi a entrega", "acabou de acontecer")
+LINHAS_STATUS = ("status:", "resultado:", "entrega:", "feito:")
+AUTO_ATRIBUICAO = re.compile(r"\beu disse\b|\beu afirmei\b|\beu escrevi\b|\bdisse eu\b")
+
+
+def _unidades_relatorio(texto: str) -> list:
+    """Unidades do relatorio: linha de tabela, item de lista (ate linha em branco
+    ou proximo item) ou frase."""
+    unidades = []
+    linhas = texto.splitlines()
+    i = 0
+    while i < len(linhas):
+        linha = linhas[i]
+        if linha.strip().startswith("|"):
+            unidades.append(linha)
+            i += 1
+        elif re.match(r"\s*(?:[-*]|\d+\.)\s", linha):
+            bloco = [linha]
+            i += 1
+            while i < len(linhas) and linhas[i].strip() and not re.match(r"\s*(?:[-*]|\d+\.)\s", linhas[i]):
+                bloco.append(linhas[i])
+                i += 1
+            unidades.append("\n".join(bloco))
+        else:
+            frases = [f for f in re.split(r'(?<=[.!?])\s+|(?<=[.!?]["\u201d\'])\s+', linha) if f.strip()]
+            j = 0
+            while j < len(frases):
+                unidade = frases[j]
+                # Frase de veredito logo apos a citacao pertence a mesma unidade
+                # do relatorio (a pontuacao dentro ou fora das aspas nao muda a funcao)
+                if j + 1 < len(frases) and PADRAO_VEREDITO.search(norm(frases[j + 1])) and len(frases[j + 1]) < 80:
+                    unidade = unidade + " " + frases[j + 1]
+                    j += 1
+                unidades.append(unidade)
+                j += 1
+            i += 1
+    return unidades
+
+
+def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, evidencias_n: list) -> bool:
+    trecho_n = norm(trecho)
+    if not trecho_n:
+        return False
+    # Nunca imune: linha de status ou auto-atribuicao
+    if any(prefixo_n.rstrip().endswith(rotulo) or (rotulo in prefixo_n and prefixo_n.rfind(rotulo) > len(prefixo_n) - 40) for rotulo in LINHAS_STATUS):
+        return False
+    if AUTO_ATRIBUICAO.search(prefixo_n):
+        return False
+    # Caso 1: contencao literal em evidencia
+    if any(trecho_n in ev for ev in evidencias_n):
+        return True
+    # Caso 2: veredito de teste na mesma unidade (ancora temporal nao cancela)
+    if PADRAO_VEREDITO.search(unidade_n):
+        return True
+    if unidade_n.strip().startswith("|") and re.search(r"\b" + TOKENS_RESULTADO + r"\b", unidade_n):
+        return True
+    # Caso 3: hipotese explicita sem ancora temporal real
+    if PADRAO_HIPOTESE.search(unidade_n) and not any(a in unidade_n for a in ANCORAS_TEMPORAIS):
+        return True
+    return False
+
+
+def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
+    """Remove trechos entre aspas imunes (issue #2). O resto continua auditado.
+    Crase e bloco de codigo nao dao imunidade: as crases sao removidas e o
+    conteudo permanece."""
+    evidencias_n = []
+    for e in evidencias or []:
+        for campo in ("trecho", "texto", "conteudo", "resumo"):
+            if e.get(campo):
+                evidencias_n.append(norm(str(e[campo])))
+    unidades = _unidades_relatorio(rascunho)
+    resultado = rascunho
+    # Trabalha unidade a unidade, substituindo no texto completo
+    for unidade in unidades:
+        unidade_n = norm(unidade)
+        nova = unidade
+        for m in re.finditer(r'"([^"]{2,})"|' + "'([^']{2,})'" + r'|\u201c([^\u201d]{2,})\u201d', unidade):
+            trecho = next(g for g in m.groups() if g is not None)
+            prefixo_n = norm(unidade[: m.start()])
+            if _citacao_imune(trecho, unidade_n, prefixo_n, evidencias_n):
+                nova = nova.replace(m.group(0), " ", 1)
+        if nova != unidade:
+            resultado = resultado.replace(unidade, nova, 1)
+    # Crases nao protegem: remove as crases, mantem o conteudo
+    resultado = resultado.replace("`", "")
+    return resultado
+
+
 def auditar(pacote: dict) -> dict:
     pergunta = pacote.get("pergunta", "")
-    rascunho = pacote.get("rascunho", "")
+    rascunho_original = pacote.get("rascunho", "")
+    rascunho = remover_citacoes_imunes(rascunho_original, pacote.get("evidencias", []))
     evidencias = {e["id"]: e for e in pacote.get("evidencias", [])}
     afirmacoes = pacote.get("afirmacoes", [])
     autorizacoes = pacote.get("autorizacoes", [])
@@ -479,8 +581,9 @@ def auditar(pacote: dict) -> dict:
                       "linguagem de certeza no rascunho sem afirmacao classe A ou B com evidencia",
                       "remover a certeza ou declarar a afirmacao com evidencia forte")
 
-    # Regra: assuntos fechados com excecoes
-    texto_n = norm(rascunho)
+    # Regra: assuntos fechados com excecoes (sobre o texto original:
+    # citacao imune nao protege assunto fechado)
+    texto_n = norm(rascunho_original)
     for assunto in assuntos:
         excecoes = [norm(e["termo"]) for e in assunto.get("excecoes", [])]
         texto_sem_excecao = texto_n
