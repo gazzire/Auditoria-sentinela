@@ -109,31 +109,48 @@ def registrar_mensagem_dono(texto):
 
 
 def resumo_contrato(objeto, inclui, nao_inclui, efeitos, quantidade):
-    """Resumo canonico do contrato. A mensagem de confirmacao do dono
-    precisa conter exatamente este resumo: confirmacao de um contrato
-    nao confirma outro."""
+    """Resumo canonico do contrato, usado no eco legivel ao dono.
+    A confirmacao e por codigo de eco em forma fechada, nao pelo
+    conteudo deste resumo."""
     return json.dumps({"objeto": objeto, "inclui": inclui, "nao_inclui": nao_inclui,
                        "efeitos": efeitos, "quantidade": quantidade},
                       sort_keys=True, ensure_ascii=False)
 
 
 def _confirmacao_valida(contrato):
-    """Confirmacao por codigo de eco: so confirma a mensagem do dono
-    registrada que contem o codigo gerado para este contrato. Um texto
-    colado de outra fonte nunca contem um codigo gerado segundos antes.
-    Limite: o registro de mensagens e escrito pelo agente; o codigo
-    fecha o erro desatento, nao a fabricacao deliberada."""
+    """Confirmacao por forma fechada: so confirma a resposta curta
+    afirmativa com o codigo deste contrato, por exemplo 'sim K7Q2XD'.
+    Presenca nao e confirmacao: negacao com o codigo, o eco do agente,
+    ressalva e pergunta nao confirmam. O codigo vale uma vez: depois
+    da primeira confirmacao, nenhuma outra mensagem confirma de novo.
+    Limite: o registro de mensagens e escrito pelo agente; a forma
+    fechada fecha o erro desatento, nao a fabricacao deliberada."""
+    import re
     codigo = contrato.get("codigo_eco")
     if not codigo:
         return False
-    return any(codigo in m["texto"] for m in _ler_jsonl(BASE / "mensagens_dono.jsonl"))
+    if any(c.get("contrato_id") == contrato["id"]
+           for c in _ler_jsonl(BASE / "confirmacoes.jsonl")):
+        return True
+    forma = re.compile(
+        r"^(?:sim|confirmo|pode|aprovo|ok)[\s,:.-]*" + re.escape(codigo) + r"[.!\s]*$"
+        r"|^" + re.escape(codigo) + r"[\s,:.-]*(?:sim|confirmo|pode|aprovo|ok)[.!\s]*$",
+        re.IGNORECASE)
+    for mensagem in _ler_jsonl(BASE / "mensagens_dono.jsonl"):
+        if forma.match(mensagem["texto"].strip()):
+            _anexar(BASE / "confirmacoes.jsonl",
+                    {"contrato_id": contrato["id"], "codigo": codigo,
+                     "quando": _agora().isoformat()})
+            return True
+    return False
 
 
 def criar_contrato(objeto, inclui, nao_inclui, efeitos, quantidade=None, validade_horas=24,
                    confirmacao_dono=None):
-    """Contrato so vale com confirmacao que aponta para uma mensagem do
-    dono registrada (registrar_mensagem_dono), com o hash conferindo.
-    Texto solto nao confirma nada (CASO-011)."""
+    """Contrato so vale com a confirmacao do dono por codigo de eco:
+    resposta curta afirmativa com o codigo gerado para este contrato.
+    Texto solto, negacao, ressalva e o eco do agente nao confirmam
+    (CASO-011)."""
     efeitos = [e for e in efeitos if e in EFEITOS]
     contrato = {
         "id": "CTR-" + uuid.uuid4().hex[:8],

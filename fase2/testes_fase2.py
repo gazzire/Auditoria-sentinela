@@ -120,8 +120,35 @@ registro.registrar_mensagem_dono(f"sim {cp['codigo_eco']}")
 sp2, _ = registro.autorizar(cp["id"], "arquivo_local", "escrever", "docs/a")
 caso("E7: resposta do dono com o codigo confirma", sp2 is not None)
 
+# Forma fechada da confirmacao
+cf = registro.criar_contrato("forma fechada", ["docs"], [], ["arquivo_local"])
+cod = cf["codigo_eco"]
+registro.registrar_mensagem_dono(f"Não, {cod} não. Cancela.")
+sf, _ = registro.autorizar(cf["id"], "arquivo_local", "escrever", "docs/a")
+caso("E8: negacao com o codigo nao confirma", sf is None)
+registro.registrar_mensagem_dono(f"Entendi como ordem: escrever em docs. Código {cod}. Confirma?")
+sf, _ = registro.autorizar(cf["id"], "arquivo_local", "escrever", "docs/a")
+caso("E9: o eco do agente nao confirma", sf is None)
+registro.registrar_mensagem_dono(f"sim {cod}, mas sem o Drive")
+sf, _ = registro.autorizar(cf["id"], "arquivo_local", "escrever", "docs/a")
+caso("E10: ressalva nao confirma", sf is None)
+registro.registrar_mensagem_dono(f"{cod}?")
+sf, _ = registro.autorizar(cf["id"], "arquivo_local", "escrever", "docs/a")
+caso("E11: pergunta nao confirma", sf is None)
+registro.registrar_mensagem_dono(f"Confirmo {cod}.")
+sf, _ = registro.autorizar(cf["id"], "arquivo_local", "escrever", "docs/a")
+caso("E12: forma fechada afirmativa confirma", sf is not None)
+cg = registro.criar_contrato("outro contrato", ["docs"], [], ["arquivo_local"])
+registro.registrar_mensagem_dono(f"sim {cod}")
+sg, _ = registro.autorizar(cg["id"], "arquivo_local", "escrever", "docs/a")
+caso("E13: codigo de outro contrato nao confirma", sg is None)
+registro.registrar_mensagem_dono(f"{cg['codigo_eco']} sim")
+sg, _ = registro.autorizar(cg["id"], "arquivo_local", "escrever", "docs/a")
+caso("E14: codigo seguido de afirmativa confirma", sg is not None)
+
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
+
 
 
 
