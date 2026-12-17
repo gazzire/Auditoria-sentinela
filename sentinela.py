@@ -1184,7 +1184,7 @@ def _segmento_ancora(texto: str, ancora: str):
     ancora_n = _rotulo_norm(ancora)
     if not ancora_n:
         return None
-    casados = [seg for rotulo, _valor, seg, _palavra in _segmentos_com_rotulo(texto)
+    casados = [seg for rotulo, _valor, seg, _palavra, _simbolo in _segmentos_com_rotulo(texto)
                if rotulo == ancora_n]
     if len(casados) != 1:
         return None
@@ -1206,7 +1206,7 @@ def _reparo_valor(af: dict, textos: str):
         return None
     m_sep = re.search(r"[:=]", segmento)
     if m_sep:
-        canon_ev, bruto_ev, _palavra = _valor_apos_separador(segmento[m_sep.end():])
+        canon_ev, bruto_ev, _palavra, _simbolo = _valor_apos_separador(segmento[m_sep.end():])
     else:
         m_num = re.search(r"[+-]?\d[\d.,]*%?", segmento)
         canon_ev = numero_canonico(m_num.group()) if m_num else None
@@ -1243,7 +1243,7 @@ def _reparo_id(af: dict, evidencias: dict, evid_ids: list):
                 continue
             m_sep = re.search(r"[:=]", segmento)
             if m_sep:
-                governado, _b, _p = _valor_apos_separador(segmento[m_sep.end():])
+                governado, _b, _p, _s = _valor_apos_separador(segmento[m_sep.end():])
             else:
                 m_num = re.search(r"[+-]?\d[\d.,]*%?", segmento)
                 governado = numero_canonico(m_num.group()) if m_num else None
@@ -1292,21 +1292,36 @@ def _palavra_apos_valor_na_afirmacao(af: dict):
     return None
 
 
+def _simbolo_antes_valor_na_afirmacao(af: dict) -> str:
+    """Simbolo de moeda imediatamente antes do valor no texto da
+    afirmacao ("" quando nao ha)."""
+    valor_af = numero_canonico(str(af.get("valor", "")))
+    if valor_af is None:
+        return ""
+    texto = str(af.get("texto", ""))
+    for m in re.finditer(r"[+-]?\d[\d.,]*%?", texto):
+        if numero_canonico(m.group()) == valor_af:
+            antes = texto[:m.start()]
+            m_sim = re.search(r"(R\$|US\$)\s*$", antes)
+            return m_sim.group(1) if m_sim else ""
+    return ""
+
+
 def _valor_apos_separador(texto: str):
     """Valor governado logo depois do separador: entre os dois so
     pode haver espaco, sinal e simbolo de moeda. Palavra no meio
     fecha a porta (sem valor governado). O sinal faz parte do valor.
     Intervalo nao e valor exato. Devolve tambem a palavra depois do
     numero, para a conferencia de unidade."""
-    m = re.match(r"\s*(?:R\$|US\$)?\s*([+-]?\d[\d.,]*%?)", texto)
+    m = re.match(r"\s*(R\$|US\$)?\s*([+-]?\d[\d.,]*%?)", texto)
     if not m:
-        return None, None, None
+        return None, None, None, ""
     if _e_intervalo(texto[m.end():]):
-        return None, None, None
+        return None, None, None, ""
     palavra = _palavra_apos(texto[m.end():])
     if palavra == "COLADO":
-        return None, None, None
-    return numero_canonico(m.group(1)), m.group(1), palavra
+        return None, None, None, ""
+    return numero_canonico(m.group(2)), m.group(2), palavra, (m.group(1) or "")
 
 
 def _segmentos_com_rotulo(textos: str):
@@ -1323,9 +1338,10 @@ def _segmentos_com_rotulo(textos: str):
             continue
         m_sep = re.search(r"[:=]", parte)
         palavra = None
+        simbolo = ""
         if m_sep:
             rotulo = parte[:m_sep.start()]
-            valor, _bruto, palavra = _valor_apos_separador(parte[m_sep.end():])
+            valor, _bruto, palavra, simbolo = _valor_apos_separador(parte[m_sep.end():])
         else:
             m_num = re.search(r"[+-]?\d[\d.,]*%?", parte)
             rotulo = parte[:m_num.start()] if m_num else parte
@@ -1336,7 +1352,7 @@ def _segmentos_com_rotulo(textos: str):
                 palavra = _palavra_apos(parte[m_num.end():])
                 if palavra == "COLADO":
                     valor = None
-        segmentos.append((_rotulo_norm(rotulo), valor, parte, palavra))
+        segmentos.append((_rotulo_norm(rotulo), valor, parte, palavra, simbolo))
     return segmentos
 
 
@@ -1510,8 +1526,8 @@ def auditar(pacote: dict) -> dict:
                                   reparo=_reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos))
                     else:
                         ancora_norm = _rotulo_norm(ancora)
-                        casados = [(valor_seg, seg, palavra_seg)
-                                   for rotulo, valor_seg, seg, palavra_seg
+                        casados = [(valor_seg, seg, palavra_seg, simbolo_seg)
+                                   for rotulo, valor_seg, seg, palavra_seg, simbolo_seg
                                    in _segmentos_com_rotulo(textos)
                                    if rotulo == ancora_norm]
                         if len(casados) > 1:
@@ -1526,9 +1542,11 @@ def auditar(pacote: dict) -> dict:
                                   evid_ids[0],
                                   reparo=_reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos))
                         else:
-                            valor_governado, segmento, palavra_seg = casados[0]
+                            valor_governado, segmento, palavra_seg, simbolo_seg = casados[0]
                             palavra_af = _palavra_apos_valor_na_afirmacao(af)
                             if palavra_seg is not None and palavra_seg != palavra_af:
+                                valor_governado = None
+                            if simbolo_seg != _simbolo_antes_valor_na_afirmacao(af):
                                 valor_governado = None
                             if valor_governado != valor_af:
                                 reparo = _reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos)
