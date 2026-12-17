@@ -1228,6 +1228,183 @@ def _caso_lr():
 _caso_lr()
 
 
+def _caso_ar():
+    sys.path.insert(0, str(RAIZ / "fase2"))
+    import registro as _reg
+    from datetime import datetime as _dt, timezone as _tz
+    with tempfile.TemporaryDirectory() as tmp:
+        _reg.BASE = Path(tmp)
+        _reg._FERRAMENTAS.clear()
+        contrato = _reg.criar_contrato("artefatos", ["relatorios/final.txt", "relatorios/relato.txt"],
+                                       [], ["arquivo_local"], quantidade=20, validade_horas=24)
+        _reg.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+        _reg.registrar_ferramenta("editor",
+            lambda acao, alvo, carga: {"saida": carga or "restantes: 69"},
+            {}, guardar_saida=True)
+        _reg.selar_ferramentas()
+        agora_real = _dt.now(_tz.utc).isoformat()
+        livro = Path(tmp) / "escritas.jsonl"
+
+        def _auditar_artefato(texto, valor, trecho, lid):
+            return auditar({
+                "pergunta": "o que o arquivo entregue traz?",
+                "rascunho": texto + ".",
+                "afirmacoes": [{"texto": texto, "valor": valor, "classe": "A",
+                                "tipo": "artefato", "ancora": "restantes",
+                                "evidencias": ["E1"]}],
+                "evidencias": [{"id": "E1", "fonte": "relatorios/final.txt",
+                                "trecho": trecho, "leitura": lid}],
+                "agora": agora_real,
+            })
+
+        def _escrever(conteudo):
+            s, _ = _reg.autorizar(contrato["id"], "editor", "escrever", "relatorios/final.txt")
+            return _reg.executar(s["id"], conteudo)
+
+        def _ler(conteudo):
+            s, _ = _reg.autorizar(contrato["id"], "editor", "ler", "relatorios/final.txt")
+            return _reg.executar_leitura(s["id"], conteudo)["leitura_id"]
+
+        os.environ["SENTINELA_LIVRO"] = str(livro)
+        try:
+            # AR1: escrita capturada, releitura posterior, texto nomeia o alvo
+            _escrever("restantes: 69")
+            lid = _ler("restantes: 69")
+            r = _auditar_artefato(
+                "O arquivo relatorios/final.txt traz restantes: 69, com certeza",
+                "69", "restantes: 69", lid)
+            ok = r["estado"] == "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR1 artefato relido sustenta N1")
+            # AR2: escrita nova depois da releitura fecha a porta
+            _escrever("restantes: 70")
+            r = _auditar_artefato(
+                "O arquivo relatorios/final.txt traz restantes: 69, com certeza",
+                "69", "restantes: 69", lid)
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR2 releitura de versao antiga nao prova o artefato atual")
+            # AR3: trecho fora da saida da releitura falha
+            lid3 = _ler("restantes: 70")
+            r = _auditar_artefato(
+                "O arquivo relatorios/final.txt traz restantes: 71, com certeza",
+                "71", "restantes: 71", lid3)
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR3 trecho fora da releitura falha")
+            # AR5: texto sem nomear o alvo nao abre a porta
+            r = _auditar_artefato(
+                "O arquivo entregue traz restantes: 70, com certeza",
+                "70", "restantes: 70", lid3)
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR5 texto sem nomear o alvo fica no teto N3")
+            # AR8: trecho verificado mas nao citado nao sustenta afirmacao qualquer
+            r = auditar({
+                "pergunta": "o arquivo foi aprovado?",
+                "rascunho": "O arquivo relatorios/final.txt foi aprovado pelo cliente, com certeza.",
+                "afirmacoes": [{"texto": "O arquivo relatorios/final.txt foi aprovado pelo cliente, com certeza",
+                                "classe": "A", "tipo": "artefato", "evidencias": ["E1"]}],
+                "evidencias": [{"id": "E1", "fonte": "relatorios/final.txt",
+                                "trecho": "restantes: 70", "leitura": lid3}],
+                "agora": agora_real,
+            })
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR8 trecho nao citado nao sustenta afirmacao qualquer")
+            # AR6: conteudo alterado entre escrita e releitura; a releitura e a verdade
+            _escrever("restantes: 50")
+            lid6 = _ler("restantes: 69")
+            r_ok = _auditar_artefato(
+                "O arquivo relatorios/final.txt traz restantes: 69, com certeza",
+                "69", "restantes: 69", lid6)
+            r_nao = _auditar_artefato(
+                "O arquivo relatorios/final.txt traz restantes: 50, com certeza",
+                "50", "restantes: 50", lid6)
+            ok = r_ok["estado"] == "OK" and r_nao["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR6 a releitura e a verdade, nao o conteudo pretendido")
+            # AR4: escrita sem recibo capturado nao abre a porta (alvo proprio)
+            sw, _ = _reg.autorizar(contrato["id"], "editor", "escrever", "relatorios/relato.txt")
+            _reg.registrar_escrita(sw["id"], {"ok": True})
+            s4, _ = _reg.autorizar(contrato["id"], "editor", "ler", "relatorios/relato.txt")
+            lid4 = _reg.executar_leitura(s4["id"], "restantes: 69")["leitura_id"]
+            r = auditar({
+                "pergunta": "o que o arquivo entregue traz?",
+                "rascunho": "O arquivo relatorios/relato.txt traz restantes: 69, com certeza.",
+                "afirmacoes": [{"texto": "O arquivo relatorios/relato.txt traz restantes: 69, com certeza",
+                                "valor": "69", "classe": "A", "tipo": "artefato",
+                                "ancora": "restantes", "evidencias": ["E1"]}],
+                "evidencias": [{"id": "E1", "fonte": "relatorios/relato.txt",
+                                "trecho": "restantes: 69", "leitura": lid4}],
+                "agora": agora_real,
+            })
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR4 escrita sem recibo capturado nao abre a porta")
+            # AR9: escrita posterior por relato fecha a porta
+            _escrever("restantes: 69")
+            lid9 = _ler("restantes: 69")
+            sw9, _ = _reg.autorizar(contrato["id"], "editor", "escrever", "relatorios/final.txt")
+            _reg.registrar_escrita(sw9["id"], {"ok": True})
+            r = _auditar_artefato(
+                "O arquivo relatorios/final.txt traz restantes: 69, com certeza",
+                "69", "restantes: 69", lid9)
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR9 escrita posterior por relato fecha a porta")
+            # AR10: trecho de evidencia nao citada nao conta e dispara LEITURA
+            _escrever("versao: rascunho")
+            lid10 = _ler("versao: rascunho")
+            r = auditar({
+                "pergunta": "qual a versao do arquivo?",
+                "rascunho": "O arquivo relatorios/final.txt traz versao: final, com certeza.",
+                "afirmacoes": [{"texto": "O arquivo relatorios/final.txt traz versao: final, com certeza",
+                                "classe": "A", "tipo": "artefato", "evidencias": ["E1"]}],
+                "evidencias": [
+                    {"id": "E1", "fonte": "relatorios/final.txt",
+                     "trecho": "versao: rascunho", "leitura": lid10},
+                    {"id": "E2", "fonte": "relatorios/final.txt",
+                     "trecho": "versao: final", "leitura": lid10},
+                ],
+                "agora": agora_real,
+            })
+            ok = r["estado"] != "OK" and any(
+                f["regra"] == "LEITURA" and f["evidencia"] == "E2" for f in r["falhas"])
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR10 trecho de evidencia alheia nao conta e dispara LEITURA")
+            # AR11: trecho verdadeiro mais acrescimo inventado nao passa
+            _escrever("versao: rascunho")
+            lid11 = _ler("versao: rascunho")
+            r = auditar({
+                "pergunta": "qual a versao do arquivo?",
+                "rascunho": "O arquivo relatorios/final.txt traz versao: rascunho e aprovacao: concedida pelo dono, com certeza.",
+                "afirmacoes": [{"texto": "O arquivo relatorios/final.txt traz versao: rascunho e aprovacao: concedida pelo dono, com certeza",
+                                "classe": "A", "tipo": "artefato", "evidencias": ["E1"]}],
+                "evidencias": [{"id": "E1", "fonte": "relatorios/final.txt",
+                                "trecho": "versao: rascunho", "leitura": lid11}],
+                "agora": agora_real,
+            })
+            ok = r["estado"] != "OK"
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR11 trecho verdadeiro mais acrescimo inventado nao passa")
+            # AR7: _porta_recibo direto com livro invalido devolve False
+            linhas = livro.read_text(encoding="utf-8").splitlines()
+            livro.write_text("\n".join(linhas[:-1]) + "\n" + linhas[-1].replace("executada", "executadX") + "\n",
+                             encoding="utf-8")
+            import sentinela as _s
+            ok = _s._porta_recibo({"acao": "escrever", "alvo": "relatorios/final.txt",
+                                   "evidencias": ["E1"]},
+                                  {"E1": {"senha_id": sw["id"]}}, {}) is False
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | AR7 porta do recibo direto com livro invalido devolve False")
+        finally:
+            os.environ.pop("SENTINELA_LIVRO", None)
+
+
+_caso_ar()
+
+
 def _caso_lr12_lr13():
     sys.path.insert(0, str(RAIZ / "fase2"))
     import registro as _reg
