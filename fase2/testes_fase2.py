@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Testes da fase 2, entrega 1: contrato, senha e livro de escritas."""
+import json
 import os
 import sys
 import tempfile
+from pathlib import Path
 
 os.environ["SENTINELA_REGISTRO_DIR"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -75,7 +77,7 @@ senhas2 = [{"emitida_em": "2026-12-20T09:00:00+00:00", "alvo": "docs"}]
 sem2 = reconciliar([AdaptadorFalso()], senhas2, "2026-12-01")
 caso("A: pareamento 1 para 1", len(sem2) == 2)
 
-caso("cadeia de hashes integra", registro.verificar_cadeia(registro.BASE / "senhas.jsonl"))
+caso("cadeia de hashes integra", registro.verificar_cadeia(registro.BASE / "senhas.jsonl")["valida"])
 
 # Escapes do reataque ao PR #6
 cok = registro.criar_contrato("texto solto", ["docs"], [], ["arquivo_local"])
@@ -146,8 +148,44 @@ registro.registrar_mensagem_dono(f"{cg['codigo_eco']} sim")
 sg, _ = registro.autorizar(cg["id"], "arquivo_local", "escrever", "docs/a")
 caso("E14: codigo seguido de afirmativa confirma", sg is not None)
 
+# Assinatura HMAC da cadeia (desenho aprovado 2026-12-17)
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    registro._anexar(Path(tmp) / "ancoras.jsonl", {"tipo": "teste", "n": 1})
+    registro._anexar(Path(tmp) / "ancoras.jsonl", {"tipo": "teste", "n": 2})
+    v = registro.verificar_cadeia(Path(tmp) / "ancoras.jsonl")
+    caso("AS1 cadeia assinada valida", v["valida"] is True and not v["anomalias"])
+    linhas = (Path(tmp) / "ancoras.jsonl").read_text(encoding="utf-8").splitlines()
+    adulterado = json.loads(linhas[1]); adulterado["n"] = 99
+    linhas[1] = json.dumps(adulterado, ensure_ascii=False)
+    (Path(tmp) / "ancoras.jsonl").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    v = registro.verificar_cadeia(Path(tmp) / "ancoras.jsonl")
+    caso("AS2 elo adulterado recusado", v["valida"] is False)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    registro._anexar(Path(tmp) / "ancoras.jsonl", {"tipo": "teste", "n": 1})
+    linhas = (Path(tmp) / "ancoras.jsonl").read_text(encoding="utf-8").splitlines()
+    sem_assinatura = json.loads(linhas[0]); sem_assinatura.pop("assinatura", None)
+    sem_assinatura["n"] = 2
+    sem_assinatura["anterior"] = json.loads(linhas[0])["cadeia"]
+    import hashlib as _h
+    sem_assinatura["cadeia"] = _h.sha256(json.dumps(sem_assinatura, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    linhas.append(json.dumps(sem_assinatura, ensure_ascii=False))
+    (Path(tmp) / "ancoras.jsonl").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    v = registro.verificar_cadeia(Path(tmp) / "ancoras.jsonl")
+    caso("AS3 rebaixamento recusado", v["valida"] is False)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    r = registro.rotacionar_chave("teste")
+    caso("AS4 rotacao sem chave antiga registra quebra", r["quebra_registrada"] is True)
+    v = registro.verificar_cadeia(Path(tmp) / "ancoras.jsonl")
+    caso("AS5 quebra aparece como anomalia", len(v["anomalias"]) == 1 and v["trecho_anterior_verificado"] is False)
+
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
+
 
 
 

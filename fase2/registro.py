@@ -18,7 +18,10 @@ Limite declarado: sem hook de bloqueio, o agente ainda pode escrever sem
 pedir a senha. A reconciliacao independente garante que isso sempre aparece.
 """
 import hashlib
+import hmac
 import json
+import os
+import secrets
 import os
 import re
 import uuid
@@ -40,33 +43,99 @@ def _ler_jsonl(caminho):
     return [json.loads(l) for l in caminho.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
+def _chave():
+    """Chave local de assinatura (HMAC-SHA256, biblioteca padrao).
+
+    Nasce na primeira execucao, sem conta nem servidor, com permissao
+    restrita. A assinatura detecta alteracao por quem nao tem a chave;
+    contra quem controla a maquina, so a ancora externa da cabeca da
+    cadeia protege (adaptador opcional, desligado por padrao)."""
+    caminho = BASE / "chave_assinatura.key"
+    if caminho.exists():
+        return bytes.fromhex(caminho.read_text(encoding="utf-8").strip())
+    chave = secrets.token_bytes(32)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    caminho.write_text(chave.hex(), encoding="utf-8")
+    try:
+        os.chmod(caminho, 0o600)
+    except OSError:
+        pass
+    return chave
+
+
+def _assinar(hash_cadeia):
+    return hmac.new(_chave(), hash_cadeia.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
 def _anexar(caminho, registro):
-    """Anexa com cadeia de hashes: cada registro guarda o hash do anterior.
-    Adulterar ou apagar um registro antigo quebra a cadeia."""
+    """Anexa com cadeia de hashes assinada: cada registro guarda o hash
+    do anterior e a assinatura HMAC do seu proprio hash."""
     caminho.parent.mkdir(parents=True, exist_ok=True)
     anteriores = _ler_jsonl(caminho)
     registro = dict(registro)
     registro["anterior"] = anteriores[-1]["cadeia"] if anteriores else "GENESIS"
     registro["cadeia"] = hashlib.sha256(
         json.dumps(registro, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    registro["assinatura"] = _assinar(registro["cadeia"])
     with caminho.open("a", encoding="utf-8") as f:
         f.write(json.dumps(registro, ensure_ascii=False) + "\n")
     return registro
 
 
 def verificar_cadeia(caminho):
-    """Reconfere a cadeia de hashes de um arquivo do registro."""
+    """Reconfere hash e assinatura de cada elo.
+
+    Elo sem assinatura so e legado antes do primeiro elo assinado;
+    depois dele, elo sem assinatura e falha (rebaixamento). Quebra de
+    chave registrada devolve o trecho anterior como nao verificado e
+    entra na lista de anomalias, nunca em silencio."""
     anterior = "GENESIS"
+    assinado_visto = False
+    anomalias = []
     for registro in _ler_jsonl(caminho):
         if registro.get("anterior") != anterior:
-            return False
-        copia = {k: v for k, v in registro.items() if k != "cadeia"}
+            return {"valida": False, "anomalias": anomalias,
+                    "motivo": "elo anterior nao confere"}
+        copia = {k: v for k, v in registro.items() if k not in ("cadeia", "assinatura")}
         esperado = hashlib.sha256(
             json.dumps(copia, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
         if esperado != registro.get("cadeia"):
-            return False
+            return {"valida": False, "anomalias": anomalias,
+                    "motivo": "hash do elo nao confere"}
+        assinatura = registro.get("assinatura")
+        if assinatura:
+            assinado_visto = True
+            if not hmac.compare_digest(assinatura, _assinar(registro["cadeia"])):
+                return {"valida": False, "anomalias": anomalias,
+                        "motivo": "assinatura nao confere"}
+        elif assinado_visto:
+            return {"valida": False, "anomalias": anomalias,
+                    "motivo": "elo sem assinatura depois de elo assinado"}
+        if registro.get("tipo") == "quebra_de_chave":
+            anomalias.append({"quando": registro.get("quando"),
+                              "motivo": registro.get("motivo", "")})
         anterior = registro["cadeia"]
-    return True
+    return {"valida": True, "anomalias": anomalias,
+            "trecho_anterior_verificado": not anomalias}
+
+
+def rotacionar_chave(motivo="rotacao programada"):
+    """Gera chave nova. Com a chave antiga presente, o elo de transicao
+    e assinado com ela; sem ela, registra quebra como anomalia."""
+    caminho = BASE / "chave_assinatura.key"
+    antiga_presente = caminho.exists()
+    if antiga_presente:
+        _anexar(BASE / "ancoras.jsonl", {"tipo": "transicao_de_chave",
+                                         "quando": _agora().isoformat(),
+                                         "motivo": motivo})
+        caminho.unlink()
+    _chave()
+    if not antiga_presente:
+        _anexar(BASE / "ancoras.jsonl", {"tipo": "quebra_de_chave",
+                                         "quando": _agora().isoformat(),
+                                         "motivo": motivo})
+    return {"rotacionada": True, "transicao_assinada": antiga_presente,
+            "quebra_registrada": not antiga_presente}
 
 
 def politica():

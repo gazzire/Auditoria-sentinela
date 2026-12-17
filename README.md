@@ -130,7 +130,10 @@ Variáveis de ambiente:
 - `SENTINELA_LOG`: caminho alternativo para o log. Os testes usam isso para nunca contaminar a linha de base.
 - `SENTINELA_TESTE=1`: marca as auditorias como teste.
 
-## Limites honestos
+## Limites
+
+A assinatura local (HMAC-SHA256, chave gerada na maquina) detecta alteracao por quem nao tem a chave. Contra quem controla a maquina, so a ancora externa da cabeca da cadeia protege, como adaptador opcional desligado por padrao.
+ honestos
 
 - A 2.2 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
 - Depende das evidências que o gerador declara. A extração independente reduz, mas não elimina, evidência fraca bem declarada. A 3.0 foi desenhada para fechar esse furo.
