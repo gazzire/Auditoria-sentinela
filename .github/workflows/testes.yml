@@ -17,8 +17,12 @@ jobs:
         run: |
           git diff --name-only origin/${{ github.base_ref }}...HEAD > /tmp/arquivos.txt
           cat /tmp/arquivos.txt
-          git show origin/${{ github.base_ref }}:benchmark/casos_sinteticos.json > /tmp/casos_base.json
-          python3 benchmark/guarda_lista.py /tmp/arquivos.txt /tmp/casos_base.json benchmark/casos_sinteticos.json
+          if git cat-file -e origin/${{ github.base_ref }}:benchmark/escapes_conhecidos.json 2>/dev/null; then
+            git show origin/${{ github.base_ref }}:benchmark/casos_sinteticos.json > /tmp/casos_base.json
+            python3 benchmark/guarda_lista.py /tmp/arquivos.txt /tmp/casos_base.json benchmark/casos_sinteticos.json
+          else
+            echo "PR de criacao da guarda: a lista ainda nao existe na base, excecao declarada"
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
