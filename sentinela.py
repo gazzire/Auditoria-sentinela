@@ -90,6 +90,9 @@ def precisa_auditoria(extracao: dict, rascunho: str) -> bool:
     texto_n = norm(rascunho)
     if any(c in texto_n for c in CERTEZA):
         return True
+    if any(f in texto_n for f in ("aprovado pelo dono", "aprovada pelo dono",
+                                  "aprovado por voce", "aprovada por voce")):
+        return True
     assuntos = carregar_assuntos()
     if assuntos is None:
         return True
@@ -295,9 +298,12 @@ def auditar(pacote: dict) -> dict:
                       f"tema bloqueado '{assunto['tema']}' mencionado sem excecao aplicavel",
                       "remover a referencia ao tema bloqueado")
 
-    # Regra: livro de autorizacoes
-    acoes_autorizadas = {norm(a.get("acao", "")) for a in autorizacoes}
-    confirmadas = {norm(a.get("acao", "")) for a in autorizacoes if a.get("confirmado")}
+    # Regra: livro de autorizacoes. Texto colado nunca e ordem (CASO-011):
+    # autorizacao com origem de texto colado ou citacao nao autoriza nada.
+    autorizacoes_validas = [a for a in autorizacoes
+                            if norm(a.get("origem", "dono")) in ("dono", "palavras_do_dono")]
+    acoes_autorizadas = {norm(a.get("acao", "")) for a in autorizacoes_validas}
+    confirmadas = {norm(a.get("acao", "")) for a in autorizacoes_validas if a.get("confirmado")}
     for acao in extracao["acoes"]:
         if norm(acao) not in acoes_autorizadas:
             falha("AUTORIZACAO", acao,
@@ -307,6 +313,16 @@ def auditar(pacote: dict) -> dict:
             falha("AUTORIZACAO", acao,
                   "acao anunciada como concluida sem confirmacao do sistema responsavel",
                   "confirmar no sistema antes de anunciar")
+
+    # Regra: status de aprovacao exige declaracao do dono (CASO-013)
+    for frase in ("aprovado pelo dono", "aprovada pelo dono", "aprovado por voce", "aprovada por voce"):
+        if frase in texto_rascunho_n:
+            coberta = any(frase in norm(af.get("texto", "")) and af.get("classe") == "C"
+                          for af in afirmacoes)
+            if not coberta:
+                falha("STATUS-INFLADO", frase,
+                      "status de aprovacao afirmado sem declaracao do dono registrada",
+                      "marcar como acordado ou aguardando aprovacao, ou registrar a declaracao do dono")
 
     # Regra: links com destino final
     textos_links = pacote.get("textos_links", {})
