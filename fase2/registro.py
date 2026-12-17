@@ -19,6 +19,7 @@ pedir a senha. A reconciliacao independente garante que isso sempre aparece.
 """
 import hashlib
 import hmac
+import marshal
 import json
 import secrets
 import os
@@ -28,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE = Path(os.environ.get("SENTINELA_REGISTRO_DIR", Path(__file__).parent / "registro"))
-EFEITOS = {"drive", "envio", "publicacao", "instalacao", "exclusao", "gasto", "arquivo_local", "git"}
+EFEITOS = {"drive", "envio", "publicacao", "instalacao", "exclusao", "gasto", "arquivo_local", "git", "alterar_registro_de_ferramentas"}
 MODOS_PADRAO = {"arquivo_local": "executada", "http_proprio": "executada"}
 
 
@@ -424,6 +425,203 @@ def autorizar(contrato_id, ferramenta, acao, alvo):
     return senha, ""
 
 
+
+# Recibo capturado da resposta da ferramenta (desenho aprovado 2026-12-17).
+# O registro de ferramentas nasce vazio: sem entrada, nada e capturado e
+# toda escrita fica "executada sem recibo". A funcao vem do registro, nao
+# das maos do agente; ferramenta, acao e alvo saem da senha.
+_FERRAMENTAS = {}
+
+
+def _impressao_ferramentas():
+    """Impressao digital do registro: identificador, codigo e campos.
+
+    O hash do codigo (bytecode e constantes) entra na impressao:
+    redefinir a funcao com o mesmo nome muda a impressao. Limite:
+    nao cobre funcoes auxiliares chamadas por dentro nem variaveis
+    globais; isso e "quem controla a maquina"."""
+    lista = sorted((identificador,
+                    f"{dados['funcao'].__module__}.{dados['funcao'].__qualname__}",
+                    hashlib.sha256(marshal.dumps(dados["funcao"].__code__)).hexdigest(),
+                    json.dumps(dados["campos"], sort_keys=True))
+                   for identificador, dados in _FERRAMENTAS.items())
+    return hashlib.sha256(json.dumps(lista, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _selo_vigente():
+    for elo in reversed(_ler_jsonl(BASE / "escritas.jsonl")):
+        if elo.get("estado") == "selo_ferramentas":
+            return elo.get("impressao")
+    return None
+
+
+def registrar_ferramenta(identificador, funcao, campos=None):
+    """Registra uma ferramenta executavel e os campos do recibo.
+
+    campos: dict nome -> "opaco" ou "sensivel". Campo sensivel e
+    guardado so como hash SHA-256 (I3). O registro em memoria nao
+    basta: quem vale e o selo persistido no livro."""
+    _FERRAMENTAS[identificador] = {"funcao": funcao, "campos": campos or {}}
+    return True
+
+
+def selar_ferramentas(senha_id=None):
+    """Sela o registro de ferramentas no livro, com a impressao digital.
+
+    O primeiro selo de um livro sem selo e a instalacao. Selo posterior
+    com impressao diferente so vale com senha de um contrato
+    "alterar registro de ferramentas" confirmado pelo dono por codigo
+    de eco. Selo com a mesma impressao (reinicio de processo) passa."""
+    impressao = _impressao_ferramentas()
+    vigente = _selo_vigente()
+    if vigente is not None and impressao != vigente:
+        autorizado = False
+        if senha_id:
+            senhas = _ler_jsonl(BASE / "senhas.jsonl")
+            senha = next((s for s in senhas if s["id"] == senha_id), None)
+            ja_usada = any(e.get("senha_id") == senha_id and e.get("valida")
+                           for e in _ler_jsonl(BASE / "escritas.jsonl"))
+            if senha and not ja_usada and senha.get("acao") == "alterar registro de ferramentas":
+                contrato = _contrato_vigente(senha["contrato_id"])
+                if contrato is not None and "alterar_registro_de_ferramentas" not in contrato.get("efeitos", []):
+                    _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                                     "estado": "recusada",
+                                                     "motivo": "contrato nao autoriza troca de registro",
+                                                     "registrada_em": _agora().isoformat()})
+                    return False
+                autorizado = contrato is not None and _confirmacao_valida(contrato)
+            if ja_usada:
+                _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                                 "estado": "recusada",
+                                                 "motivo": "senha reutilizada",
+                                                 "registrada_em": _agora().isoformat()})
+                return False
+        if not autorizado:
+            _anexar(BASE / "escritas.jsonl", {"estado": "recusada",
+                                             "motivo": "selo diferente do vigente sem autorizacao do dono",
+                                             "impressao": impressao,
+                                             "registrada_em": _agora().isoformat()})
+            return False
+        # A senha de troca e de uso unico: consome antes de selar.
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
+                                         "estado": "consumida",
+                                         "registrada_em": _agora().isoformat()})
+    elo = {"estado": "selo_ferramentas", "impressao": impressao,
+           "registrada_em": _agora().isoformat()}
+    if senha_id:
+        elo["senha_id"] = senha_id
+    _anexar(BASE / "escritas.jsonl", elo)
+    return True
+
+
+def _extrair_recibo(ferramenta, resposta):
+    campos = _FERRAMENTAS.get(ferramenta, {}).get("campos", {})
+    recibo = {"origem": "capturado"}
+    for nome, tipo in campos.items():
+        if isinstance(resposta, dict) and nome in resposta:
+            valor = resposta[nome]
+            if tipo == "sensivel":
+                valor = hashlib.sha256(str(valor).encode("utf-8")).hexdigest()
+            recibo[nome] = valor
+    return recibo
+
+
+def executar(senha_id, carga):
+    """Executa a escrita da senha capturando o recibo na fronteira.
+
+    Ferramenta, acao e alvo saem da senha; o agente fornece so a carga.
+    A senha e consumida antes da chamada. O alvo devolvido na resposta
+    e comparado com o autorizado: divergencia e anomalia nomeada e a
+    escrita nao fecha como executada."""
+    senhas = _ler_jsonl(BASE / "senhas.jsonl")
+    senha = next((s for s in senhas if s["id"] == senha_id), None)
+    if senha is None:
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "motivo": "senha inexistente",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "motivo": "senha inexistente"}
+    ja_usada = any(e.get("senha_id") == senha_id and e.get("valida")
+                   for e in _ler_jsonl(BASE / "escritas.jsonl"))
+    if ja_usada:
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "motivo": "senha reutilizada",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "motivo": "senha reutilizada"}
+    if _contrato_vigente(senha["contrato_id"]) is None:
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "estado": "recusada",
+                                         "motivo": "contrato vencido",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "recusada",
+                "motivo": "contrato vencido"}
+    vigente = _selo_vigente()
+    if vigente is None:
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "estado": "nao executada",
+                                         "motivo": "registro de ferramentas nao selado",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "nao executada",
+                "motivo": "registro de ferramentas nao selado"}
+    if _impressao_ferramentas() != vigente:
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "estado": "nao executada",
+                                         "motivo": "registro diferente do selado",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "nao executada",
+                "motivo": "registro diferente do selado"}
+    ferramenta = senha["ferramenta"]
+    if ferramenta not in _FERRAMENTAS:
+        # Nada foi executado: a senha nao e consumida, e o agente segue
+        # pelo caminho do relato (registrar_escrita, origem relato).
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "estado": "nao executada",
+                                         "motivo": "ferramenta fora do registro",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "nao executada",
+                "motivo": "ferramenta fora do registro"}
+    # Senha consumida antes da chamada: o elo de consumo entra primeiro.
+    _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
+                                     "estado": "consumida",
+                                     "registrada_em": _agora().isoformat()})
+    funcao = _FERRAMENTAS[ferramenta]["funcao"]
+    try:
+        resposta = funcao(senha["acao"], senha["alvo"], carga)
+    except Exception as exc:
+        # So o nome da classe: a mensagem pode trazer dado (I3).
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
+                                         "estado": "falhou",
+                                         "motivo": type(exc).__name__,
+                                         "funcao": f"{funcao.__module__}.{funcao.__qualname__}",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "falhou",
+                "motivo": type(exc).__name__}
+    recibo = _extrair_recibo(ferramenta, resposta)
+    campos = _FERRAMENTAS[ferramenta].get("campos", {})
+    if campos and not any(nome in recibo for nome in campos):
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
+                                         "estado": "executada sem recibo",
+                                         "motivo": "resposta sem os campos declarados",
+                                         "recibo": {"origem": "relato"},
+                                         "funcao": f"{funcao.__module__}.{funcao.__qualname__}",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": True, "estado": "executada sem recibo",
+                "motivo": "resposta sem os campos declarados"}
+    alvo_resposta = resposta.get("alvo") if isinstance(resposta, dict) else None
+    if alvo_resposta is not None and not _casa(alvo_resposta, senha["alvo"]):
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
+                                         "estado": "anomalia",
+                                         "motivo": "alvo do recibo difere do autorizado",
+                                         "recibo": recibo,
+                                         "funcao": f"{funcao.__module__}.{funcao.__qualname__}",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "anomalia",
+                "motivo": "alvo do recibo difere do autorizado", "recibo": recibo}
+    _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
+                                     "estado": "executada", "recibo": recibo,
+                                     "funcao": f"{funcao.__module__}.{funcao.__qualname__}",
+                                     "registrada_em": _agora().isoformat()})
+    return {"executada": True, "estado": "executada", "recibo": recibo}
+
 def registrar_escrita(senha_id, resultado):
     """Fecha a senha com o resultado da escrita. Senha de uso unico: uma
     segunda escrita com a mesma senha e recusada e registrada."""
@@ -434,9 +632,11 @@ def registrar_escrita(senha_id, resultado):
                                          "registrada_em": _agora().isoformat(), "valida": False,
                                          "motivo": "senha inexistente"})
         return False
-    ja_usada = any(e["senha_id"] == senha_id and e.get("valida") for e in _ler_jsonl(BASE / "escritas.jsonl"))
+    ja_usada = any(e.get("senha_id") == senha_id and e.get("valida") for e in _ler_jsonl(BASE / "escritas.jsonl"))
     _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "resultado": resultado,
                                      "registrada_em": _agora().isoformat(),
                                      "valida": not ja_usada,
+                                     "estado": "executada sem recibo",
+                                     "recibo": {"origem": "relato"},
                                      "motivo": "senha reutilizada" if ja_usada else ""})
     return not ja_usada

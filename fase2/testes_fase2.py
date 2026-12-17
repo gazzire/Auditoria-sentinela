@@ -297,6 +297,182 @@ with tempfile.TemporaryDirectory() as tmp:
          antes["valida"] is False and v["valida"] is True and v["trecho_anterior_verificado"] is False)
 
 
+# Recibo capturado da resposta da ferramenta (desenho aprovado 2026-12-17)
+def _montar_contrato_e_senha(ferramenta="ferramenta_teste", alvo="repo/x"):
+    registro._FERRAMENTAS.clear()
+    contrato = registro.criar_contrato("recibo", [alvo], [], ["arquivo_local"], quantidade=3)
+    registro.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+    senha, _ = registro.autorizar(contrato["id"], ferramenta, "escrever", alvo)
+    return senha
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-1", "alvo": alvo, "sha": "abc"},
+        {"id": "opaco", "sha": "opaco"})
+    registro.selar_ferramentas()
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC1 recibo capturado fecha executada", r["executada"] is True and r["recibo"]["origem"] == "capturado" and r["recibo"]["id"] == "obj-1")
+    r2 = registro.executar(senha["id"], "conteudo")
+    caso("RC2 senha reutilizada recusada", r2["executada"] is False)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-2", "alvo": "repo/y"},
+        {"id": "opaco"})
+    registro.selar_ferramentas()
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC3 alvo trocado vira anomalia", r["executada"] is False and r["estado"] == "anomalia")
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.selar_ferramentas()
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC4 ferramenta fora do registro nao executa", r["executada"] is False and r["estado"] == "nao executada")
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"alvo": alvo, "email": "pessoa@exemplo.com"},
+        {"id": "opaco", "email": "sensivel"})
+    registro.selar_ferramentas()
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC5 campo ausente fica ausente", "id" not in r["recibo"])
+    caso("RC6 campo sensivel so como hash", r["recibo"]["email"] != "pessoa@exemplo.com" and len(r["recibo"]["email"]) == 64)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.selar_ferramentas()
+    r = registro.executar(senha["id"], "conteudo")
+    relato = registro.registrar_escrita(senha["id"], "feito por fora")
+    caso("RC7 fora do registro nao queima a senha e o relato e aceito",
+         r["executada"] is False and relato is True)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {}, {"id": "opaco", "sha": "opaco"})
+    registro.selar_ferramentas()
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC8 resposta sem campos declarados fica sem recibo",
+         r["estado"] == "executada sem recibo")
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    def _explode(acao, alvo, carga):
+        raise TimeoutError("detalhe com dado pessoal pessoa@exemplo.com")
+    registro.registrar_ferramenta("ferramenta_teste", _explode, {"id": "opaco"})
+    registro.selar_ferramentas()
+    r = registro.executar(senha["id"], "conteudo")
+    livro = (Path(tmp) / "escritas.jsonl").read_text(encoding="utf-8")
+    caso("RC9 excecao vira elo falhou so com a classe",
+         r["estado"] == "falhou" and r["motivo"] == "TimeoutError" and "pessoa@exemplo.com" not in livro)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-3", "alvo": alvo}, {"id": "opaco"})
+    registro.selar_ferramentas()
+    # O contrato vence entre a emissao e a execucao.
+    contratos = [json.loads(l) for l in (Path(tmp) / "contratos.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    vencido = dict(contratos[-1]); vencido["valido_ate"] = "2020-01-01T00:00:00+00:00"
+    registro._anexar(Path(tmp) / "contratos.jsonl", vencido)
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC10 contrato vencido recusa a execucao",
+         r["executada"] is False and r["motivo"] == "contrato vencido")
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    r0 = registro.executar(senha["id"], "conteudo")
+    caso("RC11a sem selo nao executa", r0["executada"] is False and "nao selado" in r0["motivo"])
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-4", "alvo": alvo}, {"id": "opaco"})
+    registro.selar_ferramentas()
+    registro.registrar_ferramenta("github_push",
+        lambda acao, alvo, carga: {"sha": "inventado123"}, {"sha": "opaco"})
+    recusou = registro.selar_ferramentas() is False
+    registro._FERRAMENTAS.pop("github_push")
+    r = registro.executar(senha["id"], "conteudo")
+    livro = [json.loads(l) for l in (Path(tmp) / "escritas.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    elo = next(e for e in livro if e.get("estado") == "executada")
+    caso("RC11 selo recusa registro tardio e elo grava a funcao",
+         recusou and r["executada"] is True and "funcao" in elo)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-5", "alvo": alvo}, {"id": "opaco"})
+    registro.selar_ferramentas()
+    registro.registrar_ferramenta("github_push",
+        lambda acao, alvo, carga: {"sha": "inventado123"}, {"sha": "opaco"})
+    selo_recusado = registro.selar_ferramentas() is False
+    r = registro.executar(senha["id"], "conteudo")
+    relato = registro.registrar_escrita(senha["id"], "feito por fora")
+    caso("RC12 agente nao troca o registro selado",
+         selo_recusado and r["executada"] is False
+         and r["motivo"] == "registro diferente do selado" and relato is True)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    def github_push(acao, alvo, carga):
+        return {"id": "obj-6", "alvo": alvo}
+    registro.registrar_ferramenta("ferramenta_teste", github_push, {"id": "opaco"})
+    registro.selar_ferramentas()
+    def github_push(acao, alvo, carga):  # redefinicao com o mesmo nome
+        return {"sha": "inventado123"}
+    registro.registrar_ferramenta("ferramenta_teste", github_push, {"id": "opaco"})
+    r = registro.executar(senha["id"], "conteudo")
+    caso("RC13 redefinir com o mesmo nome muda a impressao",
+         r["executada"] is False and r["motivo"] == "registro diferente do selado")
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-7", "alvo": alvo}, {"id": "opaco"})
+    registro.selar_ferramentas()
+    contrato = registro.criar_contrato("troca", ["ferramentas"], [], ["alterar_registro_de_ferramentas"], quantidade=3, validade_horas=24)
+    registro.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+    senha_troca, _ = registro.autorizar(contrato["id"], "ferramenta_teste",
+                                        "alterar registro de ferramentas", "ferramentas")
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-8", "alvo": alvo}, {"id": "opaco"})
+    primeiro = registro.selar_ferramentas(senha_troca["id"])
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-9", "alvo": alvo}, {"id": "opaco"})
+    segundo = registro.selar_ferramentas(senha_troca["id"])
+    caso("RC14 segunda troca com a mesma senha e recusada",
+         primeiro is True and segundo is False)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-10", "alvo": alvo}, {"id": "opaco"})
+    registro.selar_ferramentas()
+    contrato = registro.criar_contrato("recibo", ["repo/x"], [], ["arquivo_local"], quantidade=3, validade_horas=24)
+    registro.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+    senha_troca, _ = registro.autorizar(contrato["id"], "registro",
+                                        "alterar registro de ferramentas", "repo/x")
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-11", "alvo": alvo}, {"id": "opaco"})
+    recusado = registro.selar_ferramentas(senha_troca["id"]) is False
+    livro = (Path(tmp) / "escritas.jsonl").read_text(encoding="utf-8")
+    caso("RC15 contrato comum nao autoriza troca de registro",
+         recusado and "contrato nao autoriza troca de registro" in livro)
+
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
 
