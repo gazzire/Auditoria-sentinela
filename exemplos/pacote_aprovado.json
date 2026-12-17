@@ -7,7 +7,10 @@
       "valor": "69",
       "classe": "A",
       "tipo": "condicao_atual",
-      "evidencias": ["E1"]
+      "ancora": "restantes",
+      "evidencias": [
+        "E1"
+      ]
     }
   ],
   "evidencias": [

@@ -69,7 +69,7 @@ O agente monta um JSON com o rascunho e tudo o que declara como prova:
 |---|---|
 | `pergunta` | A pergunta do usuário. Se ela pede uma quantidade (por exemplo, "me lista 3") e o rascunho é uma lista numerada, a quantidade é conferida. |
 | `rascunho` | O texto que o agente pretende entregar. |
-| `afirmacoes` | Lista de afirmações verificáveis: `texto`, `valor`, `classe` (A a F), `tipo` (`condicao_atual` ou `historico`), `evidencias` (ids). Para cálculos (classe E): `formula`, `operandos`, `resultado`. |
+| `afirmacoes` | Lista de afirmações verificáveis: `texto`, `valor` (o numero afirmado, em digitos), `classe` (A a F), `tipo` (`condicao_atual` ou `historico`), `evidencias` (ids) e `ancora` (o rotulo do numero na evidencia, obrigatorio quando a evidencia citada tem varios numeros: o valor precisa estar no segmento do rotulo). Para cálculos (classe E): `formula`, `operandos`, `resultado`. |
 | `evidencias` | Lista de leituras: `id`, `fonte`, `leitura_atual` (true se lida nesta execução), `trecho`, `origem` (`dono` quando é uma mensagem do próprio usuário). |
 | `autorizacoes` | Livro de autorizações: `acao`, `confirmado` (o sistema confirmou o resultado), `origem` (`dono` ou `palavras_do_dono`; qualquer outra, ou ausente, não autoriza). |
 | `textos_links` | Opcional: `{url: texto esperado na página}` para conferir o destino final. |

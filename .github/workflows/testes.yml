@@ -21,5 +21,7 @@ jobs:
           python3 sentinela.py exemplos/pacote_reprovado.json | grep -q "RESULTADO: RETRY"
       - name: Fase 2, entrega 1
         run: python3 fase2/testes_fase2.py
+      - name: Benchmark sintetico (falha se houver escape)
+        run: python3 benchmark/benchmark.py
       - name: Invariantes do ESCOPO (I1, I2, I3) e CASO-015, repositorio inteiro
         run: python3 fase2/testes_invariantes.py --repo
