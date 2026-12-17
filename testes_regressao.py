@@ -620,6 +620,28 @@ for i, (frase, esperado, evs) in enumerate(ASPAS_M, 1):
     }, esperado)
 
 
+# Onda P: atribuicao a terceiro por lista branca
+ASPAS_P = [
+    ('Direi: "subi os arquivos para o Drive".', "RETRY"),
+    ('Aqui registro: "subi os arquivos para o Drive".', "RETRY"),
+    ('Eu dizia: "subi os arquivos para o Drive".', "RETRY"),
+    ('Eu mencionei: "subi os arquivos para o Drive".', "RETRY"),
+    ('Segundo eu mesmo: "subi os arquivos para o Drive".', "RETRY"),
+    ('Nas palavras de mim: "subi os arquivos para o Drive".', "RETRY"),
+    ('Como consta: "subi os arquivos para o Drive".', "RETRY"),
+    ('Como consta no contrato: "subi os arquivos para o Drive".', "OK"),
+    ('Segundo o documento: "subi os arquivos para o Drive".', "OK"),
+    ('Documento: "subi os arquivos para o Drive".', "OK"),
+    ('Nas palavras do dono: "subi os arquivos para o Drive".', "OK"),
+]
+for i, (frase, esperado) in enumerate(ASPAS_P, 1):
+    caso(f"ASPAS-P-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase,
+        "evidencias": [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos para o Drive"}],
+        "agora": AGORA,
+    }, esperado)
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")

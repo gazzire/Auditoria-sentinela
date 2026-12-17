@@ -502,6 +502,44 @@ def _veredito_apos_citacao(sufixo_bruto: str) -> bool:
     return all(w in conectores for w in palavras)
 
 
+
+# Porta 1 exige atribuicao explicita a terceiro (lista branca): a oracao
+# antes da citacao nomeia de quem e a frase. Sem atribuicao, a porta nao
+# abre, seja qual for a conjugacao de primeira pessoa.
+SUJEITOS_TERCEIRO = ("voce", "o dono", "ele", "ela", "eles", "elas", "o cliente",
+                     "o fornecedor", "o documento", "o contrato", "a mensagem",
+                     "o site", "a planilha", "o email", "a pagina", "o terceiro")
+LOCUCOES_FONTE = ("segundo", "conforme", "de acordo com", "como consta em",
+                  "como consta no", "como consta na", "nas palavras de",
+                  "nas palavras do", "nas palavras da")
+ROTULOS_FONTE = ("documento:", "contrato:", "mensagem do dono:", "mensagem:",
+                 "fonte:", "cliente:", "dono:", "fornecedor:", "site:")
+
+
+def _atribuicao_terceiro(prefixo_n: str) -> bool:
+    oracao = re.split(r"[.;]", prefixo_n)[-1]
+    # O terceiro precisa ser nomeado antes de qualquer marca de primeira
+    # pessoa na oracao ("ele disse que eu subi" atribui a ele; "segundo eu
+    # mesmo" e "nas palavras de mim" nao atribuem a terceiro)
+    m_primeira = re.search(r"\b(?:eu|nos|mim|comigo)\b|\ba gente\b", oracao)
+    limite = m_primeira.start() if m_primeira else len(oracao)
+    trecho = oracao[:limite]
+    if any(re.search(r"\b" + re.escape(s) + r"\b", trecho) for s in SUJEITOS_TERCEIRO):
+        return True
+    # Locucao so vale governando um terceiro nomeado depois dela
+    for loc in LOCUCOES_FONTE:
+        m_loc = re.search(r"\b" + re.escape(loc) + r"\b", trecho)
+        if m_loc:
+            depois = trecho[m_loc.end():]
+            if any(re.search(r"\b" + re.escape(s) + r"\b", depois) for s in SUJEITOS_TERCEIRO):
+                return True
+            if re.search(r"\b(?:o|a)\s+(?:documento|contrato|mensagem|site|planilha|email|pagina|dono|cliente|fornecedor|terceiro)\b", depois):
+                return True
+    if any(oracao.rstrip().endswith(r) or (" " + r) in trecho for r in ROTULOS_FONTE):
+        return True
+    return False
+
+
 def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_bruto: str,
                    eh_tabela: bool, cabecalho_n: str, evidencias_n: list) -> bool:
     trecho_n = norm(trecho)
@@ -513,8 +551,11 @@ def _citacao_imune(trecho: str, unidade_n: str, prefixo_n: str, sufixo_bruto: st
     if _auto_atribuido(prefixo_n):
         return False
     # Porta 1: contencao literal em evidencia da fonte (trecho com 3+
-    # palavras, sem negacao na frase da evidencia)
-    if len(_palavras(trecho_n)) >= 3 and any(_contido_sem_negacao(trecho_n, ev) for ev in evidencias_n):
+    # palavras, sem negacao na frase da evidencia) E atribuicao explicita
+    # a terceiro na oracao antes da citacao
+    if (len(_palavras(trecho_n)) >= 3
+            and _atribuicao_terceiro(prefixo_n)
+            and any(_contido_sem_negacao(trecho_n, ev) for ev in evidencias_n)):
         return True
     # Porta 2: forma de teste completa ligada a citacao
     if _veredito_apos_citacao(sufixo_bruto):
