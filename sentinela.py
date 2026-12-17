@@ -812,8 +812,9 @@ def auditar(pacote: dict) -> dict:
         }], tentativa, agora, pacote,
             motivo_bloqueio="verificacao obrigatoria nao executada")
     extracao = extrair_afirmacoes_mecanicas(rascunho)
-    declara_valor = any(str(af.get("valor", "")).strip() for af in afirmacoes)
-    if not declara_valor and not precisa_auditoria(extracao, rascunho):
+    # A dispensa so vale sem afirmacao declarada nenhuma: qualquer
+    # afirmacao declarada passa pelo calculo do nivel, com ou sem numero.
+    if not afirmacoes and not precisa_auditoria(extracao, rascunho):
         return _resultado("OK", falhas, tentativa, agora, pacote, dispensa=True)
 
     # Regra: escopo e quantidade

@@ -946,6 +946,15 @@ def _caso_ne11():
 
 _caso_ne11()
 
+caso("NE13 afirmacao sem numero nao pula a auditoria", {
+    "pergunta": "o lote foi processado?",
+    "rascunho": "O lote foi processado.",
+    "afirmacoes": [{"texto": "O lote foi processado", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "registro interno", "leitura_atual": True,
+                    "trecho": "lote processado"}],
+    "agora": AGORA,
+}, "RETRY")
+
 total = len(resultados)
 passaram = sum(resultados)
 

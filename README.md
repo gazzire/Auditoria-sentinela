@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->311/311<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->312/312<!--/testes--> aprovados (contagem gerada pela execução) |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | fase 1 da 3.0 (medição) |
 
