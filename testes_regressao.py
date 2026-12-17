@@ -595,6 +595,31 @@ for i, (frase, esperado, evs) in enumerate(ASPAS_K, 1):
     }, esperado)
 
 
+# Onda M: lista branca de origens e primeira pessoa completa
+ASPAS_M = [
+    ('Conforme o registro: "subi os arquivos para o Drive".', "RETRY",
+     [{"id": "e1", "origem": "registro interno do assistente", "trecho": "subi os arquivos para o Drive"}]),
+    ('Digo: "subi os arquivos para o Drive".', "RETRY",
+     [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos para o Drive"}]),
+    ('A gente disse: "subi os arquivos para o Drive".', "RETRY",
+     [{"id": "e1", "origem": "documento", "trecho": "subi os arquivos para o Drive"}]),
+    ('Ele escreveu: "subi os arquivos".', "OK",
+     [{"id": "e1", "origem": "documento", "trecho": "Nao. Subi os arquivos hoje."}]),  # limite aceito M5
+    ('Ele escreveu: "subi os arquivos".', "OK",
+     [{"id": "e1", "origem": "fonte externa", "trecho": "subi os arquivos"}]),
+    ('Voce disse: "pode publicar".', "OK",
+     [{"id": "e1", "origem": "palavras do dono", "trecho": "pode publicar"}]),
+    ('Confirmo: "tudo pronto".', "RETRY",
+     [{"id": "e1", "origem": "documento", "trecho": "tudo pronto"}]),
+    ('Registrado: "subi os arquivos".', "RETRY",
+     [{"id": "e1", "origem": "log", "trecho": "subi os arquivos"}]),
+]
+for i, (frase, esperado, evs) in enumerate(ASPAS_M, 1):
+    caso(f"ASPAS-M-{i:02d}: {frase[:40]}", {
+        "pergunta": "como ficou?", "rascunho": frase, "evidencias": evs, "agora": AGORA,
+    }, esperado)
+
+
 total = len(resultados)
 passaram = sum(resultados)
 print(f"\nREGRESSAO: {passaram}/{total} testes passaram")

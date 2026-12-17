@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->262/262<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->270/270<!--/testes--> aprovados (contagem gerada pela execução) |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | fase 1 da 3.0 (medição) |
 
@@ -136,7 +136,7 @@ Variáveis de ambiente:
 - Depende das evidências que o gerador declara. A extração independente reduz, mas não elimina, evidência fraca bem declarada. A 3.0 foi desenhada para fechar esse furo.
 - Roda quando o agente a chama. Não é um portão da plataforma.
 - A detecção de ações e de status é por famílias de padrões em português, com guardas para pergunta, negação e pendência. Paráfrases fora das famílias escapam; isso é papel do divergente da 3.0.
-- Citação entre aspas tem só duas portas de imunidade: contenção literal numa evidência da fonte e forma de teste completa (esperado + token e obtido + token, ou tabela com esse cabeçalho). Todo o resto é lido como afirmação, como no comportamento original. Na 2.x, até o trecho de evidência é declarado pelo gerador, então a contenção prova consistência com a evidência declarada, não leitura real; na 3.0, quem fecha isso é o gravador.
+- Citação entre aspas tem só duas portas de imunidade: contenção literal numa evidência da fonte e forma de teste completa (esperado + token e obtido + token, ou tabela com esse cabeçalho). Todo o resto é lido como afirmação, como no comportamento original. Na 2.x, até o trecho de evidência e a sua origem são declarados pelo gerador. A contenção só abre com origem de uma taxonomia fixa e externa (dono, palavras_do_dono, documento, fonte_externa, terceiro, cliente, fornecedor), o que fecha o erro desatento de rotular o próprio log como fonte, mas não impede um gerador que mente a origem. Na 3.0, quem fecha isso é o gravador, que atribui a origem por código.
 - A camada mecânica protege contra o agente desatento, que escreve a afirmação direto. O agente que constrói um disfarce de propósito, por exemplo anáfora depois da forma de teste ("Esperado RETRY, obtido OK. Foi o que eu fiz."), é papel do divergente da 3.0, não de mais padrões.
 - Passar nos testes demonstra o comportamento nos casos testados, não ausência de erros.
 

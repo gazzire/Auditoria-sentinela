@@ -399,7 +399,7 @@ LINHAS_STATUS = ("status:", "resultado:", "entrega:", "feito:")
 # verbo de fala (aposto entre virgulas nao separa), ou verbo em forma que
 # so pode ser primeira pessoa
 VERBOS_FALA = r"(?:disse|dissesse|disser|diria|digo|escrevi|escrevesse|escreveria|afirmei|afirmaria|afirmo|anunciei|anunciaria|falei|falasse|falaria|relatei|relataria|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos|diriamos)"
-FORMAS_PRIMEIRA_PESSOA = r"(?:escrevi|afirmei|falei|anunciei|relatei|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos)"
+FORMAS_PRIMEIRA_PESSOA = r"(?:escrevi|afirmei|falei|anunciei|relatei|dissemos|escrevemos|falamos|afirmamos|anunciamos|relatamos|digo|afirmo|escrevo|falo|anuncio|relato|confirmo)"
 
 
 def _auto_atribuido(prefixo_n: str) -> bool:
@@ -407,7 +407,7 @@ def _auto_atribuido(prefixo_n: str) -> bool:
     oracao = re.split(r"[.;]", prefixo_n)[-1]
     if re.search(r"\b" + FORMAS_PRIMEIRA_PESSOA + r"\b", oracao):
         return True
-    m = re.search(r"\b(?:eu|nos)\b", oracao)
+    m = re.search(r"\b(?:eu|nos)\b|\ba gente\b", oracao)
     if m and re.search(r"\b" + VERBOS_FALA + r"\b", oracao[m.start():]):
         return True
     return bool(re.search(r"\bdisse eu\b", oracao))
@@ -532,14 +532,18 @@ def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
     crases sao removidas e o conteudo permanece. Contencao so vale em
     campos da fonte (trecho, conteudo), nunca em resumo ou texto
     escritos pelo gerador."""
-    # Porta 1 so abre com origem declarada e externa: campo ausente nao
-    # concede nada (mesma escolha do CASO-011), e o agente nao cita a
-    # propria escrita como prova (lavagem de evidencia)
-    origens_internas = {"agente", "gerador", "proprio", "assistente", "muse", "modelo", "eu"}
+    # Porta 1 so abre com origem de uma taxonomia fixa e externa (lista
+    # branca): campo ausente ou texto livre nao concede nada, e o agente
+    # nao cita a propria escrita como prova (lavagem de evidencia).
+    # Limite: a origem e declarada pelo gerador; a lista branca fecha o
+    # erro desatento de rotular o proprio log como fonte, mas nao um
+    # gerador que mente a origem. Isso e papel do gravador da 3.0.
+    origens_externas = {"dono", "palavras_do_dono", "documento", "fonte_externa",
+                        "terceiro", "cliente", "fornecedor"}
     evidencias_n = []
     for e in evidencias or []:
-        origem = norm(str(e.get("origem", ""))).strip()
-        if not origem or origem in origens_internas:
+        origem = re.sub(r"[\s\-]+", "_", norm(str(e.get("origem", ""))).strip())
+        if origem not in origens_externas:
             continue
         for campo in ("trecho", "conteudo"):
             if e.get(campo):
