@@ -39,9 +39,32 @@ def _ler_jsonl(caminho):
 
 
 def _anexar(caminho, registro):
+    """Anexa com cadeia de hashes: cada registro guarda o hash do anterior.
+    Adulterar ou apagar um registro antigo quebra a cadeia."""
     caminho.parent.mkdir(parents=True, exist_ok=True)
+    anteriores = _ler_jsonl(caminho)
+    registro = dict(registro)
+    registro["anterior"] = anteriores[-1]["cadeia"] if anteriores else "GENESIS"
+    registro["cadeia"] = hashlib.sha256(
+        json.dumps(registro, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
     with caminho.open("a", encoding="utf-8") as f:
         f.write(json.dumps(registro, ensure_ascii=False) + "\n")
+    return registro
+
+
+def verificar_cadeia(caminho):
+    """Reconfere a cadeia de hashes de um arquivo do registro."""
+    anterior = "GENESIS"
+    for registro in _ler_jsonl(caminho):
+        if registro.get("anterior") != anterior:
+            return False
+        copia = {k: v for k, v in registro.items() if k != "cadeia"}
+        esperado = hashlib.sha256(
+            json.dumps(copia, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+        if esperado != registro.get("cadeia"):
+            return False
+        anterior = registro["cadeia"]
+    return True
 
 
 def politica():
@@ -57,7 +80,11 @@ def modo_ferramenta(ferramenta):
     return politica().get("modos", {}).get(ferramenta, "relatada")
 
 
-def criar_contrato(objeto, inclui, nao_inclui, efeitos, quantidade=None, validade_horas=24):
+def criar_contrato(objeto, inclui, nao_inclui, efeitos, quantidade=None, validade_horas=24,
+                   confirmacao_dono=None):
+    """Contrato so vale com a confirmacao do dono registrada: o identificador
+    ou hash da mensagem em que ele confirmou o escopo (o eco do portal de
+    entrada). Sem confirmacao, nenhuma senha e emitida (CASO-011)."""
     efeitos = [e for e in efeitos if e in EFEITOS]
     contrato = {
         "id": "CTR-" + uuid.uuid4().hex[:8],
@@ -69,6 +96,7 @@ def criar_contrato(objeto, inclui, nao_inclui, efeitos, quantidade=None, validad
         "criado_em": _agora().isoformat(),
         "valido_ate": (_agora() + timedelta(hours=validade_horas)).isoformat(),
         "senhas_emitidas": 0,
+        "confirmacao_dono": confirmacao_dono,
     }
     _anexar(BASE / "contratos.jsonl", contrato)
     return contrato
@@ -83,11 +111,17 @@ def _contrato_vigente(contrato_id):
     return None
 
 
+def _casa(termo, alvo):
+    """Igualdade ou prefixo de caminho declarado. Substring solta nao vale:
+    'relatorio' nao libera 'relatorio_confidencial'."""
+    termo, alvo = termo.lower().strip(), alvo.lower().strip()
+    return alvo == termo or alvo.startswith(termo.rstrip("/") + "/")
+
+
 def _no_escopo(contrato, ferramenta, acao, alvo):
-    texto = f"{ferramenta} {acao} {alvo}".lower()
-    if any(termo.lower() in texto for termo in contrato["nao_inclui"]):
+    if any(_casa(termo, alvo) for termo in contrato["nao_inclui"]):
         return False, "alvo esta no nao_inclui do contrato"
-    if not any(termo.lower() in texto for termo in contrato["inclui"]):
+    if not any(_casa(termo, alvo) for termo in contrato["inclui"]):
         return False, "escrita fora do inclui do contrato"
     return True, ""
 
@@ -101,8 +135,8 @@ def _ancorar(senha):
     # A ancora externa contem so o hash: ferramenta, acao e alvo sao
     # metadados de quem usa e nunca saem do registro local (ESCOPO I3)
     registro = {"senha_id": senha["id"], "hash": senha["hash"], "emitida_em": senha["emitida_em"]}
-    _anexar(BASE / "ancoras_pendentes.jsonl", registro)
-    return {"ancorada": False, "destino": "github_branch_ancoras"}
+    ancorada = _anexar(BASE / "ancoras.jsonl", registro)
+    return {"ancorada": True, "destino": "registro_local_encadeado", "cadeia": ancorada["cadeia"]}
 
 
 def autorizar(contrato_id, ferramenta, acao, alvo):
@@ -113,6 +147,10 @@ def autorizar(contrato_id, ferramenta, acao, alvo):
               "alvo": alvo, "pedido_em": _agora().isoformat()}
     if contrato is None:
         pedido.update({"emitida": False, "motivo": "contrato inexistente ou vencido"})
+        _anexar(BASE / "pedidos.jsonl", pedido)
+        return None, pedido["motivo"]
+    if not contrato.get("confirmacao_dono"):
+        pedido.update({"emitida": False, "motivo": "contrato sem confirmacao do dono"})
         _anexar(BASE / "pedidos.jsonl", pedido)
         return None, pedido["motivo"]
     ok, motivo = _no_escopo(contrato, ferramenta, acao, alvo)

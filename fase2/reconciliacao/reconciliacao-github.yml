@@ -1,8 +1,8 @@
 name: Reconciliacao Sentinela (GitHub)
 # Roda nos servidores do GitHub, fora do agente. Compara commits e fusoes
 # do repositorio com as senhas ancoradas (arquivo senhas-ancoradas.jsonl
-# na branch reconciliacao, escrito pelo Apps Script do dono a partir das
-# ancoras recebidas). Escrita sem senha anterior vira registro no resumo.
+# na branch ancoras, com horario do servidor). Escrita sem par
+# vira registro no resumo.
 on:
   schedule:
     - cron: "15 11 * * 1"  # segundas 08:15 America/Sao_Paulo
@@ -22,14 +22,12 @@ jobs:
         run: |
           python3 - << 'PYEOF'
           import json, subprocess, datetime
-          # Senhas ancoradas: arquivo mantido fora do agente (Apps Script)
+          # Senhas ancoradas: so hash e horario, sem metadados
           try:
               senhas = [json.loads(l) for l in open("senhas-ancoradas.jsonl") if l.strip()]
           except FileNotFoundError:
               senhas = []
-          senhas_por_alvo = {}
-          for s in senhas:
-              senhas_por_alvo.setdefault(s.get("alvo", ""), []).append(s)
+          disponiveis = list(senhas)
           log = subprocess.check_output(
               ["git", "log", "--since=8 days ago", "--pretty=format:%H|%cI|%s"], text=True)
           sem_senha = []
@@ -37,9 +35,18 @@ jobs:
               sha, data, assunto = linha.split("|", 2)
               if assunto.startswith("ancora:"):
                   continue
-              ok = any(s["emitida_em"] <= data for s in senhas)
-              if not ok:
+              # Pareamento 1 para 1 dentro da janela de 24h
+              par = None
+              for s in disponiveis:
+                  emitida = datetime.datetime.fromisoformat(s["emitida_em"].replace("Z", "+00:00"))
+                  quando = datetime.datetime.fromisoformat(data.replace("Z", "+00:00"))
+                  if emitida <= quando <= emitida + datetime.timedelta(hours=24):
+                      par = s
+                      break
+              if par is None:
                   sem_senha.append({"sha": sha[:7], "data": data, "assunto": assunto})
+              else:
+                  disponiveis.remove(par)
           resumo = {"reconciliado_em": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     "escritas_sem_senha": sem_senha, "total_senhas_ancoradas": len(senhas)}
           print(json.dumps(resumo, ensure_ascii=False, indent=2))

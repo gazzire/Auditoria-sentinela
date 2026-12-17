@@ -17,13 +17,34 @@ class Adaptador:
         raise NotImplementedError
 
 
+JANELA_HORAS = 24
+
+
 def reconciliar(adaptadores, senhas_ancoradas, desde):
-    """Compara escritas dos destinos ligados com as senhas ancoradas.
-    Escritas sem senha anterior a elas sao acoes sem ordem."""
+    """Pareamento 1 para 1: cada escrita casa com uma senha ainda nao
+    usada, emitida dentro da janela antes dela e com o alvo conferindo.
+    Uma senha antiga nao valida escritas futuras. Escrita sem par e
+    acao sem ordem."""
+    from datetime import datetime, timedelta
+
+    disponiveis = list(senhas_ancoradas)
     sem_senha = []
     for adaptador in adaptadores:
         for escrita in adaptador.ler_escritas(desde):
-            ok = any(s["emitida_em"] <= escrita["quando"] for s in senhas_ancoradas)
-            if not ok:
+            quando = datetime.fromisoformat(escrita["quando"].replace("Z", "+00:00"))
+            par = None
+            for senha in disponiveis:
+                emitida = datetime.fromisoformat(senha["emitida_em"].replace("Z", "+00:00"))
+                if not (emitida <= quando <= emitida + timedelta(hours=JANELA_HORAS)):
+                    continue
+                alvo_senha = senha.get("alvo", "")
+                alvo_escrita = escrita.get("alvo", escrita.get("id", ""))
+                if alvo_senha and alvo_escrita and alvo_senha.lower() not in str(alvo_escrita).lower():
+                    continue
+                par = senha
+                break
+            if par is None:
                 sem_senha.append({"destino": adaptador.nome, **escrita})
+            else:
+                disponiveis.remove(par)
     return sem_senha

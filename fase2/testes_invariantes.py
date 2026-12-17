@@ -13,7 +13,7 @@ from pathlib import Path
 
 GATILHOS = [r"DriveApp", r"GmailApp", r"SpreadsheetApp", r"\boauth\b", r"credencial",
             r"senha do dono", r"conta do dono", r"Apps Script", r"script\.google\.com",
-            r"\bClaude\b", r"\bChatGPT\b", r"\bGemini\b", r"\bCopilot\b"]
+            r"\bClaude\b", r"\bMuse\b", r"\bChatGPT\b", r"\bGemini\b", r"\bCopilot\b"]
 PERMITIDOS = {"ESCOPO.md", "testes_invariantes.py", "banco_de_casos.json"}
 
 
