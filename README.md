@@ -180,6 +180,14 @@ Encontrou um caso em que a Sentinela aprova algo errado? Abra uma issue com o pa
 
 Projeto de portfólio de André Luiz Gazire Maia ([GAZIRE.inc](https://github.com/gazzire)). Licença [MIT](LICENSE).
 
+## Guarda da lista de escapes conhecidos
+
+O workflow `guarda-lista.yml` roda depois do workflow de testes
+(`workflow_run`, definicao do main) e publica o status `guarda-lista`
+no commit do PR. Se a lista de escapes conhecidos muda, o PR so pode
+tocar a lista, casos novos e este README. Nenhum codigo do PR e
+executado pela guarda.
+
 ## Distribuicao
 
 Tres canais, o mesmo auditor:
