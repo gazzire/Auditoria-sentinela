@@ -14,3 +14,5 @@ python3 "$(dirname "$0")/../sentinela.py" /dev/stdin
 ```
 
 Uso: `echo '<pacote json>' | bash hook-sentinela.sh`
+
+A CLI no repositorio testa links (rede ligada); `SENTINELA_REDE=0` desliga.
