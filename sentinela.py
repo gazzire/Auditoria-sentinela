@@ -1840,6 +1840,9 @@ def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_
         "dispensa_auditoria_factual": dispensa,
         "alvos_livro": alvos_livro or {},
         "decisao_usuario": pacote.get("decisao_usuario", ""),
+        # Pelo MCP: nomes dos campos de politica enviados pelo agente e
+        # descartados (so os nomes, nunca os valores).
+        "campos_declarados": pacote.get("campos_declarados", []),
         # "real" ou "teste": a linha de base conta so as auditorias reais.
         "origem": "teste" if pacote.get("teste") or os.environ.get("SENTINELA_TESTE") else "real",
     }

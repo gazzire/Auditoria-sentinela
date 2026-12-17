@@ -1573,6 +1573,47 @@ ok = "RESULTADO: OK" not in _texto11
 resultados.append(ok)
 print(f"{'PASSOU' if ok else 'FALHOU'} | DS11 evidencia velha nao fica fresca pelo agora")
 
+# DS12: janela_frescor_horas no pacote do MCP nao alarga o frescor
+_pacote12 = {
+    "pergunta": "quantos restam no disco?",
+    "rascunho": "Restam 69 arquivos, com certeza.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69", "ancora": "restantes",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "disco", "lida_em": _velha, "trecho": "restantes: 69"}],
+    "janela_frescor_horas": 1000,
+}
+_log_ds.unlink(missing_ok=True)
+_texto12 = _servidor.auditar_pelo_mcp(_pacote12)
+_pacote12b = dict(_pacote12, evidencias=[dict(_pacote12["evidencias"][0],
+                  lida_em=_dt.now(_tz.utc).isoformat())])
+_pacote12b.pop("janela_frescor_horas")
+_pacote12b["pergunta"] = "quantos restam no disco agora?"
+_texto12b = _servidor.auditar_pelo_mcp(_pacote12b)
+ok = "RESULTADO: OK" not in _texto12 and "RESULTADO: OK" in _texto12b
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS12 janela de frescor do pacote ignorada no MCP (controle fresco OK)")
+
+# DS13 e DS14: teste e decisao_usuario do pacote nao chegam ao registro
+_log_ds13 = Path(tempfile.gettempdir()) / "sentinela_ds13.jsonl"
+_log_ds13.unlink(missing_ok=True)
+_env13 = {k: v for k, v in os.environ.items() if k != "SENTINELA_TESTE"}
+_env13["SENTINELA_LOG"] = str(_log_ds13)
+_pacote13 = dict(_pacote_falha, teste=True, decisao_usuario="dono aprovou")
+_entrada13 = _json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                          "params": {"name": "auditar", "arguments": {"pacote": _pacote13}}})
+_sp.run([sys.executable, str(RAIZ / "mcp" / "servidor.py")], input=_entrada13,
+        capture_output=True, text=True, env=_env13)
+_reg13 = [_json.loads(l) for l in _log_ds13.read_text(encoding="utf-8").splitlines() if l.strip()][-1]
+ok = _reg13.get("origem") == "real"
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS13 teste do pacote nao vira origem teste no MCP")
+ok = (_reg13.get("decisao_usuario") == ""
+      and "decisao_usuario" in _reg13.get("campos_declarados", [])
+      and "dono aprovou" not in _log_ds13.read_text(encoding="utf-8"))
+resultados.append(ok)
+print(f"{'PASSOU' if ok else 'FALHOU'} | DS14 decisao_usuario do pacote nao vira decisao no registro")
+_log_ds13.unlink(missing_ok=True)
+
 sentinela.LOG = _log_anterior
 
 

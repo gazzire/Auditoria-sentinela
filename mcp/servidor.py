@@ -71,8 +71,21 @@ def _na_janela(registro: dict, corte: datetime) -> bool:
     return quando >= corte
 
 
+# Forma enumerada: pelo MCP, quem chama e o proprio agente auditado.
+# Do pacote dele so entra conteudo; toda politica (relogio, tentativa,
+# janela de frescor, origem teste, decisao do usuario) vem do servidor.
+# Campo fora da lista e descartado e so o nome fica registrado.
+CAMPOS_CONTEUDO = ("pergunta", "rascunho", "afirmacoes", "evidencias",
+                   "autorizacoes", "textos_links", "versoes_anteriores")
+
+
 def auditar_pelo_mcp(pacote: dict) -> str:
     """Audita contando tentativas pelo log, nunca pelo pacote."""
+    recebido = dict(pacote)
+    pacote = {k: recebido[k] for k in CAMPOS_CONTEUDO if k in recebido}
+    pacote["campos_declarados"] = sorted(k for k in recebido if k not in CAMPOS_CONTEUDO)
+    if "agora" in recebido:
+        pacote["agora"] = recebido["agora"]
     corte = datetime.now(timezone.utc) - timedelta(hours=_janela_horas())
     chave = sentinela.chave_pergunta(pacote.get("pergunta", ""))
     anteriores = [r for r in _ler_log() if _na_janela(r, corte)]
