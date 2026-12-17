@@ -14,6 +14,15 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
+
+# O benchmark nunca grava no log real: a medicao da fase 1 nao pode
+# ganhar auditorias falsas de casos sinteticos.
+import os
+import tempfile as _tempfile
+_log_tmp = Path(_tempfile.mkdtemp(prefix="benchmark-sentinela-log-"))
+os.environ["SENTINELA_LOG"] = str(_log_tmp / "auditorias.jsonl")
+os.environ["SENTINELA_TESTE"] = "1"
+
 import sentinela
 
 # Sem rede e sem tocar nos arquivos reais de quem usa: links simulados
