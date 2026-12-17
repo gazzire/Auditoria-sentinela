@@ -132,6 +132,9 @@ Variáveis de ambiente:
 
 ## Limites
 
+Ferramenta registrada sem campos de recibo fecha como executada com recibo vazio: sem identificador declarado, nao ha o que conferir no destino, e a conferencia fica so no livro.
+
+
 Campo sensivel do recibo e guardado como hash SHA-256 sem sal: valor de baixa entropia, como e-mail ou telefone, pode ser revertido por dicionario. O hash protege contra leitura direta, nao contra adivinhacao.
 
 

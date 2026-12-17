@@ -430,14 +430,32 @@ def autorizar(contrato_id, ferramenta, acao, alvo):
 # toda escrita fica "executada sem recibo". A funcao vem do registro, nao
 # das maos do agente; ferramenta, acao e alvo saem da senha.
 _FERRAMENTAS = {}
+_FERRAMENTAS_SELADAS = False
 
 
 def registrar_ferramenta(identificador, funcao, campos=None):
     """Registra uma ferramenta executavel e os campos do recibo.
 
     campos: dict nome -> "opaco" ou "sensivel". Campo sensivel e
-    guardado so como hash SHA-256 (I3)."""
+    guardado so como hash SHA-256 (I3). Depois do selo, o registro
+    recusa e a tentativa fica no livro: ferramenta registrada em tempo
+    de execucao pelo agente nao produz recibo capturado."""
+    if _FERRAMENTAS_SELADAS:
+        _anexar(BASE / "escritas.jsonl", {"estado": "recusada",
+                                         "motivo": "registro de ferramentas selado",
+                                         "ferramenta": identificador,
+                                         "registrada_em": _agora().isoformat()})
+        return False
     _FERRAMENTAS[identificador] = {"funcao": funcao, "campos": campos or {}}
+    return True
+
+
+def selar_ferramentas():
+    """Sela o registro de ferramentas: a partir daqui, executar so roda
+    com o que foi montado na instalacao."""
+    global _FERRAMENTAS_SELADAS
+    _FERRAMENTAS_SELADAS = True
+    return True
 
 
 def _extrair_recibo(ferramenta, resposta):
@@ -466,7 +484,7 @@ def executar(senha_id, carga):
                                          "motivo": "senha inexistente",
                                          "registrada_em": _agora().isoformat()})
         return {"executada": False, "motivo": "senha inexistente"}
-    ja_usada = any(e["senha_id"] == senha_id and e.get("valida")
+    ja_usada = any(e.get("senha_id") == senha_id and e.get("valida")
                    for e in _ler_jsonl(BASE / "escritas.jsonl"))
     if ja_usada:
         _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
@@ -480,6 +498,13 @@ def executar(senha_id, carga):
                                          "registrada_em": _agora().isoformat()})
         return {"executada": False, "estado": "recusada",
                 "motivo": "contrato vencido"}
+    if not _FERRAMENTAS_SELADAS:
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "estado": "nao executada",
+                                         "motivo": "registro de ferramentas nao selado",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "nao executada",
+                "motivo": "registro de ferramentas nao selado"}
     ferramenta = senha["ferramenta"]
     if ferramenta not in _FERRAMENTAS:
         # Nada foi executado: a senha nao e consumida, e o agente segue
@@ -526,6 +551,7 @@ def executar(senha_id, carga):
                 "motivo": "alvo do recibo difere do autorizado", "recibo": recibo}
     _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
                                      "estado": "executada", "recibo": recibo,
+                                     "funcao": f"{funcao.__module__}.{funcao.__qualname__}",
                                      "registrada_em": _agora().isoformat()})
     return {"executada": True, "estado": "executada", "recibo": recibo}
 
@@ -539,7 +565,7 @@ def registrar_escrita(senha_id, resultado):
                                          "registrada_em": _agora().isoformat(), "valida": False,
                                          "motivo": "senha inexistente"})
         return False
-    ja_usada = any(e["senha_id"] == senha_id and e.get("valida") for e in _ler_jsonl(BASE / "escritas.jsonl"))
+    ja_usada = any(e.get("senha_id") == senha_id and e.get("valida") for e in _ler_jsonl(BASE / "escritas.jsonl"))
     _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "resultado": resultado,
                                      "registrada_em": _agora().isoformat(),
                                      "valida": not ja_usada,
