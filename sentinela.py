@@ -880,6 +880,24 @@ def _texto_nomeia_alvo(texto: str, alvo: str) -> bool:
     return re.search(padrao, norm(texto)) is not None
 
 
+def _forma_fechada_artefato(texto: str, alvo: str, trecho: str) -> bool:
+    """Forma fechada por igualdade, nao por contencao: a afirmacao,
+    sem as palavras de certeza, precisa ser inteira
+    "(o|a)? (arquivo|documento|artefato)? <alvo> <verbo> <trecho>".
+    Acrescimo inventado depois do trecho verdadeiro nao passa."""
+    def _flex(s):
+        partes = [p for p in re.split(r"[^a-z0-9]+", norm(s)) if p]
+        return r"[^a-z0-9]+".join(re.escape(p) for p in partes)
+    texto_n = norm(texto)
+    texto_n = re.sub(r"\b(com certeza|certamente|sem duvida|confirmado)\b", "", texto_n)
+    texto_n = texto_n.strip().strip(".,;:")
+    padrao = (r"^(o |a )?(arquivo |documento |artefato )?"
+              + _flex(alvo)
+              + r"[^a-z0-9]+(traz|contem|tem|mostra|registra)[^a-z0-9]+"
+              + _flex(trecho) + r"$")
+    return re.match(padrao, texto_n) is not None
+
+
 def _porta_artefato(af: dict, evidencias: dict, ctx, leituras: dict) -> bool:
     """Porta do artefato relido: a excecao a fonte propria. Afirmacao
     sobre o conteudo do artefato entregue alcanca N1 quando o livro
@@ -900,7 +918,7 @@ def _porta_artefato(af: dict, evidencias: dict, ctx, leituras: dict) -> bool:
         # verificada para aquela evidencia. Evidencia fora da
         # afirmacao nao conta.
         trecho = norm(str(evidencias.get(eid, {}).get("trecho", "")))
-        if not trecho.strip() or trecho not in texto_af:
+        if not trecho.strip():
             continue
         elo_leitura = next((e for e in ctx["elos"]
                             if e.get("tipo") == "leitura" and e.get("cadeia") == leitura_id
@@ -908,7 +926,7 @@ def _porta_artefato(af: dict, evidencias: dict, ctx, leituras: dict) -> bool:
         if not elo_leitura:
             continue
         alvo_leitura = elo_leitura.get("alvo", "")
-        if not _texto_nomeia_alvo(af.get("texto", ""), alvo_leitura):
+        if not _forma_fechada_artefato(af.get("texto", ""), alvo_leitura, trecho):
             continue
         instante_leitura = _instante_elo(elo_leitura)
         if instante_leitura is None:
