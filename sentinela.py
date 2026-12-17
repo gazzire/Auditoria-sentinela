@@ -718,10 +718,13 @@ def _porta_teste(af: dict, evidencias: dict) -> bool:
     esperado/obtido conferindo. Tabela mista sustenta so a linha
     positiva nomeada na afirmacao, casada por palavra inteira."""
     texto_af = norm(af.get("texto", ""))
-    # Quantificador universal torna a afirmacao uma conclusao total:
-    # a linha nomeada nao sustenta a parte universal.
-    eh_conclusao = bool(conclusoes_afirmadas(texto_af)) or bool(
-        re.search(r"\b(todos|todas|tudo|cada|sem excecao|100%)\b", texto_af))
+    eh_conclusao = bool(conclusoes_afirmadas(texto_af))
+    # Forma fechada de uma linha so: o ramo da linha nomeada enumera a
+    # forma permitida, nao as generalizacoes proibidas. Qualquer outra
+    # forma vai para a regra global.
+    texto_forma = re.sub(r"\b(com certeza|certamente|sem duvida|confirmado)\b", "", texto_af)
+    texto_forma = re.sub(r"[^a-z0-9 ]+", " ", texto_forma)
+    texto_forma = re.sub(r"\s+", " ", texto_forma).strip()
     for eid in af.get("evidencias", []):
         ev = evidencias.get(eid, {})
         texto = str(ev.get("trecho", "")) + "\n" + str(ev.get("conteudo", ""))
@@ -731,7 +734,10 @@ def _porta_teste(af: dict, evidencias: dict) -> bool:
         if not eh_conclusao:
             for linha in dados:
                 rotulo = norm(linha.split("|")[1]).strip() if linha.count("|") >= 2 else ""
-                if (rotulo and re.search(r"\b" + re.escape(rotulo) + r"\b", texto_af)
+                forma = (r"^(o |a )?(teste|job|check|verificacao) (de |do |da )?"
+                         + re.escape(rotulo)
+                         + r"( passou| esta verde| esta ok| ok| passou com sucesso)?$")
+                if (rotulo and re.fullmatch(forma, texto_forma)
                         and not _PADRAO_VEREDITO_NEGATIVO.search(norm(linha))):
                     return True
         if _PADRAO_VEREDITO_NEGATIVO.search(texto_n):

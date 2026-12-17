@@ -1113,6 +1113,36 @@ caso("PO13 linha nomeada nao sustenta a parte universal", {
     "agora": AGORA,
 }, "RETRY")
 
+caso("PO14a generalizacao plural fora da forma fechada", {
+    "pergunta": "os testes passaram?",
+    "rascunho": "O teste de login passou e os testes passaram, com certeza.",
+    "afirmacoes": [{"texto": "O teste de login passou e os testes passaram, com certeza",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "| job | resultado |\n| login | ok |\n| integracao | falhou |"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("PO14b suite inteira fora da forma fechada", {
+    "pergunta": "os testes passaram?",
+    "rascunho": "O teste de login passou e a suite inteira passou, com certeza.",
+    "afirmacoes": [{"texto": "O teste de login passou e a suite inteira passou, com certeza",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "| job | resultado |\n| login | ok |\n| integracao | falhou |"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("PO14c nenhum falhou fora da forma fechada", {
+    "pergunta": "os testes passaram?",
+    "rascunho": "O teste de login passou e nenhum teste falhou, com certeza.",
+    "afirmacoes": [{"texto": "O teste de login passou e nenhum teste falhou, com certeza",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "| job | resultado |\n| login | ok |\n| integracao | falhou |"}],
+    "agora": AGORA,
+}, "RETRY")
+
 total = len(resultados)
 passaram = sum(resultados)
 
