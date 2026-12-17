@@ -430,31 +430,60 @@ def autorizar(contrato_id, ferramenta, acao, alvo):
 # toda escrita fica "executada sem recibo". A funcao vem do registro, nao
 # das maos do agente; ferramenta, acao e alvo saem da senha.
 _FERRAMENTAS = {}
-_FERRAMENTAS_SELADAS = False
+
+
+def _impressao_ferramentas():
+    """Impressao digital do registro: identificador, funcao e campos."""
+    lista = sorted((identificador,
+                    f"{dados['funcao'].__module__}.{dados['funcao'].__qualname__}",
+                    json.dumps(dados["campos"], sort_keys=True))
+                   for identificador, dados in _FERRAMENTAS.items())
+    return hashlib.sha256(json.dumps(lista, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _selo_vigente():
+    for elo in reversed(_ler_jsonl(BASE / "escritas.jsonl")):
+        if elo.get("estado") == "selo_ferramentas":
+            return elo.get("impressao")
+    return None
 
 
 def registrar_ferramenta(identificador, funcao, campos=None):
     """Registra uma ferramenta executavel e os campos do recibo.
 
     campos: dict nome -> "opaco" ou "sensivel". Campo sensivel e
-    guardado so como hash SHA-256 (I3). Depois do selo, o registro
-    recusa e a tentativa fica no livro: ferramenta registrada em tempo
-    de execucao pelo agente nao produz recibo capturado."""
-    if _FERRAMENTAS_SELADAS:
-        _anexar(BASE / "escritas.jsonl", {"estado": "recusada",
-                                         "motivo": "registro de ferramentas selado",
-                                         "ferramenta": identificador,
-                                         "registrada_em": _agora().isoformat()})
-        return False
+    guardado so como hash SHA-256 (I3). O registro em memoria nao
+    basta: quem vale e o selo persistido no livro."""
     _FERRAMENTAS[identificador] = {"funcao": funcao, "campos": campos or {}}
     return True
 
 
-def selar_ferramentas():
-    """Sela o registro de ferramentas: a partir daqui, executar so roda
-    com o que foi montado na instalacao."""
-    global _FERRAMENTAS_SELADAS
-    _FERRAMENTAS_SELADAS = True
+def selar_ferramentas(senha_id=None):
+    """Sela o registro de ferramentas no livro, com a impressao digital.
+
+    O primeiro selo de um livro sem selo e a instalacao. Selo posterior
+    com impressao diferente so vale com senha de um contrato
+    "alterar registro de ferramentas" confirmado pelo dono por codigo
+    de eco. Selo com a mesma impressao (reinicio de processo) passa."""
+    impressao = _impressao_ferramentas()
+    vigente = _selo_vigente()
+    if vigente is not None and impressao != vigente:
+        autorizado = False
+        if senha_id:
+            senhas = _ler_jsonl(BASE / "senhas.jsonl")
+            senha = next((s for s in senhas if s["id"] == senha_id), None)
+            if senha and senha.get("acao") == "alterar registro de ferramentas":
+                contrato = _contrato_vigente(senha["contrato_id"])
+                autorizado = contrato is not None and _confirmacao_valida(contrato)
+        if not autorizado:
+            _anexar(BASE / "escritas.jsonl", {"estado": "recusada",
+                                             "motivo": "selo diferente do vigente sem autorizacao do dono",
+                                             "impressao": impressao,
+                                             "registrada_em": _agora().isoformat()})
+            return False
+    _anexar(BASE / "escritas.jsonl", {"estado": "selo_ferramentas",
+                                     "impressao": impressao,
+                                     "registrada_em": _agora().isoformat()})
     return True
 
 
@@ -498,13 +527,21 @@ def executar(senha_id, carga):
                                          "registrada_em": _agora().isoformat()})
         return {"executada": False, "estado": "recusada",
                 "motivo": "contrato vencido"}
-    if not _FERRAMENTAS_SELADAS:
+    vigente = _selo_vigente()
+    if vigente is None:
         _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
                                          "estado": "nao executada",
                                          "motivo": "registro de ferramentas nao selado",
                                          "registrada_em": _agora().isoformat()})
         return {"executada": False, "estado": "nao executada",
                 "motivo": "registro de ferramentas nao selado"}
+    if _impressao_ferramentas() != vigente:
+        _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                         "estado": "nao executada",
+                                         "motivo": "registro diferente do selado",
+                                         "registrada_em": _agora().isoformat()})
+        return {"executada": False, "estado": "nao executada",
+                "motivo": "registro diferente do selado"}
     ferramenta = senha["ferramenta"]
     if ferramenta not in _FERRAMENTAS:
         # Nada foi executado: a senha nao e consumida, e o agente segue
@@ -527,6 +564,7 @@ def executar(senha_id, carga):
         _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": True,
                                          "estado": "falhou",
                                          "motivo": type(exc).__name__,
+                                         "funcao": f"{funcao.__module__}.{funcao.__qualname__}",
                                          "registrada_em": _agora().isoformat()})
         return {"executada": False, "estado": "falhou",
                 "motivo": type(exc).__name__}
@@ -537,6 +575,7 @@ def executar(senha_id, carga):
                                          "estado": "executada sem recibo",
                                          "motivo": "resposta sem os campos declarados",
                                          "recibo": {"origem": "relato"},
+                                         "funcao": f"{funcao.__module__}.{funcao.__qualname__}",
                                          "registrada_em": _agora().isoformat()})
         return {"executada": True, "estado": "executada sem recibo",
                 "motivo": "resposta sem os campos declarados"}
@@ -546,6 +585,7 @@ def executar(senha_id, carga):
                                          "estado": "anomalia",
                                          "motivo": "alvo do recibo difere do autorizado",
                                          "recibo": recibo,
+                                         "funcao": f"{funcao.__module__}.{funcao.__qualname__}",
                                          "registrada_em": _agora().isoformat()})
         return {"executada": False, "estado": "anomalia",
                 "motivo": "alvo do recibo difere do autorizado", "recibo": recibo}

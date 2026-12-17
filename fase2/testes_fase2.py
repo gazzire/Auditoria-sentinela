@@ -300,7 +300,6 @@ with tempfile.TemporaryDirectory() as tmp:
 # Recibo capturado da resposta da ferramenta (desenho aprovado 2026-12-17)
 def _montar_contrato_e_senha(ferramenta="ferramenta_teste", alvo="repo/x"):
     registro._FERRAMENTAS.clear()
-    registro._FERRAMENTAS_SELADAS = False
     contrato = registro.criar_contrato("recibo", [alvo], [], ["arquivo_local"], quantidade=3)
     registro.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
     senha, _ = registro.autorizar(contrato["id"], ferramenta, "escrever", alvo)
@@ -399,13 +398,30 @@ with tempfile.TemporaryDirectory() as tmp:
     registro.registrar_ferramenta("ferramenta_teste",
         lambda acao, alvo, carga: {"id": "obj-4", "alvo": alvo}, {"id": "opaco"})
     registro.selar_ferramentas()
-    recusou = registro.registrar_ferramenta("github_push",
-        lambda acao, alvo, carga: {"sha": "inventado123"}, {"sha": "opaco"}) is False
+    registro.registrar_ferramenta("github_push",
+        lambda acao, alvo, carga: {"sha": "inventado123"}, {"sha": "opaco"})
+    recusou = registro.selar_ferramentas() is False
+    registro._FERRAMENTAS.pop("github_push")
     r = registro.executar(senha["id"], "conteudo")
     livro = [json.loads(l) for l in (Path(tmp) / "escritas.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     elo = next(e for e in livro if e.get("estado") == "executada")
     caso("RC11 selo recusa registro tardio e elo grava a funcao",
          recusou and r["executada"] is True and "funcao" in elo)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    senha = _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-5", "alvo": alvo}, {"id": "opaco"})
+    registro.selar_ferramentas()
+    registro.registrar_ferramenta("github_push",
+        lambda acao, alvo, carga: {"sha": "inventado123"}, {"sha": "opaco"})
+    selo_recusado = registro.selar_ferramentas() is False
+    r = registro.executar(senha["id"], "conteudo")
+    relato = registro.registrar_escrita(senha["id"], "feito por fora")
+    caso("RC12 agente nao troca o registro selado",
+         selo_recusado and r["executada"] is False
+         and r["motivo"] == "registro diferente do selado" and relato is True)
 
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
