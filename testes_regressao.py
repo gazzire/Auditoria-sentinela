@@ -277,7 +277,8 @@ caso("F-CONTROLE-13-classe-A-sem-trecho", {
 caso("F-CONTROLE-13b percentual com trecho na evidencia", {
     "pergunta": "quanto ja foi?",
     "rascunho": "Ja foram 12% do total.",
-    "afirmacoes": [{"texto": "12% do total", "valor": "12%", "classe": "A", "evidencias": ["E1"]}],
+    "afirmacoes": [{"texto": "progresso de 12% do total", "valor": "12%", "classe": "A",
+                    "ancora": "progresso", "evidencias": ["E1"]}],
     "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True,
                     "trecho": "progresso: 12% do total"}],
     "agora": AGORA,
@@ -752,11 +753,11 @@ caso("NE3 relato sem atribuicao falha", {
     "afirmacoes": [{"texto": "Houve queda de vendas no mes", "classe": "D",
                     "tipo": "historico", "evidencias": ["E1"]},
                    {"texto": "Foram 3 meses seguidos", "valor": "3", "classe": "A",
-                    "evidencias": ["E2"]}],
+                    "ancora": "meses seguidos", "evidencias": ["E2"]}],
     "evidencias": [{"id": "E1", "fonte": "relatorio mensal", "leitura_atual": True,
                     "trecho": "queda de vendas no mes"},
                    {"id": "E2", "fonte": "relatorio mensal", "leitura_atual": True,
-                    "trecho": "3 meses seguidos de queda"}],
+                    "trecho": "meses seguidos: 3"}],
     "agora": AGORA,
 }, "RETRY")
 
@@ -766,11 +767,11 @@ caso("NE3b relato com atribuicao passa", {
     "afirmacoes": [{"texto": "Segundo o relatorio mensal, houve queda de vendas", "classe": "D",
                     "tipo": "historico", "evidencias": ["E1"]},
                    {"texto": "Foram 3 meses seguidos", "valor": "3", "classe": "A",
-                    "evidencias": ["E2"]}],
+                    "ancora": "meses seguidos", "evidencias": ["E2"]}],
     "evidencias": [{"id": "E1", "fonte": "relatorio mensal", "leitura_atual": True,
                     "trecho": "queda de vendas no mes"},
                    {"id": "E2", "fonte": "relatorio mensal", "leitura_atual": True,
-                    "trecho": "3 meses seguidos de queda"}],
+                    "trecho": "meses seguidos: 3"}],
     "agora": AGORA,
 }, "OK")
 
@@ -1226,6 +1227,66 @@ def _caso_lr():
 
 
 _caso_lr()
+
+
+def _caso_an():
+    from datetime import datetime as _dt, timezone as _tz
+    agora_real = _dt.now(_tz.utc).isoformat()
+
+    def _auditar(texto, valor, ancora, trecho):
+        af = {"texto": texto, "valor": valor, "classe": "A", "evidencias": ["E1"]}
+        if ancora:
+            af["ancora"] = ancora
+        return auditar({
+            "pergunta": "quantos restam?",
+            "rascunho": texto + ".",
+            "afirmacoes": [af],
+            "evidencias": [{"id": "E1", "fonte": "planilha", "trecho": trecho,
+                            "leitura_atual": True}],
+            "agora": agora_real,
+        })
+
+    # AN1: sem ancora, numero unico de outro rotulo nunca da N1
+    r = _auditar("Restam 50 arquivos, com certeza", "50", None, "processados: 50")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN1 sem ancora a porta do valor nao sustenta")
+    # AN2: rotulo inteiro igual a ancora (R6)
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "restantes",
+                 "nao restantes: 69 | restantes: 50")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN2 substring de outro rotulo nao casa")
+    r = _auditar("Restam 50 arquivos, com certeza", "50", "restantes",
+                 "nao restantes: 69 | restantes: 50")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN2b rotulo inteiro certo sustenta")
+    # AN3: ancora incoerente com a afirmacao
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "processados", "processados: 69")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN3 ancora incoerente fecha a porta")
+    # AN4: controle coerente por radical
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "restantes", "restantes: 69")
+    ok = r["estado"] == "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN4 controle coerente sustenta")
+    # AN5: ancora em dois segmentos fecha a porta
+    r = _auditar("Restam 69 arquivos, com certeza", "69", "restantes",
+                 "restantes: 69 | restantes: 50")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN5 ancora ambigua fecha a porta")
+    # AN7: todos os tokens do rotulo precisam casar
+    r = _auditar("Faltam 69 arquivos, com certeza", "69", "arquivos processados",
+                 "arquivos processados: 69")
+    ok = r["estado"] != "OK"
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN7 token de sentido fora da afirmacao fecha a porta")
+
+
+_caso_an()
 
 
 def _caso_rp():
