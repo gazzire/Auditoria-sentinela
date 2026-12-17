@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE = Path(os.environ.get("SENTINELA_REGISTRO_DIR", Path(__file__).parent / "registro"))
-EFEITOS = {"drive", "envio", "publicacao", "instalacao", "exclusao", "gasto", "arquivo_local", "git"}
+EFEITOS = {"drive", "envio", "publicacao", "instalacao", "exclusao", "gasto", "arquivo_local", "git", "alterar_registro_de_ferramentas"}
 MODOS_PADRAO = {"arquivo_local": "executada", "http_proprio": "executada"}
 
 
@@ -483,6 +483,12 @@ def selar_ferramentas(senha_id=None):
                            for e in _ler_jsonl(BASE / "escritas.jsonl"))
             if senha and not ja_usada and senha.get("acao") == "alterar registro de ferramentas":
                 contrato = _contrato_vigente(senha["contrato_id"])
+                if contrato is not None and "alterar_registro_de_ferramentas" not in contrato.get("efeitos", []):
+                    _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,
+                                                     "estado": "recusada",
+                                                     "motivo": "contrato nao autoriza troca de registro",
+                                                     "registrada_em": _agora().isoformat()})
+                    return False
                 autorizado = contrato is not None and _confirmacao_valida(contrato)
             if ja_usada:
                 _anexar(BASE / "escritas.jsonl", {"senha_id": senha_id, "valida": False,

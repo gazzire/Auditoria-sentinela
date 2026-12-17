@@ -443,7 +443,7 @@ with tempfile.TemporaryDirectory() as tmp:
     registro.registrar_ferramenta("ferramenta_teste",
         lambda acao, alvo, carga: {"id": "obj-7", "alvo": alvo}, {"id": "opaco"})
     registro.selar_ferramentas()
-    contrato = registro.criar_contrato("troca", ["ferramentas"], [], ["arquivo_local"], quantidade=3, validade_horas=24)
+    contrato = registro.criar_contrato("troca", ["ferramentas"], [], ["alterar_registro_de_ferramentas"], quantidade=3, validade_horas=24)
     registro.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
     senha_troca, _ = registro.autorizar(contrato["id"], "ferramenta_teste",
                                         "alterar registro de ferramentas", "ferramentas")
@@ -455,6 +455,23 @@ with tempfile.TemporaryDirectory() as tmp:
     segundo = registro.selar_ferramentas(senha_troca["id"])
     caso("RC14 segunda troca com a mesma senha e recusada",
          primeiro is True and segundo is False)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    _montar_contrato_e_senha()
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-10", "alvo": alvo}, {"id": "opaco"})
+    registro.selar_ferramentas()
+    contrato = registro.criar_contrato("recibo", ["repo/x"], [], ["arquivo_local"], quantidade=3, validade_horas=24)
+    registro.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+    senha_troca, _ = registro.autorizar(contrato["id"], "registro",
+                                        "alterar registro de ferramentas", "repo/x")
+    registro.registrar_ferramenta("ferramenta_teste",
+        lambda acao, alvo, carga: {"id": "obj-11", "alvo": alvo}, {"id": "opaco"})
+    recusado = registro.selar_ferramentas(senha_troca["id"]) is False
+    livro = (Path(tmp) / "escritas.jsonl").read_text(encoding="utf-8")
+    caso("RC15 contrato comum nao autoriza troca de registro",
+         recusado and "contrato nao autoriza troca de registro" in livro)
 
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
