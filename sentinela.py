@@ -1777,6 +1777,8 @@ _MARCADORES_DE_FATO = re.compile(
     r"instalar|configurar|agendar|executar|rodar|subir|gerar|exportar|processar|aplicar|postar|"
     r"validar|testar|carregar|upar|deployar|tentar|tento)(ei|emos)?\b"
     r"|\b(terminar|continuar|voltar|acabar)(ei|emos) (de|a|o|com)\b|\bretomar(ei|emos)\b"
+    # repor afirma que algo foi tirado ou precisa ser substituido.
+    r"|\b(repor|reporei|reporemos|reponho|repomos|reponha)\b"
     # pendencia que afirma o resto concluido ("so falta", "falta pouco").
     r"|\b(so|apenas|somente) (falta|faltam|resta|restam)\b|\bfalta(m)? (pouco|quase nada)\b"
     # participio de acao em qualquer posicao ("o arquivo enviado ontem"),
@@ -1797,10 +1799,24 @@ _REPETICAO = re.compile(r"\b(de novo|novamente|outra vez)\b")
 def _tem_fato(texto: str):
     """Marcadores de fato na oracao. "De novo" numa oracao com "tentar"
     ("posso tentar abrir o arquivo de novo?") pede outra tentativa e nao
-    afirma resultado; em qualquer outra oracao, pressupoe acao anterior."""
+    afirma resultado; em qualquer outra oracao, pressupoe acao anterior.
+    Verbo de acao da lista com prefixo "re" ("reativar", "sera reaprovado",
+    "reenviarei") tambem pressupoe acao anterior."""
     if _TENTATIVA.search(texto):
         texto = _REPETICAO.sub(" ", texto)
-    return _MARCADORES_DE_FATO.search(texto)
+    m = _MARCADORES_DE_FATO.search(texto)
+    if m:
+        return m
+    return _re_de_acao(texto)
+
+
+def _re_de_acao(texto: str):
+    """Palavra com prefixo "re" cujo resto e forma de um verbo de acao da
+    lista ("reativar", "reaprovado", "reenviarei")."""
+    for w in re.findall(r"\bre[a-z]{4,}\b", texto):
+        if w[2:] in _FORMAS_DE_ACAO:
+            return re.search(r"\b" + w + r"\b", texto)
+    return None
 
 
 _NEGACAO_DE_ACAO = re.compile(r"^(ainda )?nao (?!(ha|houve|tem|tinha|existe|existem|apresenta|deu|da)\b)\w+")
@@ -1898,6 +1914,22 @@ _VERBOS_FUTURO = (
 ).split()
 _FUTUROS_1P = {v + s for v in _VERBOS_FUTURO for s in ("ei", "emos")} | {
     "farei", "faremos", "direi", "diremos", "trarei", "traremos", "porei", "poremos", "reporei", "reporemos"}
+def _formas_de_acao() -> set:
+    """Infinitivo, futuro de primeira pessoa e participio dos verbos da
+    lista, para reconhecer o prefixo "re" (raiz de 4 letras ou mais: "rever"
+    e "reler" ficam de fora)."""
+    formas = set()
+    for v in _VERBOS_FUTURO:
+        if len(v) < 4:
+            continue
+        raiz, vogal = v[:-2], v[-2]
+        part = raiz + ("ad" if vogal == "a" else "id")
+        formas |= {v, v + "ei", v + "emos", part + "o", part + "a", part + "os", part + "as"}
+    return formas | {"feito", "feita", "aberto", "aberta", "escrito", "escrita", "posto", "posta",
+                     "fazer", "farei", "faremos", "por", "porei", "poremos"} - {"por"}
+
+
+_FORMAS_DE_ACAO = _formas_de_acao()
 _INFINITIVO_DO_FUTURO = {v + s: v for v in _VERBOS_FUTURO for s in ("ei", "emos")}
 _INFINITIVO_DO_FUTURO.update({"farei": "fazer", "faremos": "fazer", "direi": "dizer", "diremos": "dizer",
                               "trarei": "trazer", "traremos": "trazer", "porei": "por", "poremos": "por",
@@ -1922,6 +1954,14 @@ def _futuro_simples(limpa: str) -> bool:
     return False
 
 
+# Participio que pressupoe acao anterior ("sera reenviado", "vai ser
+# republicado", "sera reposto", "sera refeito"): a mesma lista fechada do
+# prefixo "re" dos marcadores, no participio.
+_PARTICIPIO_PRESSUPOE = re.compile(
+    r"^re(envi|public|mand|cri|abert|escrit|instal|configur|agend|execut|rod|sub|ger|export|process|"
+    r"aplic|post|valid|test|carreg|upad|deployad|tentad)\w*$|^(refeit|repost|retomad)\w*$")
+
+
 def _forma_futura_ou_pendente(limpa: str) -> bool:
     if _PENDENCIA_COM_FATO.search(limpa):
         # "so falta enviar" afirma que todo o resto esta concluido.
@@ -1930,6 +1970,8 @@ def _forma_futura_ou_pendente(limpa: str) -> bool:
         return True
     m = _FUTURO_PASSIVO.search(limpa)
     if m:
+        if _PARTICIPIO_PRESSUPOE.match(m.group(2)) or _re_de_acao(m.group(2)):
+            return False
         return not _tem_fato(limpa[:m.start()] + " " + limpa[m.end():])
     m = _PENDENCIA_FORMA.search(limpa)
     if m:
@@ -2365,7 +2407,8 @@ def auditar(pacote: dict) -> dict:
     # Regra: data relativa afirmada como fato exige evidencia. Pergunta,
     # futuro, ressalva e citacao imune nao sao afirmacao de data.
     _GUARDA_DATA = re.compile(
-        r"\b(sera|vai ser|vai|vou|posso|pode|salvo engano|acho que|talvez|se|quando)\b")
+        r"\b(sera|vai ser|vai|vou|vamos|irei|iremos|pretendo|pretendemos|planejo|posso|pode|"
+        r"salvo engano|acho que|talvez|se|quando)\b")
     for frase in frases(texto_rascunho_n):
         if frase.endswith("?") or _GUARDA_DATA.search(frase) \
                 or any(p in _FUTUROS_1P for p in re.findall(r"[a-z]+", frase)):

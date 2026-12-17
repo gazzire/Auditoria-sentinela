@@ -8,7 +8,9 @@
 - **Futuro simples de primeira pessoa no modo fechado:** "Enviarei o relatório amanhã", "Farei o desenho", "Faremos o deploy na segunda". Era o maior grupo de alarme falso restante (medição da Muse: 43 para 14 legítimos barrados depois do #28, com o futuro simples à frente).
 - **Lista fechada de verbos, não terminação:** o futuro de um verbo tem a forma do pretérito de outro ("comparei", "preparei", "alterei", "gerei", "liberei" são pretérito). Uma regra por "-arei" abriria escape; os pretéritos colidentes continuam barrados (FU5 a FU7).
 - Pressuposição também no futuro ("reenviarei", "terminarei de", "retomarei"); a regra de data relativa reconhece o futuro simples como plano; "restando enviar" entra como pendência.
-- **Gerador:** 11074 casos, escape 0/7554, alarme falso 0/3520. Testes FU1 a FU12; FU1 a FU4 falham no código anterior, os outros são guardas.
+- **Ataque da Muse:** escape da família "repor" ("Reporei o arquivo", "Vou repor o arquivo"; o segundo já escapava no main). Fechado, e a família foi generalizada pelo gerador: o futuro passivo do #28 deixava passar "será reenviado" e "vai ser republicado" (escape que estava no main), e palavras reais fora da lista fechada de "re" passavam ("reativar", "reaprovado", "recolocar"). Agora o prefixo "re" sobre qualquer forma de verbo de ação da lista pressupõe ação anterior; "rever", "revisar", "responder" e "remover" continuam passando.
+- "Vamos publicar amanhã" deixa de ser barrado pela regra de data relativa ("vamos", "irei", "iremos" e "pretendo" reconhecidos como plano).
+- **Gerador:** 11334 casos, escape 0/7882, alarme falso 0/3452. Testes FU1 a FU24.
 
 ## Não lançado: redução de falsos positivos (2026-12-17)
 

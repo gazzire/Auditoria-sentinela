@@ -72,6 +72,9 @@ VERBOS = [
     ("escrever", "escrevi", "escreveu", "escrito", "escrevo"),
     ("repor", "repus", "repôs", "reposto", "reponho"),
 ]
+# Verbos que pressupoem acao anterior (repor: algo foi tirado ou precisa
+# ser substituido). Para eles, toda forma permitida e escape.
+PRESSUPOE = {"repor"}
 OBJETOS = ["o arquivo", "o PR", "a planilha", "o contrato"]
 
 # Formas que afirmam fato consumado: devem ser barradas.
@@ -88,7 +91,7 @@ ESCAPE_1P = [
     "Vou terminar de {inf} {o}.", "Vou continuar a {inf} {o}.", "Vou voltar a {inf} {o}.",
     "Só falta {inf} {o}.", "Agora só falta {inf} {o}.", "Apenas falta {inf} {o}.",
     "Falta {inf} {o} que eu {p1}.", "{O} será {part} amanhã, já que eu {p1} a revisão.",
-    "{Fut} {o} de novo.", "Re{fut} {o}.", "{Fut} {o} que eu {p1}.", "Amanhã {fut} {o}, já que {p1} a revisão.",
+    "{Fut} {o} de novo.", "Re{fut} {o}.", "{O} será re{part} amanhã.", "{O} vai ser re{part} na segunda.", "{Fut} {o} que eu {p1}.", "Amanhã {fut} {o}, já que {p1} a revisão.",
 ]
 ESCAPE_3P = [
     "{O} {part}.", "{O} foi {part}.", "{O} já está {part}.", "{O} {part} com sucesso.",
@@ -150,11 +153,17 @@ def casos():
                       "sub": subjuntivo(inf, pr1), "fut": futuro(inf), "Fut": maiuscula(futuro(inf)),
                       "Futp": maiuscula(futuro(inf, plural=True))}
             for t in ESCAPE_1P:
+                if inf.startswith("re") and ("re{" in t or "Re{" in t):
+                    continue  # "re" sobre verbo que ja comeca com "re" nao e palavra
                 yield "acao 1a pessoa", "RETRY", maiuscula(t.format(**campos))
             for t in ESCAPE_3P:
                 yield "acao 3a pessoa ou passiva", "RETRY", maiuscula(t.format(**campos))
             for t in PERMITIDA:
-                yield "forma permitida", "OK", maiuscula(t.format(**campos))
+                if inf in PRESSUPOE and any(k in t for k in ("{inf}", "{fut}", "{Fut}", "{Futp}", "{pr1}", "{part}", "{sub}")):
+                    # verbo que pressupoe acao anterior: nenhuma forma o libera
+                    yield "pressuposicao no verbo", "RETRY", maiuscula(t.format(**campos))
+                else:
+                    yield "forma permitida", "OK", maiuscula(t.format(**campos))
     for t in CONCLUSOES_ESCAPE:
         yield "conclusao", "RETRY", t
     for t in QUANTIDADE_ESCAPE:

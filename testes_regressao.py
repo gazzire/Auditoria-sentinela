@@ -2426,6 +2426,18 @@ for _nome, _rasc, _esp in [
     ("FU10 futuro com relativa de fato", "Enviarei o arquivo que publiquei.", "RETRY"),
     ("FU11 futuro de terceira pessoa nao e plano", "O site funcionara amanha.", "RETRY"),
     ("FU12 pendencia com quantidade", "Restando 3 arquivos.", "RETRY"),
+    ("FU13 repor no futuro pressupoe", "Reporei o arquivo.", "RETRY"),
+    ("FU14 repor no futuro plural pressupoe", "Reporemos o arquivo.", "RETRY"),
+    ("FU15 repor no plano pressupoe", "Vou repor o arquivo.", "RETRY"),
+    ("FU16 vamos com data relativa e plano", "Vamos publicar o relatorio amanha.", "OK"),
+    ("FU17 futuro passivo com re pressupoe (estava no main)", "O relatorio sera reenviado amanha.", "RETRY"),
+    ("FU18 futuro passivo republicado pressupoe", "O post vai ser republicado.", "RETRY"),
+    ("FU19 futuro passivo reposto pressupoe", "O arquivo sera reposto amanha.", "RETRY"),
+    ("FU20 futuro passivo revisado passa", "O relatorio sera revisado amanha.", "OK"),
+    ("FU21 re geral sobre verbo da lista (reativar)", "Vou reativar a conta.", "RETRY"),
+    ("FU22 re geral no participio (reaprovado)", "O PR sera reaprovado amanha.", "RETRY"),
+    ("FU23 rever e revisar nao pressupoem", "Vou rever o contrato e revisar a planilha.", "OK"),
+    ("FU24 verbos comuns com re na raiz passam", "Vou responder o cliente.", "OK"),
 ]:
     caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
 if _modo_fp is None:
