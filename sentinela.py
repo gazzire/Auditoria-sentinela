@@ -1211,6 +1211,8 @@ def _reparo_valor(af: dict, textos: str):
         m_num = re.search(r"[+-]?\d[\d.,]*%?", segmento)
         canon_ev = numero_canonico(m_num.group()) if m_num else None
         bruto_ev = m_num.group() if m_num else None
+        if m_num and _e_intervalo(segmento[m_num.end():]):
+            canon_ev = None
     if canon_ev is None:
         return None
     if canon_ev is not None and canon_ev[0] == valor_af[0] and canon_ev != valor_af:
@@ -1245,6 +1247,8 @@ def _reparo_id(af: dict, evidencias: dict, evid_ids: list):
             else:
                 m_num = re.search(r"[+-]?\d[\d.,]*%?", segmento)
                 governado = numero_canonico(m_num.group()) if m_num else None
+                if m_num and _e_intervalo(segmento[m_num.end():]):
+                    governado = None
             if governado != valor_af:
                 continue
         candidatos.append(eid)
@@ -1260,12 +1264,21 @@ def _rotulo_norm(texto: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", norm(texto))).strip()
 
 
+def _e_intervalo(texto_apos_numero: str) -> bool:
+    """Numero seguido de marcador de intervalo e outro numero e um
+    intervalo, nao um valor exato: sem valor governado."""
+    return bool(re.match(r"\s*(?:[-–~]|a|ate|até|ou)\s*[+-]?\d", texto_apos_numero))
+
+
 def _valor_apos_separador(texto: str):
     """Valor governado logo depois do separador: entre os dois so
     pode haver espaco, sinal e simbolo de moeda. Palavra no meio
-    fecha a porta (sem valor governado). O sinal faz parte do valor."""
+    fecha a porta (sem valor governado). O sinal faz parte do valor.
+    Intervalo nao e valor exato."""
     m = re.match(r"\s*(?:R\$|US\$)?\s*([+-]?\d[\d.,]*%?)", texto)
     if not m:
+        return None, None
+    if _e_intervalo(texto[m.end():]):
         return None, None
     return numero_canonico(m.group(1)), m.group(1)
 
@@ -1290,6 +1303,8 @@ def _segmentos_com_rotulo(textos: str):
             m_num = re.search(r"[+-]?\d[\d.,]*%?", parte)
             rotulo = parte[:m_num.start()] if m_num else parte
             valor = numero_canonico(m_num.group()) if m_num else None
+            if m_num and _e_intervalo(parte[m_num.end():]):
+                valor = None
         segmentos.append((_rotulo_norm(rotulo), valor, parte))
     return segmentos
 
