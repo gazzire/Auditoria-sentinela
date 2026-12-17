@@ -5,7 +5,7 @@ Quando o Claude Code vai encerrar o turno, este hook audita a ultima
 resposta pela Sentinela (mesmo caminho do MCP: modo fechado, relogio e
 contador do servidor). Se o resultado nao for OK, devolve
 {"decision": "block", "reason": ...} e o Claude Code continua o turno
-para corrigir. Na quarta tentativa (BLOQUEADO), encerra o turno com o
+para corrigir. No BLOQUEADO (terceira tentativa reprovada), encerra o turno com o
 aviso, em vez de girar sem fim.
 
 Para afirmar fatos, o agente grava o pacote em .sentinela/pacote.json

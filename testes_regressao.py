@@ -2332,6 +2332,20 @@ _registra("RL1 relatorio mostra esgotamento, primeira tentativa e testes fora da
 
 
 
+_log_rl2 = Path(tempfile.mkdtemp()) / "rl2.jsonl"
+_env_rl2 = {k: v for k, v in dict(_env_gate, SENTINELA_LOG=str(_log_rl2)).items() if k != "SENTINELA_TESTE"}
+_codigos_rl2 = [_sp_g.run([sys.executable, str(RAIZ / "mcp" / "servidor.py"), "gate"], input="Problema resolvido.",
+                          capture_output=True, text=True, env=_env_rl2).returncode for _ in range(3)]
+_rel2 = _sp_g.run([sys.executable, str(RAIZ / "relatorio_semanal.py")], capture_output=True, text=True,
+                  env=_env_rl2).stdout
+_registra("RL2 bloqueio na terceira tentativa conta como esgotamento",
+          _codigos_rl2 == [1, 1, 2] and "Bloqueios por esgotamento de tentativas: 1" in _rel2)
+_reg_rl2 = [_json_g.loads(l) for l in _log_rl2.read_text(encoding="utf-8").splitlines()]
+_registra("RL3 log guarda o motivo do bloqueio, so texto fixo do auditor",
+          _reg_rl2[-1].get("motivo_bloqueio") == "tres ciclos de correcao esgotados"
+          and _reg_rl2[0].get("motivo_bloqueio") == "")
+
+
 # --- Revisao unica da Muse (17/12): origem, qualificador, aspecto e rotulo ---
 def _mv(frase, valor, ancora, trecho, **ev):
     e = {"id": "E1", "fonte": ev.pop("fonte", "sistema"), "leitura_atual": True, "trecho": trecho}

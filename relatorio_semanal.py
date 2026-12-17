@@ -43,11 +43,23 @@ def main() -> None:
     print(f"Nao verificadas: {resultados.get('NAO VERIFICADO', 0)}")
     # Atrito: bloqueio por esgotamento de tentativas (a regra travou uma
     # tarefa ate o fim) e taxa de aprovacao na primeira tentativa.
-    esgotadas = sum(1 for r in registros
-                    if r.get("resultado") == "BLOQUEADO" and int(r.get("tentativa", 0) or 0) > 3)
+    # O auditor bloqueia na 3a tentativa reprovada ("tres ciclos de correcao
+    # esgotados") ou quando a mesma falha se repete em duas versoes seguidas.
+    # Log antigo, sem o motivo: conta como esgotamento a partir da 3a.
+    def _motivo(r):
+        if "motivo_bloqueio" in r:
+            return r.get("motivo_bloqueio") or ""
+        return "tres ciclos de correcao esgotados" if int(r.get("tentativa", 0) or 0) >= 3 else ""
+    bloqueados = [r for r in registros if r.get("resultado") == "BLOQUEADO"]
+    esgotadas = sum(1 for r in bloqueados if "esgotad" in _motivo(r))
+    repetidas = sum(1 for r in bloqueados if "mesma falha" in _motivo(r))
+    outros_bloqueios = len(bloqueados) - esgotadas - repetidas
     primeiras = [r for r in registros if int(r.get("tentativa", 1) or 1) == 1]
     ok_primeira = sum(1 for r in primeiras if r.get("resultado") == "OK")
     print(f"Bloqueios por esgotamento de tentativas: {esgotadas}")
+    print(f"Bloqueios por falha repetida em duas versoes: {repetidas}")
+    if outros_bloqueios:
+        print(f"Bloqueios por outro motivo: {outros_bloqueios}")
     if primeiras:
         print(f"Aprovadas na primeira tentativa: {ok_primeira}/{len(primeiras)}")
     print(f"Auditorias de teste fora da conta: {testes}")

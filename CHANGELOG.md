@@ -1,5 +1,11 @@
 # Histórico de versões
 
+
+## Não lançado: relatório de atrito (2026-12-17)
+
+- **Esgotamento de tentativas contado certo:** o auditor bloqueia na 3ª tentativa reprovada, mas o relatório só contava bloqueio com tentativa maior que 3. O primeiro relatório real (17/12) mostrou 1 bloqueio e 0 esgotamentos por causa disso. O log agora guarda o motivo do bloqueio (texto fixo do auditor), e o relatório separa esgotamento de falha repetida em duas versões. Log antigo, sem motivo, conta esgotamento a partir da 3ª tentativa. Testes RL2 e RL3, que falham no código anterior.
+- **Documentação alinhada ao comportamento:** README, servidor MCP e hook diziam "da quarta tentativa em diante"; o bloqueio vem na terceira tentativa reprovada.
+
 ## Não lançado: revisão pós-análises (2026-12-17)
 
 - **Portão de entrega:** `mcp/servidor.py gate` com código de saída (0 só com OK), adaptador do hook Stop do Claude Code e portão para API, desligados por padrão. Contador por resposta (portão) e por pedido do usuário (hook), sem travar a sessão inteira.

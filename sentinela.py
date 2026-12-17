@@ -2262,6 +2262,9 @@ def _resultado(estado, falhas, tentativa, agora, pacote, dispensa=False, motivo_
         "data_hora": agora,
         "resultado": estado,
         "tentativa": tentativa,
+        # Motivo do bloqueio (texto fixo do auditor, nunca conteudo do
+        # usuario): o relatorio separa esgotamento de falha repetida.
+        "motivo_bloqueio": motivo_bloqueio if estado == "BLOQUEADO" else "",
         "regras_violadas": sorted({f["regra"] for f in falhas}),
         "quantidade_falhas": len(falhas),
         # I3: o log guarda o tipo de reparo e o id, nunca o texto sugerido.
