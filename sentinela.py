@@ -90,8 +90,7 @@ def precisa_auditoria(extracao: dict, rascunho: str) -> bool:
     texto_n = norm(rascunho)
     if any(c in texto_n for c in CERTEZA):
         return True
-    if any(f in texto_n for f in ("aprovado pelo dono", "aprovada pelo dono",
-                                  "aprovado por voce", "aprovada por voce")):
+    if re.search(r"aprov\w*\s+(pelo dono|por voce)", texto_n):
         return True
     assuntos = carregar_assuntos()
     if assuntos is None:
@@ -315,9 +314,11 @@ def auditar(pacote: dict) -> dict:
                   "confirmar no sistema antes de anunciar")
 
     # Regra: status de aprovacao exige declaracao do dono (CASO-013)
-    for frase in ("aprovado pelo dono", "aprovada pelo dono", "aprovado por voce", "aprovada por voce"):
-        if frase in texto_rascunho_n:
-            coberta = any(frase in norm(af.get("texto", "")) and af.get("classe") == "C"
+    for m_status in re.finditer(r"aprov\w*\s+(pelo dono|por voce)", texto_rascunho_n):
+        frase = m_status.group(0)
+        if True:
+            coberta = any(re.search(r"aprov\w*\s+(pelo dono|por voce)", norm(af.get("texto", "")))
+                          and af.get("classe") == "C"
                           for af in afirmacoes)
             if not coberta:
                 falha("STATUS-INFLADO", frase,
