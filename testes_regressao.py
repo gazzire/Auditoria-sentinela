@@ -1389,6 +1389,7 @@ def _caso_an():
         _json.dump([{"id": "NSF-1", "motivo": "teste AN9", "pr_origem": 0}], _fh)
         _lista = _fh.name
     _env = dict(_os.environ, SENTINELA_ESCAPES_CONHECIDOS=_lista)
+    _env.pop("CI", None)  # o AN9 testa o mecanismo; no CI a variavel e ignorada de proposito
     _r = _sp.run([_os.sys.executable, str(_raiz / "benchmark" / "benchmark.py")],
                  capture_output=True, text=True, env=_env)
     ok = _r.returncode != 0 and "NSF-1" in _r.stdout
