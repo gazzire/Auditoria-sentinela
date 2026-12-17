@@ -1,5 +1,22 @@
 # Histórico de versões
 
+## Não lançado (PRs #9 a #19, 2026-12-17)
+
+Mudança de comportamento: pacotes que antes passavam podem ser reprovados (âncora obrigatória, nível calculado, frescor pelo livro). A versão do pacote será decidida na publicação.
+
+- **#9 Cadeia assinada (5f2685a):** HMAC-SHA256 local por elo, kid dentro do hash, só chaves registradas na cadeia; perda de chave antiga registrável (`registrar_perda_de_chave`). Limite: truncamento só com âncora externa.
+- **#10 Recibo capturado (947602f):** `executar(senha_id, carga)` com ferramenta, ação e alvo vindos da senha; registro de ferramentas selado no livro com impressão do código; troca só com contrato do dono (efeito `alterar_registro_de_ferramentas`). Relato do agente vale `origem: relato`, nunca recibo.
+- **#11 Nível de evidência (95d334c):** o auditor calcula N1 a N4; a classe declarada só promete um nível mínimo. N1 só por portas (valor ancorado, recibo lido do livro, forma de teste). Sem `tipo`, vale condição atual.
+- **#12 Polaridade (22fdd8d):** detector de contradição que só reprova, nunca promove; dois eixos por paridade ("sem erros" é positivo). Forma de teste por linha e linha nomeada só em forma fechada.
+- **#13 Gravador de leituras (fbb8c99):** `executar_leitura` com saída em depósito local por hash (padrão não guardar). Com livro configurado, frescor declarado não vale; fonte escrita pelo próprio agente vale no máximo N3; livro inválido falha fechado (`LIVRO-INVALIDO`).
+- **#14 Artefato relido (800de70):** afirmação sobre o próprio artefato alcança N1 só com escrita capturada mais recente, releitura posterior e forma fechada por igualdade.
+- **#15 Reparo de citação (4c71a8d):** sugere a correção na direção da fonte, nunca aprova; sem âncora, nenhuma sugestão; sugestão fora do log (I3).
+- **#16 Âncora obrigatória (4bab516):** N1 pela porta do valor exige âncora igual ao rótulo inteiro, coerente com a afirmação; valor governado é o primeiro número após o separador, com sinal, moeda e palavra seguinte por igualdade; intervalo e multiplicador fecham a porta. Custo declarado: falso positivo do benchmark de 2 para 7 em 18.
+- **#17 Lista de escapes conhecidos (de1411b):** `benchmark/escapes_conhecidos.json` com guardas; a guarda roda o código do main via `workflow_run` e publica o status `guarda-lista`. Escape conhecido: ANC-8 (coerência léxica).
+- **#18 Distribuição (385ccc1):** servidor MCP em Python puro (`auditar`, `versao`); pelo MCP só entram campos de conteúdo, e relógio, tentativas, frescor e origem vêm do servidor; rede desligada por padrão; log em `~/.sentinela/` quando instalado.
+- **#19 Prova da guarda (0d5234a):** `guarda-lista: success` no PR #19. Caminho de falha provado no PR #21 (fechado sem fusão): `guarda-lista: failure` e fusão bloqueada.
+- **Proteção da main:** os checks `testes (3.10 a 3.13)` e `guarda-lista` são obrigatórios para todos, administradores incluídos.
+
 ## 2.3 (2026-12-17, PR #3 fundido, commit 97fc50f)
 
 - Citacao entre aspas: imunidade por origem e funcao, nunca por pontuacao. Um trecho citado so fica imune as regras de acao, status e conclusao se estiver contido numa evidencia do pacote, se houver veredito de teste na mesma unidade do relatorio (esperado/obtido + token, token em linha de tabela, verbo de veredito) ou se houver hipotese explicita sem ancora temporal real. Linha de status, auto-atribuicao, crase e bloco de codigo nunca dao imunidade. Tudo fora das aspas continua auditado, e numero dentro de citacao imune nao e afirmacao. Especificacao fechada em 3 rodadas de revisao cruzada; Desenho reduzido a duas portas por decisao do dono apos 5 ondas de ataque (A a H): contencao em evidencia da fonte e forma de teste completa. Hipotese, verbo de veredito solto e marcador de veracidade sairam, porque cada um gerava uma classe nova de escape ou de falso positivo. Limite declarado: anafora apos a forma de teste e construcao adversarial, papel do divergente da 3.0. Suite 183 -> 289, com todos os casos das 9 ondas de ataque (A a R) como testes permanentes; zero escape conhecido no ataque final. Correcoes das ondas finais: contencao so com origem de taxonomia fixa externa (lista branca) e atribuicao explicita a terceiro no segmento que governa a citacao; auto-atribuicao pela oracao, incluindo presente, plural e "a gente"; limite de fundo declarado: a origem e declarada pelo gerador na 2.x, e o gravador da 3.0 atribui por codigo.
