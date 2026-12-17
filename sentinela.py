@@ -1386,10 +1386,16 @@ def _segmentos_com_rotulo(textos: str):
 # so reconhece o mesmo sentido escrito de outro jeito, nunca aproxima
 # sentidos diferentes (restam nunca casa com processados).
 _SINONIMOS = [
-    {"restantes", "restante", "restam", "resta", "faltam", "falta", "faltantes", "faltante",
-     "sobram", "sobra", "pendentes", "pendente"},
-    {"processados", "processado", "processadas", "processada", "concluidos", "concluido",
-     "concluidas", "concluida", "finalizados", "finalizado", "finalizadas", "finalizada"},
+    # Um grupo por sentido: restar e faltar apontam para o mesmo lado da
+    # conta; sobrar (excesso) e pendente (aguardando) sao sentidos proprios.
+    {"restantes", "restante", "restam", "resta", "faltam", "falta", "faltantes", "faltante"},
+    {"sobram", "sobra", "sobrando"},
+    {"pendentes", "pendente"},
+    # Processado, concluido e finalizado sao sentidos vizinhos, nao iguais
+    # (processado pode incluir erro): cada um so casa com as proprias formas.
+    {"processados", "processado", "processadas", "processada"},
+    {"concluidos", "concluido", "concluidas", "concluida"},
+    {"finalizados", "finalizado", "finalizadas", "finalizada"},
     {"vencimento", "vence", "vencem", "venceu", "vencer", "vencera"},
 ]
 
@@ -1410,10 +1416,12 @@ def _data_sustentada(af: dict, evidencias: dict, evid_ids: list, data_m) -> tupl
     if not ancora:
         return False, "data declarada sem ancora"
     alvo = tuple(int(x) for x in data_m.groups())
-    no_texto = any(tuple(int(x) for x in m.groups()) == alvo
-                   for m in _DATA_VALOR.finditer(str(af.get("texto", ""))))
-    if not no_texto:
+    datas_texto = [tuple(int(x) for x in m.groups()) for m in _DATA_VALOR.finditer(str(af.get("texto", "")))]
+    if alvo not in datas_texto:
         return False, "a data declarada nao esta no texto da afirmacao"
+    if any(d != alvo for d in datas_texto):
+        # Outra data na mesma afirmacao nao pode pegar carona na prova.
+        return False, "a afirmacao traz mais de uma data; declare uma afirmacao por data"
     textos = " ".join(str(evidencias.get(eid, {}).get("trecho", "")) + " "
                       + str(evidencias.get(eid, {}).get("conteudo", "")) for eid in evid_ids)
     casados = []
@@ -1507,7 +1515,20 @@ _MARCADORES_DE_FATO = re.compile(
     r"\b(ja|foi|foram|esta|estao|ficou|ficaram|feito|feita|feitos|feitas|pronto|pronta|prontos|prontas|"
     r"concluido|concluida|realizado|realizada|resolvido|resolvida|corrigido|corrigida|funcionando|"
     r"aprovado|aprovada|enviado|enviada|salvo|salva|publicado|publicada|"
-    r"fiz|fizemos|fez|fizeram|pus|pusemos|tive|tivemos|teve|houve|deu|deram)\b"
+    r"fiz|fizemos|fez|fizeram|pus|pusemos|tive|tivemos|teve|houve|deu|deram|dei|demos|"
+    r"vim|veio|trouxe|trouxeram|disse|disseram|fui|fomos|vi|viu|li|leu|soube|quis|pude|"
+    r"estive|esteve|coube|terminado|terminada|assinado|assinada|entregue|entregues)\b"
+    # quantidade por extenso afirmada ("mando os cinquenta arquivos", "o preco
+    # e de cinquenta reais"); "dividir em duas etapas" descreve o plano.
+    r"|\b(os|as|dos|das|nos|nas|de|e|sao|com) (dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|"
+    r"onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|"
+    r"quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quinhentos|"
+    r"mil|milhao|milhoes|bilhao|bilhoes|metade|dobro|triplo|dezenas|centenas|milhares)\b"
+    # participio de acao em qualquer posicao ("o arquivo enviado ontem"),
+    # salvo substantivos e formulas comuns.
+    r"|\b(?!(?:obrigado|obrigada|cuidado|lado|estado|dado|dados|pedido|pedidos|duvida|duvidas|"
+    r"vida|saida|saidas|ida|comida|medida|medidas|partida|bebida|sentido|conteudo|resultado|"
+    r"resultados|mercado|ajuda|ajudas)\b)\w{3,}(ado|ada|ados|adas|ido|ida|idos|idas)\b"
     # pretérito: 1a pessoa em -ei e em -i, 3a pessoa em -ou/-iu/-eu e plurais.
     r"|\b\w+[^r\W]ei\b"
     r"|\b(?!(?:aqui|daqui|ali|dali|ai|ti|si|mi|wifi|api|ui)\b)\w{2,}i\b"
@@ -1537,8 +1558,16 @@ def _frase_permitida(frase_n: str) -> bool:
     if f.endswith("?"):
         # Pergunta passa, salvo a pergunta retorica que afirma a propria
         # acao ("sabia que ja publiquei?").
-        limpa_p = re.sub(r"[^a-z0-9 ]+", " ", f)
-        return not _ACAO_PROPRIA_NA_PERGUNTA.search(limpa_p)
+        limpa_p = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", f)).strip()
+        # Pergunta direta ao usuario sobre a acao dele ("voce ja enviou o
+        # relatorio?", "voce recebeu o e-mail?") passa, desde que nada mais
+        # na pergunta pressuponha fato e nao haja clausula com "que".
+        m_voce = re.match(r"^(voce|vc|o senhor|a senhora)( ja)? \w+", limpa_p)
+        if m_voce and " que " not in f" {limpa_p} ":
+            return not _MARCADORES_DE_FATO.search(limpa_p[m_voce.end():])
+        # Qualquer outra pergunta: pressuposicao de fato ("sabia que fundi
+        # o PR?", "o arquivo enviado ontem?") e conferida como afirmacao.
+        return not (_ACAO_PROPRIA_NA_PERGUNTA.search(limpa_p) or _MARCADORES_DE_FATO.search(limpa_p))
     oracoes = [o.strip() for o in re.split(r"[,;:]|\bmas\b|\bporem\b|\be\b(?= (?:o|a|os|as|ja)\b)", f) if o.strip()]
     anterior_condicional = False
     for o in oracoes:
@@ -1828,8 +1857,20 @@ def auditar(pacote: dict) -> dict:
             fonte_ev = _rotulo_norm(str(ev.get("fonte", "")))
             if quando_ev is None or not fonte_ev:
                 continue
+            # Mesma fonte pelo rotulo OU pelo conteudo: o agente controla o
+            # nome da fonte ("documento oficial atualizado"), mas nao o
+            # rotulo do segmento que a afirmacao ancora.
+            ancora_fd = _rotulo_norm(str(af.get("ancora", "")))
+
+            def _mesma_fonte(outra):
+                if _rotulo_norm(str(outra.get("fonte", ""))) == fonte_ev:
+                    return True
+                if not ancora_fd:
+                    return False
+                texto_outra = str(outra.get("trecho", "")) + " " + str(outra.get("conteudo", ""))
+                return any(rot == ancora_fd for rot, *_ in _segmentos_com_rotulo(texto_outra))
             mais_nova = [oid for oid, outra in evidencias.items()
-                         if oid != eid and _rotulo_norm(str(outra.get("fonte", ""))) == fonte_ev
+                         if oid != eid and _mesma_fonte(outra)
                          and (_instante_leitura(outra) or quando_ev) > quando_ev]
             if mais_nova:
                 falha("FONTE-DESATUALIZADA", af.get("texto", ""),

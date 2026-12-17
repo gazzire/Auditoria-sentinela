@@ -2094,6 +2094,41 @@ caso("FS10 frase coberta por afirmacao declarada com prova passa", {
                     "evidencias": ["E1"]}],
     "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
     "agora": AGORA}, "OK")
+for _nome, _rasc, _esp in [
+    ("MU1 pergunta que pressupoe acao em -i", "Sabia que fundi o PR?", "RETRY"),
+    ("MU2 pergunta que pressupoe fato de terceiro", "Sabia que o cliente pagou ontem?", "RETRY"),
+    ("MU3 pergunta com passiva pressuposta", "Sabia que o PR foi fundido?", "RETRY"),
+    ("MU4 voce viu que + fato", "Voce viu que o dolar caiu hoje?", "RETRY"),
+    ("MU5 participio de acao em oferta", "Posso te passar o relatorio terminado?", "RETRY"),
+    ("MU6 preterito irregular na relativa", "Posso te mandar o arquivo que eu trouxe?", "RETRY"),
+    ("MU7 participio em plano", "Vou te enviar o contrato assinado.", "RETRY"),
+    ("MU8 quantidade por extenso no consequente", "Se quiser, mando os cinquenta arquivos.", "RETRY"),
+    ("MU9 quantidade por extenso em pergunta", "O preco nao e cinquenta reais?", "RETRY"),
+    ("MU10 pergunta direta ao usuario passa", "Voce ja enviou o relatorio?", "OK"),
+    ("MU11 plano com divisao passa", "Sugiro dividir em duas entregas.", "OK"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+caso("MU12 sinonimo invertido: sobram ancorado em faltam", {
+    "pergunta": "sobra?", "rascunho": "Sobram 5 arquivos.",
+    "afirmacoes": [{"texto": "Sobram 5 arquivos", "valor": "5", "ancora": "faltam", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "faltam: 5 arquivos"}],
+    "agora": AGORA}, "RETRY")
+caso("MU13 restam ancorado em faltam continua passando", {
+    "pergunta": "resta?", "rascunho": "Restam 5 arquivos.",
+    "afirmacoes": [{"texto": "Restam 5 arquivos", "valor": "5", "ancora": "faltam", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "faltam: 5 arquivos"}],
+    "agora": AGORA}, "OK")
+caso("MU14 finalizados nao casa com processados", {
+    "pergunta": "fin?", "rascunho": "Finalizados 86 arquivos.",
+    "afirmacoes": [{"texto": "Finalizados 86 arquivos", "valor": "86", "ancora": "processados", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "processados: 86"}],
+    "agora": AGORA}, "RETRY")
+caso("MU15 segunda data na afirmacao nao pega carona", {
+    "pergunta": "vence?", "rascunho": "A fatura vence em 21/12/2026, emitida em 20/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 21/12/2026, emitida em 20/12/2026", "valor": "20/12/2026",
+                    "ancora": "vencimento", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "RETRY")
 caso("FS12 frase parcialmente coberta: o resto sem prova falha", {
     "pergunta": "quantos restam e o backup?", "rascunho": "Restam 69 arquivos e o backup foi concluido.",
     "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
@@ -2227,6 +2262,34 @@ _registra("RA3 nunca sugere ancora pelo radical (limite ANC-8)",
           not _sugestoes({"pergunta": "q", "rascunho": "Restam 69 processos.", "agora": AGORA,
                           "evidencias": [{"id": "E1", "fonte": "x", "leitura_atual": True, "trecho": "processados: 69 | total: 100"}],
                           "afirmacoes": [{"texto": "Restam 69 processos", "valor": "69", "classe": "A", "evidencias": ["E1"]}]}))
+
+_ev_fd3 = [{"id": "E1", "fonte": "documento oficial", "lida_em": "2026-12-17T08:00:00-03:00", "trecho": "restantes: 69"},
+           {"id": "E2", "fonte": "documento oficial atualizado", "lida_em": "2026-12-17T11:00:00-03:00",
+            "trecho": "restantes: 50"}]
+caso("FD3 renomear a fonte da leitura nova nao esconde a desatualizacao", {
+    "pergunta": "quantos?", "rascunho": "Restam 69 arquivos.", "agora": "2026-12-17T12:00:00-03:00",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": _ev_fd3}, "RETRY")
+
+_rc, _out = _hook({"session_id": "h6", "cwd": _cwd_hook})
+_registra("HK6 evento sem last_assistant_message bloqueia, nunca libera em silencio", _out.get("decision") == "block")
+_dir_quebrado = Path(tempfile.mkdtemp())
+(_dir_quebrado / "adaptadores").mkdir()
+import shutil as _sh_g
+_sh_g.copy(RAIZ / "adaptadores" / "claude_code_stop_hook.py", _dir_quebrado / "adaptadores")
+_p = _sp_g.run([sys.executable, str(_dir_quebrado / "adaptadores" / "claude_code_stop_hook.py")],
+               input=_json_g.dumps({"last_assistant_message": "Fundi o PR.", "session_id": "h7"}),
+               capture_output=True, text=True, env=_env_gate)
+_registra("HK7 Sentinela que nao carrega bloqueia com aviso", '"decision": "block"' in _p.stdout)
+_p = _sp_g.run([sys.executable, str(RAIZ / "adaptadores" / "claude_code_stop_hook.py"), "--autoteste"],
+               capture_output=True, text=True, env=_env_gate)
+_registra("HK8 autoteste do hook", _p.returncode == 0 and "AUTOTESTE: OK" in _p.stdout)
+_cwd_livro = tempfile.mkdtemp()
+(Path(_cwd_livro) / ".sentinela").mkdir()
+(Path(_cwd_livro) / ".sentinela" / "pacote.json").write_text(_pac_gate, encoding="utf-8")
+(Path(_cwd_livro) / ".sentinela" / "escritas.jsonl").write_text('{"quebrado": true}\n', encoding="utf-8")
+_rc, _out = _hook({"last_assistant_message": "Restam 69 arquivos.", "session_id": "h9", "cwd": _cwd_livro})
+_registra("HK9 livro do projeto vale por padrao no hook (livro invalido bloqueia)", _out.get("decision") == "block")
 
 from datetime import datetime as _dt_r, timezone as _tz_r
 _log_rel = Path(tempfile.mkdtemp()) / "rel.jsonl"
