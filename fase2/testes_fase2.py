@@ -207,6 +207,81 @@ with tempfile.TemporaryDirectory() as tmp:
     caso("AS7 kid adulterado nao passa como valido",
          v["valida"] is False or v["trecho_anterior_verificado"] is False)
 
+def _recalcular_a_partir(linhas, inicio, mudar):
+    """Simula quem NAO tem a chave: altera elos, recalcula os hashes e
+    reencadeia. Nao consegue reassinar, porque nao tem a chave."""
+    import hashlib
+    elos = [json.loads(l) for l in linhas]
+    anterior = elos[inicio - 1]["cadeia"] if inicio > 0 else "GENESIS"
+    for elo in elos[inicio:]:
+        mudar(elo)
+        elo["anterior"] = anterior
+        # Recalcula o hash do mesmo jeito que o codigo sob teste calcula:
+        # o atacante conhece o formato, so nao tem a chave.
+        if hasattr(registro, "_hash_elo"):
+            elo["cadeia"] = registro._hash_elo(elo)
+        else:
+            copia = {k: v for k, v in elo.items() if k not in ("cadeia", "assinatura", "kid")}
+            elo["cadeia"] = hashlib.sha256(json.dumps(copia, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+        anterior = elo["cadeia"]
+    return [json.dumps(e, ensure_ascii=False) for e in elos]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    arq = Path(tmp) / "senhas.jsonl"
+    for i in range(3):
+        registro._anexar(arq, {"senha": f"S{i}", "alvo": "docs/a.txt"})
+    linhas = arq.read_text(encoding="utf-8").splitlines()
+
+    def _troca_conteudo_e_kid(elo):
+        elo["alvo"] = "docs/../segredos.txt"
+        elo["kid"] = "deadbeef"
+    arq.write_text("\n".join(_recalcular_a_partir(linhas, 1, _troca_conteudo_e_kid)) + "\n", encoding="utf-8")
+    v = registro.verificar_cadeia(arq)
+    caso("AS8 adulteracao sem a chave com kid inventado e falha, nao anomalia", v["valida"] is False)
+
+    def _so_conteudo(elo):
+        elo["alvo"] = "docs/../segredos.txt"
+    arq.write_text("\n".join(_recalcular_a_partir(linhas, 1, _so_conteudo)) + "\n", encoding="utf-8")
+    caso("AS9 adulteracao sem a chave mantendo o kid e falha", registro.verificar_cadeia(arq)["valida"] is False)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    arq = Path(tmp) / "ancoras.jsonl"
+    registro._anexar(arq, {"tipo": "teste", "n": 1})
+    kid_antigo = registro._kid_atual()
+    registro.rotacionar_chave("teste")
+    registro._anexar(arq, {"tipo": "teste", "n": 2})
+    kid_novo = registro._kid_atual()
+    linhas = arq.read_text(encoding="utf-8").splitlines()
+
+    def _troca_kid_para_o_novo(elo):
+        if elo.get("kid") == kid_antigo and elo.get("tipo") == "teste":
+            elo["kid"] = kid_novo
+    arq.write_text("\n".join(_recalcular_a_partir(linhas, 0, _troca_kid_para_o_novo)) + "\n", encoding="utf-8")
+    caso("AS10 trocar o kid por outro kid registrado e falha", registro.verificar_cadeia(arq)["valida"] is False)
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    arq = Path(tmp) / "ancoras.jsonl"
+    registro._anexar(arq, {"tipo": "teste", "n": 1})
+    (Path(tmp) / "chaves" / f"{registro._kid_atual()}.key").unlink()
+    v = registro.verificar_cadeia(arq)
+    caso("AS11 chave sumida sem quebra registrada e falha explicita", v["valida"] is False and "sem quebra" in v["motivo"])
+
+with tempfile.TemporaryDirectory() as tmp:
+    registro.BASE = Path(tmp)
+    arq = Path(tmp) / "ancoras.jsonl"
+    registro._anexar(arq, {"tipo": "teste", "n": 1})
+    registro.rotacionar_chave("teste")
+    registro._anexar(arq, {"tipo": "teste", "n": 2})
+    registro.rotacionar_chave("teste")
+    registro._anexar(arq, {"tipo": "teste", "n": 3})
+    v = registro.verificar_cadeia(arq)
+    caso("AS12 duas rotacoes seguidas, cadeia valida e sem anomalia", v["valida"] is True and not v["anomalias"])
+
+
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
 

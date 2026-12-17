@@ -132,7 +132,7 @@ Variáveis de ambiente:
 
 ## Limites
 
-A assinatura local (HMAC-SHA256, chave gerada na maquina) detecta alteracao por quem nao tem a chave. Contra quem controla a maquina, so a ancora externa da cabeca da cadeia protege, como adaptador opcional desligado por padrao.
+A assinatura local (HMAC-SHA256, chave gerada na maquina) detecta alteracao por quem nao tem a chave. Contra quem controla a maquina, so a ancora externa da cabeca da cadeia protege, como adaptador opcional desligado por padrao. O identificador da chave (kid) faz parte do hash de cada elo, e so valem chaves registradas na propria cadeia: trocar o kid ou inventar um nao disfarca adulteracao como perda de chave. A remocao dos ultimos elos (truncamento) nao e detectada sem a ancora externa da cabeca da cadeia.
  honestos
 
 - A 2.2 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
