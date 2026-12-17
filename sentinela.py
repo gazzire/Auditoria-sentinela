@@ -1231,6 +1231,54 @@ def _reparo_id(af: dict, evidencias: dict, evid_ids: list):
     return None
 
 
+_PALAVRAS_VAZIAS = {"de", "a", "o", "em", "da", "do", "das", "dos", "e"}
+
+
+def _rotulo_norm(texto: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", norm(texto))).strip()
+
+
+def _segmentos_com_rotulo(textos: str):
+    """Segmentos da evidencia com o rotulo inteiro de cada um: o
+    texto ate o separador de valor (":", "=" ou o primeiro numero)."""
+    segmentos = []
+    for parte in re.split(r"[|;\n]", textos):
+        if not parte.strip():
+            continue
+        m = re.search(r"[:=]|\d", parte)
+        rotulo = parte[:m.start()] if m else parte
+        segmentos.append((_rotulo_norm(rotulo), parte))
+    return segmentos
+
+
+def _coerencia_ancora(rotulo: str, texto_af: str) -> bool:
+    """Todos os tokens de conteudo do rotulo casam com tokens da
+    afirmacao, por palavra identica ou radical comum de pelo menos
+    5 letras. Coerencia lexica: pega o desvio de rotulo, nao o de
+    sentido."""
+    tokens_rotulo = [t for t in _rotulo_norm(rotulo).split() if t not in _PALAVRAS_VAZIAS]
+    if not tokens_rotulo:
+        return False
+    tokens_af = [t for t in _rotulo_norm(texto_af).split() if t not in _PALAVRAS_VAZIAS]
+    for token in tokens_rotulo:
+        casou = False
+        for outro in tokens_af:
+            if token == outro:
+                casou = True
+                break
+            comum = 0
+            for a, b in zip(token, outro):
+                if a != b:
+                    break
+                comum += 1
+            if comum >= 5:
+                casou = True
+                break
+        if not casou:
+            return False
+    return True
+
+
 def auditar(pacote: dict) -> dict:
     pergunta = pacote.get("pergunta", "")
     rascunho_original = pacote.get("rascunho", "")
@@ -1353,57 +1401,60 @@ def auditar(pacote: dict) -> dict:
                               f"operandos sem apoio na evidencia citada: {', '.join(faltando)}",
                               "citar a evidencia que traz cada operando",
                               evid_ids[0])
-                elif len(valores_ev) <= 1:
-                    valor_sustentado = valor_af in valores_ev
-                    if valor_af not in valores_ev:
-                        reparo = _reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos)
-                        if reparo is None and len(valores_ev) == 1:
-                            ancora_af = str(af.get("ancora", "")).strip()
-                            # Sem ancora declarada e presente na evidencia,
-                            # nenhuma sugestao de valor: o numero unico
-                            # pode ter outro rotulo e outro sentido.
-                            if ancora_af and norm(ancora_af) in norm(textos):
-                                (num, _pct), = valores_ev
-                                reparo = _reparo_divergencia(
-                                    ancora_af, f"{num:g}", valor_bruto)
-                        falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
-                              f"valor {valor_bruto} nao aparece no texto da evidencia citada",
-                              "corrigir o valor para o da fonte ou citar a evidencia certa",
-                              evid_ids[0], reparo=reparo)
                 else:
+                    # Ancora obrigatoria e coerente: sem ancora declarada,
+                    # a porta do valor nao sustenta N1. Com ancora, o
+                    # rotulo inteiro do segmento precisa ser igual a
+                    # ancora e coerente com a afirmacao.
                     ancora = str(af.get("ancora", "")).strip()
                     if not ancora:
-                        falha("VALOR-AMBIGUO", af.get("texto", ""),
-                              "evidencia citada tem varios numeros e a afirmacao nao declara ancora",
-                              "declarar a ancora (o rotulo do numero) na afirmacao",
-                              evid_ids[0])
+                        if len(valores_ev) > 1:
+                            falha("VALOR-AMBIGUO", af.get("texto", ""),
+                                  "evidencia citada tem varios numeros e a afirmacao nao declara ancora",
+                                  "declarar a ancora (o rotulo do numero) na afirmacao",
+                                  evid_ids[0])
+                        elif valor_af not in valores_ev:
+                            falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
+                                  f"valor {valor_bruto} nao aparece no texto da evidencia citada",
+                                  "corrigir o valor para o da fonte ou citar a evidencia certa",
+                                  evid_ids[0],
+                                  reparo=_reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos))
                     else:
-                        texto_n = norm(textos)
-                        pos_ancora = texto_n.find(norm(ancora))
-                        vinculado = None
-                        if pos_ancora >= 0:
-                            import re as _re
-                            segmento = texto_n[pos_ancora:]
-                            for separador in ("|", ";"):
-                                if separador in segmento:
-                                    segmento = segmento.split(separador)[0]
-                            numeros_segmento = {numero_canonico(m.group())
-                                                for m in _re.finditer(r"\d[\d.,]*", segmento)}
-                            vinculado = valor_af if valor_af in numeros_segmento else None
-                        valor_sustentado = vinculado == valor_af
-                        if vinculado != valor_af:
-                            reparo = _reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos)
-                            if reparo is None and pos_ancora >= 0:
-                                numeros_seg = {numero_canonico(m.group())
-                                               for m in _re.finditer(r"\d[\d.,]*", segmento)}
-                                numeros_seg.discard(None)
-                                if len(numeros_seg) == 1:
+                        ancora_norm = _rotulo_norm(ancora)
+                        casados = [seg for rotulo, seg in _segmentos_com_rotulo(textos)
+                                   if rotulo == ancora_norm]
+                        if len(casados) > 1:
+                            falha("VALOR-AMBIGUO", af.get("texto", ""),
+                                  f"ancora '{ancora}' governa mais de um segmento na evidencia citada",
+                                  "citar a evidencia com um unico segmento para a ancora",
+                                  evid_ids[0])
+                        elif not casados:
+                            falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
+                                  f"nenhum segmento da evidencia tem o rotulo '{ancora}'",
+                                  "declarar a ancora com o rotulo inteiro do segmento ou citar a evidencia certa",
+                                  evid_ids[0],
+                                  reparo=_reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos))
+                        else:
+                            segmento = casados[0]
+                            numeros_seg = {numero_canonico(m.group())
+                                           for m in re.finditer(r"\d[\d.,]*%?", segmento)}
+                            numeros_seg.discard(None)
+                            if valor_af not in numeros_seg:
+                                reparo = _reparo_id(af, evidencias, evid_ids) or _reparo_valor(af, textos)
+                                if reparo is None and len(numeros_seg) == 1:
                                     (num, _pct), = numeros_seg
                                     reparo = _reparo_divergencia(ancora, f"{num:g}", valor_bruto)
-                            falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
-                                  f"numero vinculado a ancora '{ancora}' nao e {valor_bruto}",
-                                  "corrigir o valor para o numero do rotulo certo",
-                                  evid_ids[0], reparo=reparo)
+                                falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
+                                      f"numero vinculado a ancora '{ancora}' nao e {valor_bruto}",
+                                      "corrigir o valor para o numero do rotulo certo",
+                                      evid_ids[0], reparo=reparo)
+                            elif not _coerencia_ancora(ancora, af.get("texto", "")):
+                                falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
+                                      f"ancora '{ancora}' nao e coerente com a afirmacao",
+                                      "declarar a ancora cujo rotulo combina com o que a afirmacao diz",
+                                      evid_ids[0])
+                            else:
+                                valor_sustentado = True
         # Validade temporal
         tipo = af.get("tipo", "historico")
         for eid in evid_ids:
