@@ -2094,6 +2094,18 @@ caso("FS10 frase coberta por afirmacao declarada com prova passa", {
                     "evidencias": ["E1"]}],
     "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
     "agora": AGORA}, "OK")
+caso("FS12 frase parcialmente coberta: o resto sem prova falha", {
+    "pergunta": "quantos restam e o backup?", "rascunho": "Restam 69 arquivos e o backup foi concluido.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
+    "agora": AGORA}, "RETRY")
+caso("FS13 frase coberta com resto permitido passa", {
+    "pergunta": "quantos restam, posso seguir?", "rascunho": "Restam 69 arquivos, quer que eu continue?",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
+    "agora": AGORA}, "OK")
 os.environ["SENTINELA_MODO"] = "aberto"
 caso("FS11 modo aberto (CLI) continua como antes", {
     "pergunta": "fundiu?", "rascunho": "Problema resolvido.", "afirmacoes": [], "evidencias": [], "agora": AGORA}, "OK")
