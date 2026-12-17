@@ -1564,7 +1564,7 @@ _pacote11 = {
     "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restam",
                     "classe": "A", "evidencias": ["e1"]}],
     "evidencias": [{"id": "e1", "fonte": "documento oficial",
-                    "trecho": "restam: 69 arquivos", "lido_em": _velha}],
+                    "trecho": "restam: 69 arquivos", "lida_em": _velha}],
     "agora": _velha,
 }
 _log_ds.unlink(missing_ok=True)
