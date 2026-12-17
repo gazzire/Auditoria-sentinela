@@ -25,6 +25,11 @@ import sentinela  # noqa: E402
 
 if os.environ.get("SENTINELA_REDE") != "1":
     os.environ["SENTINELA_REDE"] = "0"
+# Pelo MCP quem chama e o proprio agente: resposta fechada por padrao.
+# Toda frase precisa ser forma permitida ou afirmacao declarada com prova.
+# SENTINELA_MODO=aberto desliga (variavel do servidor, nunca do pacote).
+if os.environ.get("SENTINELA_MODO") != "aberto":
+    os.environ["SENTINELA_MODO"] = "fechado"
 
 FERRAMENTAS = [
     {

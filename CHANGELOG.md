@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## Não lançado: resposta fechada por padrão (2026-12-17)
+
+- **Modo fechado no MCP:** toda frase precisa ser forma permitida (pergunta, oferta, plano, pedido, recomendação, reconhecimento, negação da própria ação) ou afirmação declarada com prova; senão `FRASE-SEM-PROVA`. Fecha a família de "verbo fora da lista" sem lista. Abertura permitida não carrega fato ("vou te contar: fundi o PR" falha), condicional só oferece ação em primeira pessoa, pergunta retórica sobre a própria ação falha.
+- **Sinônimos fechados na coerência da âncora:** restam/faltam/sobram/pendentes, processados/concluídos/finalizados, vencimento/vence. Nunca aproxima sentidos diferentes.
+- **Data como valor:** `dd/mm/aaaa` comparada por dia, mês e ano no segmento da âncora; número colado em data ("20/12") não vira número solto.
+- **Benchmark de uso real:** `benchmark/uso_real.py`, 190 respostas (125 a barrar, 65 a passar). Antes: escape 49/125 e falso positivo 3/65. Depois: escape 0/125 e falso positivo 1/65.
+
 ## Não lançado (PRs #9 a #19, 2026-12-17)
 
 Mudança de comportamento: pacotes que antes passavam podem ser reprovados (âncora obrigatória, nível calculado, frescor pelo livro). A versão do pacote será decidida na publicação.

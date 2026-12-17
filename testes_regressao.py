@@ -2073,6 +2073,65 @@ def _caso_lr12_lr13():
 
 _caso_lr12_lr13()
 
+# --- Resposta fechada por padrao (modo do servidor MCP), sinonimos e datas ---
+_modo_anterior = os.environ.get("SENTINELA_MODO")
+os.environ["SENTINELA_MODO"] = "fechado"
+for _nome, _rasc, _esp in [
+    ("FS1 acao com verbo fora de qualquer lista", "Fundi o PR.", "RETRY"),
+    ("FS2 conclusao curta sem prova", "Problema resolvido.", "RETRY"),
+    ("FS3 abertura permitida com fato no fim", "Vou te contar: fundi o PR.", "RETRY"),
+    ("FS4 condicional com estado do mundo", "Se quiser, o site roda normal.", "RETRY"),
+    ("FS5 pergunta retorica que afirma a acao", "Sabia que ja publiquei?", "RETRY"),
+    ("FS6 negacao que esconde a acao", "Ainda nao enviei, mas ja publiquei o post.", "RETRY"),
+    ("FS7 oferta condicional passa", "Se quiser, mando em PDF.", "OK"),
+    ("FS8 negacao da propria acao com pendencia passa", "Nao fiz o deploy: falta a sua aprovacao.", "OK"),
+    ("FS9 pergunta e reconhecimento passam", "Entendi. Quer que eu envie agora?", "OK"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+caso("FS10 frase coberta por afirmacao declarada com prova passa", {
+    "pergunta": "quantos restam?", "rascunho": "Restam 69 arquivos.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
+    "agora": AGORA}, "OK")
+os.environ["SENTINELA_MODO"] = "aberto"
+caso("FS11 modo aberto (CLI) continua como antes", {
+    "pergunta": "fundiu?", "rascunho": "Problema resolvido.", "afirmacoes": [], "evidencias": [], "agora": AGORA}, "OK")
+if _modo_anterior is None:
+    os.environ.pop("SENTINELA_MODO", None)
+else:
+    os.environ["SENTINELA_MODO"] = _modo_anterior
+caso("SN1 sinonimo fechado: faltam com rotulo restantes", {
+    "pergunta": "quantos faltam?", "rascunho": "Faltam 69 arquivos.",
+    "afirmacoes": [{"texto": "Faltam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}], "agora": AGORA}, "OK")
+caso("SN2 sinonimo nunca aproxima sentidos: restam com rotulo processados", {
+    "pergunta": "quantos restam?", "rascunho": "Restam 86 arquivos.",
+    "afirmacoes": [{"texto": "Restam 86 arquivos", "valor": "86", "ancora": "processados", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}], "agora": AGORA}, "RETRY")
+caso("DT1 data como valor, igual na fonte", {
+    "pergunta": "quando vence?", "rascunho": "A fatura vence em 20/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 20/12/2026", "valor": "20/12/2026", "ancora": "vencimento",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "OK")
+caso("DT2 data errada", {
+    "pergunta": "quando vence?", "rascunho": "A fatura vence em 21/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 21/12/2026", "valor": "21/12/2026", "ancora": "vencimento",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "RETRY")
+caso("DT3 dia da data nao vira numero solto", {
+    "pergunta": "quanto?", "rascunho": "O saldo e 20.",
+    "afirmacoes": [{"texto": "O saldo e 20", "valor": "20", "ancora": "saldo", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "extrato", "leitura_atual": True, "trecho": "saldo: 20/12"}],
+    "agora": AGORA}, "RETRY")
+
 total = len(resultados)
 passaram = sum(resultados)
 

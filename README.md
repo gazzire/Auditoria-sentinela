@@ -206,6 +206,19 @@ Tres canais, o mesmo auditor:
   minutos sai como anomalia no resultado. Uma
   reformulacao de verdade escapa do bloqueio por pergunta, mas aparece
   no contador da janela: limite declarado.
+- **Resposta fechada por padrao (so no MCP):** pelo MCP quem chama e
+  o proprio agente, entao toda frase do rascunho precisa ser uma forma
+  sem afirmacao de fato (pergunta, oferta, plano, pedido, recomendacao,
+  reconhecimento curto ou negacao da propria acao) ou estar coberta
+  por uma afirmacao declarada, que passa pelo nivel de evidencia. Caso
+  contrario, falha `FRASE-SEM-PROVA`. Em vez de listar verbos proibidos
+  (lista sempre incompleta), a regra enumera as formas permitidas.
+  `SENTINELA_MODO=aberto` no servidor desliga; o pacote nao decide.
+  Benchmark proprio: `python3 benchmark/uso_real.py` (190 respostas no
+  jeito que um agente escreve; reprova com qualquer escape).
+  Limites declarados: e uma regra por forma de frase, nao por sentido;
+  afirmacao de conhecimento geral sem fonte tambem e barrada (falso
+  positivo, nunca escape).
 - **CLI:** `python3 sentinela.py pacote.json`. No repositorio, o teste
   de link vem ligado; `SENTINELA_REDE=0` desliga. A CLI aceita o
   `agora` do pacote (caminho do dono e dos testes); o MCP nao.
