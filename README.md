@@ -192,11 +192,15 @@ Tres canais, o mesmo auditor:
   no log as auditorias da mesma pergunta normalizada numa janela de 24
   horas (`SENTINELA_JANELA_HORAS`). Todo resultado leva o
   `auditoria_id`, as reprovacoes anteriores da pergunta e as
-  reprovacoes da janela. Da quarta tentativa em diante, BLOQUEADO. Uma
+  reprovacoes da janela. Da quarta tentativa em diante, BLOQUEADO. O
+  relogio e do servidor: o `agora` do pacote e sobrescrito e fica
+  registrado so como `agora_declarado`; divergencia maior que 5
+  minutos sai como anomalia no resultado. Uma
   reformulacao de verdade escapa do bloqueio por pergunta, mas aparece
   no contador da janela: limite declarado.
 - **CLI:** `python3 sentinela.py pacote.json`. No repositorio, o teste
-  de link vem ligado; `SENTINELA_REDE=0` desliga.
+  de link vem ligado; `SENTINELA_REDE=0` desliga. A CLI aceita o
+  `agora` do pacote (caminho do dono e dos testes); o MCP nao.
 - **Adaptadores:** exemplos em `adaptadores/`, desligados por padrao.
   Nada e instalado automaticamente.
 
