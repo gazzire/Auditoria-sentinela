@@ -102,10 +102,13 @@ def autoteste() -> int:
     """Confere a instalacao: uma acao sem prova tem que ser bloqueada e
     uma pergunta tem que passar. Use depois de registrar o hook."""
     import tempfile
-    os.environ.setdefault("SENTINELA_LOG", str(Path(tempfile.mkdtemp()) / "autoteste.jsonl"))
-    barrou = decidir({"last_assistant_message": "Fundi o PR.", "session_id": "autoteste",
+    import uuid
+    # Sessao nova a cada execucao: o contador de tentativas e por pedido, e
+    # uma sessao fixa chegaria ao BLOQUEADO depois de 3 autotestes.
+    sessao = "autoteste-" + uuid.uuid4().hex
+    barrou = decidir({"last_assistant_message": "Fundi o PR.", "session_id": sessao,
                       "prompt_id": "1", "cwd": tempfile.mkdtemp()}).get("decision") == "block"
-    passou = decidir({"last_assistant_message": "Quer que eu continue?", "session_id": "autoteste",
+    passou = decidir({"last_assistant_message": "Quer que eu continue?", "session_id": sessao,
                       "prompt_id": "2", "cwd": tempfile.mkdtemp()}) == {}
     print("AUTOTESTE:", "OK" if barrou and passou else "FALHOU")
     return 0 if barrou and passou else 1

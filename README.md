@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->486/486<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->493/493<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento |
 
@@ -132,9 +132,9 @@ Variáveis de ambiente:
 
 ## Limites
 
-Escapes conhecidos: 1 (ANC-8). A lista guardada fica em `benchmark/escapes_conhecidos.json`: escape fora da lista reprova o benchmark, escape da lista que deixar de escapar tambem reprova, e entrada nova so entra em PR proprio sem tocar `sentinela.py`.
+Escapes conhecidos: 0. O ANC-8 foi fechado pela regra do rotulo antes do valor e sai da lista em PR proprio, como a guarda exige. A lista guardada fica em `benchmark/escapes_conhecidos.json`: escape fora da lista reprova o benchmark, id da lista que nao existe reprova, escape da lista que deixou de escapar gera aviso para a limpeza, e a lista so muda em PR proprio sem tocar `sentinela.py`.
 
-A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. Rotulo de uma palavra que divide o radical com o substantivo da afirmacao pode casar sem o sentido combinar; esse caso entra no benchmark como escape conhecido declarado.
+A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. A ultima palavra de conteudo antes do valor (com ou sem ":", pulando verbo de ligacao) precisa ser do rotulo da fonte. Limite: qualificador escrito antes do rotulo ("os ativos restantes sao 8" contra "restantes: 8") ainda passa, porque a regra nao separa adjetivo de substantivo.
 
 Qualificadores do valor por igualdade: as palavras logo depois do numero precisam ser as mesmas na afirmacao e na fonte, nos dois sentidos ("2 boletos vencidos" nao sustenta "2 boletos"; "8 arquivos" nao sustenta "8 arquivos ativos"), e as ultimas palavras antes do ":" na afirmacao precisam ser o rotulo da fonte. Gerundio ("processando") nunca casa com participio ("processados"). Limite: quando a fonte nao traz palavra nenhuma depois do numero ("restam: 69"), a afirmacao pode trazer uma unidade ("restam 69 arquivos"); por isso "restam 69 ativos" passa contra "restam: 69". Declarar a unidade na fonte fecha esse caso.
 

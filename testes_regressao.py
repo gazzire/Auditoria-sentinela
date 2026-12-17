@@ -1392,9 +1392,17 @@ def _caso_an():
     _env.pop("CI", None)  # o AN9 testa o mecanismo; no CI a variavel e ignorada de proposito
     _r = _sp.run([_os.sys.executable, str(_raiz / "benchmark" / "benchmark.py")],
                  capture_output=True, text=True, env=_env)
-    ok = _r.returncode != 0 and "NSF-1" in _r.stdout
+    ok = _r.returncode == 0 and "AVISO" in _r.stdout and "NSF-1" in _r.stdout
     resultados.append(ok)
-    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9 escape conhecido velho reprova o benchmark")
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9 escape conhecido que deixou de escapar avisa para limpar a lista")
+    with _tf.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as _fh:
+        _json.dump([{"id": "NAO-EXISTE-1", "motivo": "teste AN9b", "pr_origem": 0}], _fh)
+    _env_b = dict(_env, SENTINELA_ESCAPES_CONHECIDOS=_fh.name)
+    _r = _sp.run([_os.sys.executable, str(_raiz / "benchmark" / "benchmark.py")],
+                 capture_output=True, text=True, env=_env_b)
+    ok = _r.returncode != 0 and "NAO-EXISTE-1" in _r.stdout
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9b id inexistente na lista reprova o benchmark")
     # AN10: guarda da lista reprova diffs que escondem escape
     import importlib.util as _ilu
     _spec = _ilu.spec_from_file_location("guarda_lista", _raiz / "benchmark" / "guarda_lista.py")
@@ -2240,6 +2248,9 @@ for _ in range(3):
     _hook({"last_assistant_message": "Backup realizado.", "session_id": "h5", "cwd": _cwd_hook})
 _rc, _out = _hook({"last_assistant_message": "Backup realizado.", "session_id": "h5", "cwd": _cwd_hook})
 _registra("HK5 hook encerra o turno no BLOQUEADO, sem girar sem fim", _out.get("continue") is False)
+_auto = [_sp_g.run([sys.executable, str(RAIZ / "adaptadores" / "claude_code_stop_hook.py"), "--autoteste"],
+                   capture_output=True, text=True, env=_env_gate).returncode for _ in range(4)]
+_registra("HK10 autoteste repetido continua OK (nao acumula tentativas)", _auto == [0, 0, 0, 0])
 
 sys.path.insert(0, str(RAIZ / "fase2"))
 import hashlib as _hl_g
@@ -2351,6 +2362,16 @@ caso("MV6 vagas ocupadas nao sustentam vagas faltantes", _mv("Faltam 4 vagas", "
      "restantes: 4 vagas ocupadas"), "RETRY")
 caso("MV7 rotulo da afirmacao com palavra a mais", _mv("Restantes ativos: 8", "8", "restantes",
      "restantes: 8"), "RETRY")
+caso("MV10 qualificador no rotulo sem dois-pontos", _mv("Restantes ativos 8", "8", "restantes",
+     "restantes: 8"), "RETRY")
+caso("MV10b qualificador antes do verbo de ligacao", _mv("Os restantes ativos sao 8", "8", "restantes",
+     "restantes: 8"), "RETRY")
+caso("MV10c rotulo antes do verbo de ligacao passa", _mv("Os arquivos restantes sao 69", "69", "restantes",
+     "restantes: 69"), "OK")
+caso("MV10d verbo que introduz o valor passa", _mv("Temos 69 restantes", "69", "restantes",
+     "restantes: 69"), "OK")
+caso("MV10e moeda antes do valor nao vira palavra", _mv("O saldo e R$ 1.250,00", "R$ 1.250,00", "saldo",
+     "saldo: R$ 1.250,00"), "OK")
 caso("MV7b palavra do rotulo depois do valor passa", _mv("Temos 3 pedidos pendentes", "3",
      "pedidos pendentes", "pedidos pendentes: 3"), "OK")
 

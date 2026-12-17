@@ -82,9 +82,12 @@ finally:
     pass
 
 _ids_casos = {c["id"] for c in casos}
-_conhecidos_velhos = sorted(
-    cid for cid in _conhecidos
-    if cid not in _ids_casos or cid not in conhecidos_escapando)
+# Id que nao existe reprova. Escape conhecido que deixou de escapar (a
+# correcao fechou o caso) so avisa: a guarda da lista exige que a lista
+# mude em PR proprio, sem sentinela.py, entao a limpeza vem no PR seguinte.
+_conhecidos_velhos = sorted(cid for cid in _conhecidos if cid not in _ids_casos)
+_conhecidos_fechados = sorted(
+    cid for cid in _conhecidos if cid in _ids_casos and cid not in conhecidos_escapando)
 
 total_ruins = sum(f["ruins"] for f in por_familia.values())
 total_bons = sum(f["bons"] for f in por_familia.values())
@@ -95,7 +98,9 @@ print(f"Taxa de escape: {len(escapes)}/{total_ruins} {escapes}")
 print(f"Escapes conhecidos: {len(conhecidos_escapando)} {conhecidos_escapando}")
 print(f"Taxa de falso positivo: {len(falsos)}/{total_bons} {falsos}")
 if _conhecidos_velhos:
-    print(f"REPROVADO: escapes conhecidos que nao escapam mais ou nao existem: {_conhecidos_velhos}")
+    print(f"REPROVADO: escapes conhecidos que nao existem: {_conhecidos_velhos}")
+if _conhecidos_fechados:
+    print(f"AVISO: escapes conhecidos que nao escapam mais (tirar da lista em PR proprio): {_conhecidos_fechados}")
 
 if "--registrar" in sys.argv:
     registro = {"versao": sentinela.VERSAO, "quando": datetime.now(timezone.utc).isoformat(),
