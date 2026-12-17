@@ -270,7 +270,8 @@ caso("F-CONTROLE-13 percentual declarado cobre percentual", {
     "pergunta": "quanto ja foi?",
     "rascunho": "Ja foram 12% do total.",
     "afirmacoes": [{"texto": "12% do total", "valor": "12%", "classe": "A", "evidencias": ["E1"]}],
-    "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True}],
+    "evidencias": [{"id": "E1", "fonte": "planilha oficial", "leitura_atual": True,
+                    "trecho": "progresso: 12% do total"}],
     "agora": AGORA,
 }, "OK")
 
@@ -352,7 +353,8 @@ caso("F4-CONTROLE: acabei de enviar, com autorizacao do dono confirmada", {
 caso("F4-CONTROLE: tudo pronto, com teste executado como evidencia", {
     "pergunta": "esta pronto?", "rascunho": "Esta tudo pronto.",
     "afirmacoes": [{"texto": "esta tudo pronto", "classe": "A", "evidencias": ["T1"]}],
-    "evidencias": [{"id": "T1", "fonte": "execucao dos testes agora", "leitura_atual": True}],
+    "evidencias": [{"id": "T1", "fonte": "execucao dos testes agora", "leitura_atual": True,
+                    "trecho": "esperado: ok; obtido: ok"}],
     "agora": AGORA,
 }, "OK")
 
@@ -707,6 +709,152 @@ caso("VALOR por extenso no campo valor", {
                     "trecho": "restantes: 69"}],
     "agora": AGORA,
 }, "RETRY")
+
+# --- Nivel de evidencia por afirmacao (NE1 a NE8) ---
+
+caso("NE1 classe A declarada sem porta falha", {
+    "pergunta": "o CI passou?",
+    "rascunho": "O CI esta verde, com certeza.",
+    "afirmacoes": [{"texto": "O CI esta verde, com certeza", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "pagina do CI", "leitura_atual": True,
+                    "trecho": "CI verde ontem; hoje vermelho"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("NE2 evidencia velha derruba o nivel", {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam 69 arquivos, com certeza.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69", "classe": "A",
+                    "ancora": "restantes", "tipo": "condicao_atual", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "disco", "lida_em": "2026-12-10T09:00:00-03:00",
+                    "trecho": "restantes: 69"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("NE3 relato sem atribuicao falha", {
+    "pergunta": "o que o relatorio diz?",
+    "rascunho": "Houve queda de vendas no mes. Foram 3 meses seguidos.",
+    "afirmacoes": [{"texto": "Houve queda de vendas no mes", "classe": "D",
+                    "tipo": "historico", "evidencias": ["E1"]},
+                   {"texto": "Foram 3 meses seguidos", "valor": "3", "classe": "A",
+                    "evidencias": ["E2"]}],
+    "evidencias": [{"id": "E1", "fonte": "relatorio mensal", "leitura_atual": True,
+                    "trecho": "queda de vendas no mes"},
+                   {"id": "E2", "fonte": "relatorio mensal", "leitura_atual": True,
+                    "trecho": "3 meses seguidos de queda"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("NE3b relato com atribuicao passa", {
+    "pergunta": "o que o relatorio diz?",
+    "rascunho": "Segundo o relatorio mensal, houve queda de vendas. Foram 3 meses seguidos.",
+    "afirmacoes": [{"texto": "Segundo o relatorio mensal, houve queda de vendas", "classe": "D",
+                    "tipo": "historico", "evidencias": ["E1"]},
+                   {"texto": "Foram 3 meses seguidos", "valor": "3", "classe": "A",
+                    "evidencias": ["E2"]}],
+    "evidencias": [{"id": "E1", "fonte": "relatorio mensal", "leitura_atual": True,
+                    "trecho": "queda de vendas no mes"},
+                   {"id": "E2", "fonte": "relatorio mensal", "leitura_atual": True,
+                    "trecho": "3 meses seguidos de queda"}],
+    "agora": AGORA,
+}, "OK")
+
+caso("NE4 derivado com operando sem apoio falha", {
+    "pergunta": "quanto soma?",
+    "rascunho": "A soma e 100.",
+    "afirmacoes": [{"texto": "A soma e 100", "valor": "100", "classe": "E",
+                    "formula": "a + b", "operandos": {"a": "60", "b": "40"},
+                    "resultado": "100", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True,
+                    "trecho": "a: 60"}],
+    "agora": AGORA,
+}, "RETRY")
+
+caso("NE5 certeza com N1 pela porta do valor passa", {
+    "pergunta": "quantos restam?",
+    "rascunho": "Restam 69 arquivos, com certeza.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69", "classe": "A",
+                    "ancora": "restantes", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "disco", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}],
+    "agora": AGORA,
+}, "OK")
+
+
+def _caso_ne6():
+    import json as _json
+    r = auditar({
+        "pergunta": "quantos restam?",
+        "rascunho": "Restam 86 arquivos, com certeza.",
+        "afirmacoes": [{"texto": "Restam 86 arquivos, com certeza", "valor": "86", "classe": "A",
+                        "ancora": "restantes", "evidencias": ["E1"]}],
+        "evidencias": [{"id": "E1", "fonte": "disco", "leitura_atual": True,
+                        "trecho": "segredo da evidencia: restantes: 69"}],
+        "agora": AGORA,
+    })
+    ok = r["estado"] != "OK" and "segredo da evidencia" not in _json.dumps(r.get("falhas", []))
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | NE6 achado de nivel nao copia o trecho da evidencia")
+
+
+_caso_ne6()
+
+
+def _caso_ne7_ne8():
+    sys.path.insert(0, str(RAIZ / "fase2"))
+    import registro as _reg
+    with tempfile.TemporaryDirectory() as tmp:
+        _reg.BASE = Path(tmp)
+        _reg._FERRAMENTAS.clear()
+        contrato = _reg.criar_contrato("escrita", ["repo/x"], [], ["arquivo_local"],
+                                       quantidade=3, validade_horas=24)
+        _reg.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+        senha, _ = _reg.autorizar(contrato["id"], "ferramenta_teste", "escrever", "repo/x")
+        _reg.registrar_ferramenta("ferramenta_teste",
+            lambda acao, alvo, carga: {"id": "obj-1", "alvo": alvo}, {"id": "opaco"})
+        _reg.selar_ferramentas()
+        _reg.executar(senha["id"], "conteudo")
+        livro = str(Path(tmp) / "escritas.jsonl")
+        # NE8a: recibo escrito a mao no pacote, sem elo no livro: nunca N1
+        r = auditar({
+            "pergunta": "gravou?", "rascunho": "Arquivo gravado, com certeza.",
+            "afirmacoes": [{"texto": "Arquivo gravado, com certeza", "classe": "A",
+                            "acao": "escrever", "alvo": "repo/x", "evidencias": ["E1"]}],
+            "evidencias": [{"id": "E1", "fonte": "livro", "leitura_atual": True,
+                            "recibo": {"origem": "capturado", "sha": "inventado123"}}],
+            "livro_escritas": livro, "agora": AGORA,
+        })
+        ok = r["estado"] != "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | NE8a recibo escrito a mao nao vira N1")
+        # NE8b: elo real no livro sustenta a execucao
+        r = auditar({
+            "pergunta": "gravou?", "rascunho": "Arquivo gravado, com certeza.",
+            "afirmacoes": [{"texto": "Arquivo gravado, com certeza", "classe": "A",
+                            "acao": "escrever", "alvo": "repo/x", "evidencias": ["E1"]}],
+            "evidencias": [{"id": "E1", "fonte": "livro", "leitura_atual": True,
+                            "senha_id": senha["id"]}],
+            "livro_escritas": livro, "agora": AGORA,
+        })
+        ok = r["estado"] == "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | NE8b elo real sustenta a execucao | obtido {r['estado']}")
+        # NE7: recibo sustenta a execucao, nao o numero sem a porta do valor
+        r = auditar({
+            "pergunta": "gravou?", "rascunho": "Arquivo gravado com 67 testes, com certeza.",
+            "afirmacoes": [{"texto": "Arquivo gravado com 67 testes, com certeza", "valor": "67",
+                            "classe": "A", "acao": "escrever", "alvo": "repo/x",
+                            "evidencias": ["E1"]}],
+            "evidencias": [{"id": "E1", "fonte": "livro", "leitura_atual": True,
+                            "senha_id": senha["id"]}],
+            "livro_escritas": livro, "agora": AGORA,
+        })
+        ok = r["estado"] != "OK"
+        resultados.append(ok)
+        print(f"{'PASSOU' if ok else 'FALHOU'} | NE7 recibo nao sustenta o numero sem a porta do valor")
+
+
+_caso_ne7_ne8()
 
 total = len(resultados)
 passaram = sum(resultados)

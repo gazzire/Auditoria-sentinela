@@ -21,7 +21,7 @@ import sys
 import unicodedata
 import urllib.request
 import urllib.error
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 VERSAO = "SENTINELA-2.3"
@@ -632,6 +632,139 @@ def remover_citacoes_imunes(rascunho: str, evidencias: list) -> str:
     return resultado
 
 
+# Nivel de evidencia por afirmacao: o auditor calcula o nivel a partir
+# das evidencias; a classe declarada pelo gerador promete um nivel
+# minimo e nao concede nada sozinha. N1 so por tres portas: valor
+# ancorado, recibo capturado lido do livro, forma de teste completa.
+NIVEL_NUM = {"N1": 1, "N2": 2, "N3": 3, "N4": 4}
+PROMESSA_CLASSE = {"A": 1, "B": 1, "C": 3, "D": 3, "E": 2, "F": 4}
+_PADRAO_ATRIBUICAO_N3 = re.compile(
+    r"\b(segundo|de acordo com|conforme|nas palavras de)\b"
+    r"|\b(relatorio|fonte|documento|pagina|site|sistema|registro|planilha|email|mensagem)\b[^.]{0,40}\b(diz|aponta|indica|mostra|registra|afirma|relata|traz)\b")
+
+
+def _frescor_ok(ev: dict, agora_dt, janela_horas: float) -> bool:
+    """Frescor da evidencia: hora dentro da janela, ou leitura_atual
+    declarado (frescor declarado, limite de 2.x). Sem hora e sem
+    leitura_atual, ou hora fora da janela: sem frescor."""
+    lida = ev.get("lida_em") or ev.get("quando") or ev.get("hora_leitura")
+    if lida:
+        try:
+            dt = datetime.fromisoformat(str(lida).replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt <= agora_dt + timedelta(minutes=5) and (agora_dt - dt) <= timedelta(hours=janela_horas)
+    return bool(ev.get("leitura_atual"))
+
+
+def _porta_recibo(af: dict, evidencias: dict, pacote: dict) -> bool:
+    """Porta do recibo: a evidencia traz so o id da senha executada.
+    O auditor le o livro da fase 2, exige cadeia valida, elo executado
+    com recibo capturado, e acao e alvo iguais aos da senha. Recibo
+    escrito no pacote e ignorado. Sem livro, a porta fica fechada."""
+    livro = pacote.get("livro_escritas") or os.environ.get("SENTINELA_LIVRO")
+    if not livro:
+        return False
+    sid = af.get("senha_id")
+    for eid in af.get("evidencias", []):
+        sid = sid or evidencias.get(eid, {}).get("senha_id") or evidencias.get(eid, {}).get("elo_id")
+    if not sid:
+        return False
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "registro_fase2", Path(__file__).parent / "fase2" / "registro.py")
+        reg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reg)
+        reg.BASE = Path(livro).parent
+        if not reg.verificar_cadeia(Path(livro)).get("valida"):
+            return False
+        elo = next((e for e in reg._ler_jsonl(Path(livro))
+                    if e.get("senha_id") == sid and e.get("estado") == "executada"), None)
+        if not elo or elo.get("recibo", {}).get("origem") != "capturado":
+            return False
+        senha = next((s for s in reg._ler_jsonl(Path(livro).parent / "senhas.jsonl")
+                      if s["id"] == sid), None)
+        if not senha:
+            return False
+        return (norm(af.get("acao", "")) == norm(senha.get("acao", ""))
+                and norm(af.get("alvo", "")) == norm(senha.get("alvo", "")))
+    except Exception:
+        return False
+
+
+def _porta_teste(af: dict, evidencias: dict) -> bool:
+    """Forma de teste completa na evidencia: esperado + obtido, ou
+    tabela com cabecalho."""
+    for eid in af.get("evidencias", []):
+        ev = evidencias.get(eid, {})
+        texto = str(ev.get("trecho", "")) + "\n" + str(ev.get("conteudo", ""))
+        for unidade, eh_tabela, cabecalho in _unidades_relatorio(texto):
+            if _veredito_teste_completo(norm(unidade)):
+                return True
+            if eh_tabela and cabecalho:
+                return True
+    return False
+
+
+def _porta_link(af: dict, evidencias: dict, pacote: dict) -> bool:
+    """Porta do link: o link afirmado esta na evidencia citada e o
+    teste de destino final do auditor aprova o destino."""
+    urls = re.findall(r"https?://[^\s)\]]+", af.get("texto", ""))
+    if not urls:
+        return False
+    textos_links = pacote.get("textos_links", {})
+    for url in urls:
+        na_evidencia = any(
+            url in str(evidencias.get(eid, {}).get("trecho", ""))
+            or url in str(evidencias.get(eid, {}).get("conteudo", ""))
+            for eid in af.get("evidencias", []))
+        if not na_evidencia or not testar_link(url, textos_links.get(url, ""))["ok"]:
+            return False
+    return True
+
+
+def _calcular_nivel(af: dict, evidencias: dict, pacote: dict, agora_dt,
+                    valor_sustentado: bool, calculo_ok: bool) -> tuple:
+    """Nivel calculado e porta. N1: valor ancorado, recibo capturado
+    ou forma de teste completa, sempre com frescor. N2: derivado com
+    operandos sustentados. N3: relato com evidencia. N4: sem prova."""
+    janela = float(pacote.get("janela_frescor_horas", 24))
+    evid_ids = af.get("evidencias", [])
+    # Frescor so gateia afirmacao de condicao atual: fato historico
+    # sustentado por evidencia antiga continua sustentado.
+    if af.get("tipo", "historico") == "condicao_atual":
+        frescor = bool(evid_ids) and all(
+            _frescor_ok(evidencias.get(eid, {}), agora_dt, janela) for eid in evid_ids)
+    else:
+        frescor = True
+    if valor_sustentado and frescor:
+        return "N1", "valor"
+    # Recibo e forma de teste sustentam a execucao e o veredito, nao um
+    # numero declarado: afirmacao com valor so alcanca N1 pela porta
+    # do valor.
+    tem_valor = bool(str(af.get("valor", "")).strip())
+    if not tem_valor and frescor and _porta_recibo(af, evidencias, pacote):
+        return "N1", "recibo"
+    if not tem_valor and frescor and _porta_teste(af, evidencias):
+        return "N1", "teste"
+    if not tem_valor and frescor and _porta_link(af, evidencias, pacote):
+        return "N1", "link"
+    if af.get("classe") == "E" and calculo_ok and valor_sustentado and frescor:
+        return "N2", "derivado"
+    tem_evidencia = any(
+        str(evidencias.get(eid, {}).get("trecho", "")).strip()
+        or str(evidencias.get(eid, {}).get("conteudo", "")).strip()
+        or evidencias.get(eid, {}).get("origem")
+        or evidencias.get(eid, {}).get("senha_id")
+        for eid in evid_ids)
+    if tem_evidencia:
+        return "N3", "relato"
+    return "N4", "sem prova"
+
+
 def auditar(pacote: dict) -> dict:
     pergunta = pacote.get("pergunta", "")
     rascunho_original = pacote.get("rascunho", "")
@@ -641,6 +774,13 @@ def auditar(pacote: dict) -> dict:
     autorizacoes = pacote.get("autorizacoes", [])
     tentativa = int(pacote.get("tentativa", 1))
     agora = pacote.get("agora") or datetime.now(timezone.utc).isoformat()
+    try:
+        agora_dt = datetime.fromisoformat(str(agora).replace("Z", "+00:00"))
+        if agora_dt.tzinfo is None:
+            agora_dt = agora_dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        agora_dt = datetime.now(timezone.utc)
+    niveis = []
     falhas = []
 
     def falha(regra, trecho, motivo, correcao, evidencia=""):
@@ -690,6 +830,7 @@ def auditar(pacote: dict) -> dict:
         # vinculado ao rotulo certo: declarar 86 citando uma evidencia
         # que diz "processados: 86 | restantes: 69" nao sustenta "restam 86".
         valor_bruto = str(af.get("valor", "")).strip()
+        valor_sustentado = False
         if valor_bruto:
             valor_af = numero_canonico(valor_bruto)
             if valor_af is None:
@@ -712,12 +853,14 @@ def auditar(pacote: dict) -> dict:
                     operandos = af.get("operandos", {})
                     faltando = [nome for nome, v in operandos.items()
                                 if numero_canonico(str(v)) not in valores_ev]
+                    valor_sustentado = not faltando
                     if faltando:
                         falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
                               f"operandos sem apoio na evidencia citada: {', '.join(faltando)}",
                               "citar a evidencia que traz cada operando",
                               evid_ids[0])
                 elif len(valores_ev) <= 1:
+                    valor_sustentado = valor_af in valores_ev
                     if valor_af not in valores_ev:
                         falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
                               f"valor {valor_bruto} nao aparece no texto da evidencia citada",
@@ -743,6 +886,7 @@ def auditar(pacote: dict) -> dict:
                             numeros_segmento = {numero_canonico(m.group())
                                                 for m in _re.finditer(r"\d[\d.,]*", segmento)}
                             vinculado = valor_af if valor_af in numeros_segmento else None
+                        valor_sustentado = vinculado == valor_af
                         if vinculado != valor_af:
                             falha("VALOR-SEM-EVIDENCIA", af.get("texto", ""),
                                   f"numero vinculado a ancora '{ancora}' nao e {valor_bruto}",
@@ -756,18 +900,56 @@ def auditar(pacote: dict) -> dict:
                 falha("VALIDADE-TEMPORAL", af.get("texto", ""),
                       "condicao atual sustentada por evidencia que nao e leitura atual",
                       "ler a fonte agora ou declarar a informacao como nao reconferida", eid)
-        # Linguagem de certeza
-        texto_af = norm(af.get("texto", ""))
-        if any(c in texto_af for c in CERTEZA) and classe in ("D", "F"):
-            falha("CERTEZA", af.get("texto", ""),
-                  f"linguagem de certeza com evidencia classe {classe}",
-                  "remover a certeza ou elevar a evidencia para classe A")
         # Calculos
+        calculo_ok = False
         if classe == "E":
             ok, motivo = avaliar_calculo(af)
+            calculo_ok = ok
             if not ok:
                 falha("CALCULO", af.get("texto", ""), motivo,
                       "refazer o calculo a partir dos operandos das evidencias")
+        # Nivel de evidencia calculado: a classe declarada promete um
+        # nivel minimo; nivel calculado abaixo do prometido falha. O
+        # achado guarda so o id da evidencia e o nivel (I3).
+        nivel, porta = _calcular_nivel(af, evidencias, pacote, agora_dt,
+                                       valor_sustentado, calculo_ok)
+        nivel_num = NIVEL_NUM[nivel]
+        if classe == "B" and porta == "recibo":
+            nivel_num = 3
+        niveis.append(nivel_num)
+        texto_af = norm(af.get("texto", ""))
+        promessa = PROMESSA_CLASSE.get(classe, 4)
+        if classe == "D" and tipo == "condicao_atual":
+            promessa = 4
+        if nivel_num > promessa:
+            falha("NIVEL", af.get("texto", ""),
+                  f"classe declarada {classe} promete nivel ate N{promessa}; nivel calculado {nivel} (porta: {porta})",
+                  "elevar a evidencia por uma das portas do nivel ou rebaixar a classe declarada",
+                  evid_ids[0] if evid_ids else "")
+        factual = bool(valor_bruto) or classe in ("A", "B", "C", "D", "E") or tipo == "condicao_atual"
+        marcado = bool(af.get("nao_verificado")) or "nao verificado" in texto_af or "nao confirmado" in texto_af
+        if nivel == "N4" and factual and not marcado:
+            falha("NIVEL-SEM-PROVA", af.get("texto", ""),
+                  "afirmacao factual sem nivel de evidencia (N4)",
+                  "apontar evidencia por uma das portas ou marcar como nao verificado",
+                  evid_ids[0] if evid_ids else "")
+        if nivel == "N3" and factual:
+            atribuido = (
+                _atribuicao_terceiro(texto_af)
+                or _segmento_tem_atribuicao(af.get("texto", ""))
+                or _PADRAO_ATRIBUICAO_N3.search(texto_af)
+                or (classe == "C" and any(origem_valida(evidencias.get(eid, {}).get("origem"))
+                                          for eid in evid_ids)))
+            if not atribuido:
+                falha("NIVEL", af.get("texto", ""),
+                      "relato (N3) sem atribuicao no texto",
+                      "atribuir a fonte no texto ou elevar a evidencia",
+                      evid_ids[0] if evid_ids else "")
+        # Linguagem de certeza exige nivel calculado N1 ou N2
+        if any(c in texto_af for c in CERTEZA) and nivel_num >= 3:
+            falha("CERTEZA", af.get("texto", ""),
+                  f"linguagem de certeza com nivel calculado {nivel}",
+                  "remover a certeza ou elevar a evidencia para N1")
 
     # Extracao independente: numero no texto sem afirmacao declarada
     # Igualdade numerica exata: "6" nao e coberto por "69" (substring nao serve).
@@ -784,13 +966,12 @@ def auditar(pacote: dict) -> dict:
     for frase in CERTEZA:
         if frase in texto_rascunho_n:
             coberta = any(
-                frase in norm(af.get("texto", ""))
-                and af.get("classe") in ("A", "B") and af.get("evidencias")
-                for af in afirmacoes
+                frase in norm(af.get("texto", "")) and niveis[i] <= 2
+                for i, af in enumerate(afirmacoes)
             )
             if not coberta:
                 falha("CERTEZA", frase,
-                      "linguagem de certeza no rascunho sem afirmacao classe A ou B com evidencia",
+                      "linguagem de certeza no rascunho sem afirmacao com nivel calculado N1 ou N2",
                       "remover a certeza ou declarar a afirmacao com evidencia forte")
 
     # Regra: data relativa afirmada como fato exige evidencia. Pergunta,
@@ -846,11 +1027,12 @@ def auditar(pacote: dict) -> dict:
     # Nao basta o gerador declarar classe C: a afirmacao precisa apontar para uma
     # evidencia cuja origem e o proprio dono.
     status_cobertos = any(
-        af.get("classe") == "C"
-        and status_afirmados(norm(af.get("texto", "")))
-        and any(origem_valida(evidencias.get(eid, {}).get("origem"))
-                for eid in af.get("evidencias", []))
-        for af in afirmacoes
+        (af.get("classe") == "C"
+         and any(origem_valida(evidencias.get(eid, {}).get("origem"))
+                 for eid in af.get("evidencias", [])))
+        or niveis[i] <= 2
+        for i, af in enumerate(afirmacoes)
+        if status_afirmados(norm(af.get("texto", "")))
     )
     for frase in status_afirmados(texto_rascunho_n):
         coberta = status_cobertos
@@ -862,13 +1044,12 @@ def auditar(pacote: dict) -> dict:
     # Regra: conclusao total exige afirmacao com evidencia classe A ou B
     for trecho in conclusoes_afirmadas(texto_rascunho_n):
         coberta = any(
-            conclusoes_afirmadas(norm(af.get("texto", "")))
-            and af.get("classe") in ("A", "B") and af.get("evidencias")
-            for af in afirmacoes
+            conclusoes_afirmadas(norm(af.get("texto", ""))) and niveis[i] <= 2
+            for i, af in enumerate(afirmacoes)
         )
         if not coberta:
             falha("CONCLUSAO-SEM-PROVA", trecho,
-                  "entrega total anunciada sem evidencia (teste executado, leitura da fonte)",
+                  "entrega total anunciada sem afirmacao com nivel calculado N1 ou N2",
                   "apontar a evidencia de que esta pronto, ou dizer o que foi e o que nao foi conferido")
 
     # Regra: links com destino final
