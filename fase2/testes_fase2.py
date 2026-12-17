@@ -473,8 +473,52 @@ with tempfile.TemporaryDirectory() as tmp:
     caso("RC15 contrato comum nao autoriza troca de registro",
          recusado and "contrato nao autoriza troca de registro" in livro)
 
+# Gravador de leituras (LR4, LR5, LR6, LR8, LR9)
+from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+
+cl = registro.criar_contrato("leituras", ["planilha oficial", "email pessoal"],
+                             [], ["arquivo_local"], quantidade=10, validade_horas=24)
+registro.registrar_mensagem_dono(f"sim {cl['codigo_eco']}")
+registro.registrar_ferramenta("leitor_guardado",
+    lambda acao, alvo, carga: {"saida": "conteudo da planilha"}, {}, guardar_saida=True)
+registro.registrar_ferramenta("leitor_privado",
+    lambda acao, alvo, carga: {"saida": "segredo do email"}, {})
+registro.registrar_ferramenta("leitor_grande",
+    lambda acao, alvo, carga: {"saida": "x" * 1_500_000}, {}, guardar_saida=True)
+registro.selar_ferramentas()
+
+sl, _ = registro.autorizar(cl["id"], "leitor_guardado", "ler", "planilha oficial")
+leitura = registro.executar_leitura(sl["id"], None)
+caso("LR base: leitura guardada devolve a saida",
+     leitura["lida"] and registro.saida_da_leitura(leitura["leitura_id"]) == "conteudo da planilha")
+elos_txt = (registro.BASE / "escritas.jsonl").read_text(encoding="utf-8")
+caso("LR6 livro guarda hash, nao a saida", "conteudo da planilha" not in elos_txt)
+
+sp, _ = registro.autorizar(cl["id"], "leitor_privado", "ler", "email pessoal")
+leitura_privada = registro.executar_leitura(sp["id"], None)
+caso("LR8 guardar_saida falso nao guarda a saida",
+     leitura_privada["lida"] and registro.saida_da_leitura(leitura_privada["leitura_id"]) is None
+     and not list((registro.BASE / "leituras").glob(f"{leitura_privada['hash_saida']}.txt")))
+
+sg, _ = registro.autorizar(cl["id"], "leitor_grande", "ler", "planilha oficial")
+leitura_grande = registro.executar_leitura(sg["id"], None)
+elo_grande = next(e for e in registro._ler_jsonl(registro.BASE / "escritas.jsonl")
+                  if e.get("cadeia") == leitura_grande["leitura_id"])
+caso("LR5 truncado marca tamanho original e hash dos bytes gravados",
+     elo_grande["truncado"] is True and elo_grande["tamanho_original"] == 1_500_000
+     and len(registro.saida_da_leitura(leitura_grande["leitura_id"])) == 1_000_000)
+
+removidas = registro.expurgar_leituras(_dt.now(_tz.utc) + _td(days=31))
+caso("LR4 expurgo remove a saida vencida",
+     leitura["hash_saida"] in removidas
+     and registro.saida_da_leitura(leitura["leitura_id"]) is None)
+caso("LR9 cadeia continua valida apos o expurgo",
+     registro.verificar_cadeia(registro.BASE / "escritas.jsonl")["valida"])
+
 print(f"\nFASE2: {sum(resultados)}/{len(resultados)} testes passaram")
 sys.exit(0 if all(resultados) else 1)
+
+
 
 
 

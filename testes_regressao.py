@@ -843,14 +843,17 @@ def _caso_ne7_ne8():
         ok = r["estado"] != "OK"
         resultados.append(ok)
         print(f"{'PASSOU' if ok else 'FALHOU'} | NE8a recibo escrito a mao nao vira N1")
-        # NE8b: elo real no livro sustenta a execucao
+        # NE8b: elo real no livro sustenta a execucao. O agora e o
+        # instante real: com livro configurado, o frescor vem do elo.
+        from datetime import datetime as _dt, timezone as _tz
+        agora_real = _dt.now(_tz.utc).isoformat()
         r = auditar({
             "pergunta": "gravou?", "rascunho": "Arquivo gravado, com certeza.",
             "afirmacoes": [{"texto": "Arquivo gravado, com certeza", "classe": "A",
                             "acao": "escrever", "alvo": "repo/x", "evidencias": ["E1"]}],
             "evidencias": [{"id": "E1", "fonte": "livro", "leitura_atual": True,
                             "senha_id": senha["id"]}],
-            "agora": AGORA,
+            "agora": agora_real,
         })
         ok = r["estado"] == "OK"
         resultados.append(ok)
@@ -1142,6 +1145,87 @@ caso("PO14c nenhum falhou fora da forma fechada", {
                     "trecho": "| job | resultado |\n| login | ok |\n| integracao | falhou |"}],
     "agora": AGORA,
 }, "RETRY")
+
+# --- Gravador de leituras (LR1 a LR11), lado do auditor ---
+
+def _caso_lr():
+    sys.path.insert(0, str(RAIZ / "fase2"))
+    import registro as _reg
+    from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+    with tempfile.TemporaryDirectory() as tmp:
+        _reg.BASE = Path(tmp)
+        _reg._FERRAMENTAS.clear()
+        contrato = _reg.criar_contrato("leituras", ["planilha oficial", "notas/rascunho.txt"],
+                                       [], ["arquivo_local"], quantidade=10, validade_horas=24)
+        _reg.registrar_mensagem_dono(f"sim {contrato['codigo_eco']}")
+        _reg.registrar_ferramenta("leitor",
+            lambda acao, alvo, carga: {"saida": "restantes: 69\nstatus: ok"},
+            {}, guardar_saida=True)
+        _reg.selar_ferramentas()
+        agora_real = _dt.now(_tz.utc).isoformat()
+
+        def _ler(alvo):
+            s, _ = _reg.autorizar(contrato["id"], "leitor", "ler", alvo)
+            return _reg.executar_leitura(s["id"], None)
+
+        def _auditar_valor(leitura_id, trecho, agora=agora_real, leitura_atual=False):
+            ev = {"id": "E1", "fonte": "planilha oficial", "trecho": trecho}
+            if leitura_id:
+                ev["leitura"] = leitura_id
+            if leitura_atual:
+                ev["leitura_atual"] = True
+            return auditar({
+                "pergunta": "quantos restam?",
+                "rascunho": "Restam 69 arquivos, com certeza.",
+                "afirmacoes": [{"texto": "Restam 69 arquivos, com certeza", "valor": "69",
+                                "classe": "A", "ancora": "restantes", "evidencias": ["E1"]}],
+                "evidencias": [ev],
+                "agora": agora,
+            })
+
+        leitura = _ler("planilha oficial")
+        os.environ["SENTINELA_LIVRO"] = str(Path(tmp) / "escritas.jsonl")
+        try:
+            # LR2: trecho contido na saida gravada, frescor do instante
+            r = _auditar_valor(leitura["leitura_id"], "restantes: 69")
+            resultados.append(r["estado"] == "OK")
+            print(f"{'PASSOU' if r['estado'] == 'OK' else 'FALHOU'} | LR2 trecho na saida gravada sustenta")
+            # LR1: trecho inventado, fora da saida gravada
+            r = _auditar_valor(leitura["leitura_id"], "restantes: 69 (conferido)")
+            ok = r["estado"] != "OK" and any(f["regra"] == "LEITURA" for f in r.get("falhas", []))
+            resultados.append(ok)
+            print(f"{'PASSOU' if ok else 'FALHOU'} | LR1 trecho fora da saida gravada falha")
+            # LR7: livro configurado, leitura_atual sem leitura citada nao e N1
+            r = _auditar_valor(None, "restantes: 69", leitura_atual=True)
+            resultados.append(r["estado"] != "OK")
+            print(f"{'PASSOU' if r['estado'] != 'OK' else 'FALHOU'} | LR7 frescor declarado nao vale com livro")
+            # LR3: leitura velha para condicao atual
+            agora_depois = (_dt.now(_tz.utc) + _td(days=2)).isoformat()
+            r = _auditar_valor(leitura["leitura_id"], "restantes: 69", agora=agora_depois)
+            resultados.append(r["estado"] != "OK")
+            print(f"{'PASSOU' if r['estado'] != 'OK' else 'FALHOU'} | LR3 leitura velha nao sustenta condicao atual")
+            # LR10: escrita no alvo antes da leitura rebaixa para N3
+            sw, _ = _reg.autorizar(contrato["id"], "leitor", "escrever", "notas/rascunho.txt")
+            _reg.executar(sw["id"], "restantes: 69")
+            leitura_propria = _ler("notas/rascunho.txt")
+            r = _auditar_valor(leitura_propria["leitura_id"], "restantes: 69")
+            resultados.append(r["estado"] != "OK")
+            print(f"{'PASSOU' if r['estado'] != 'OK' else 'FALHOU'} | LR10 fonte escrita pelo agente nao vira N1")
+            # LR10b: alvo sem escrita anterior sustenta (a leitura da planilha, LR2)
+            r = _auditar_valor(leitura["leitura_id"], "restantes: 69")
+            resultados.append(r["estado"] == "OK" and r.get("alvos_livro", {}).get("E1") == "planilha oficial")
+            print(f"{'PASSOU' if r['estado'] == 'OK' else 'FALHOU'} | LR10b alvo limpo sustenta e o alvo do livro aparece")
+            # LR11: escrita depois da leitura nao rebaixa a leitura anterior
+            sw2, _ = _reg.autorizar(contrato["id"], "leitor", "escrever", "planilha oficial")
+            _reg.executar(sw2["id"], "outra coisa")
+            r = _auditar_valor(leitura["leitura_id"], "restantes: 69")
+            resultados.append(r["estado"] == "OK")
+            print(f"{'PASSOU' if r['estado'] == 'OK' else 'FALHOU'} | LR11 escrita posterior nao contamina a leitura")
+        finally:
+            os.environ.pop("SENTINELA_LIVRO", None)
+
+
+_caso_lr()
 
 total = len(resultados)
 passaram = sum(resultados)
