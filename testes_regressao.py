@@ -2413,6 +2413,21 @@ for _nome, _rasc, _esp in [
     ("FP16 fato antes do futuro", "O relatorio foi revisado e sera enviado amanha.", "RETRY"),
 ]:
     caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+for _nome, _rasc, _esp in [
+    ("FU1 futuro simples passa", "Enviarei o relatorio amanha.", "OK"),
+    ("FU2 futuro irregular passa", "Farei o desenho amanha.", "OK"),
+    ("FU3 futuro no plural passa", "Faremos o deploy na segunda.", "OK"),
+    ("FU4 gerundio de pendencia passa", "Restando enviar o relatorio.", "OK"),
+    ("FU5 preterito com forma de futuro continua fato (comparei)", "Comparei os arquivos.", "RETRY"),
+    ("FU6 preterito com forma de futuro continua fato (preparei)", "Preparei o relatorio.", "RETRY"),
+    ("FU7 preterito com forma de futuro continua fato (alterei)", "Alterei a planilha.", "RETRY"),
+    ("FU8 futuro com pressuposicao", "Terminarei de subir os arquivos.", "RETRY"),
+    ("FU9 futuro de verbo com re", "Reenviarei o relatorio.", "RETRY"),
+    ("FU10 futuro com relativa de fato", "Enviarei o arquivo que publiquei.", "RETRY"),
+    ("FU11 futuro de terceira pessoa nao e plano", "O site funcionara amanha.", "RETRY"),
+    ("FU12 pendencia com quantidade", "Restando 3 arquivos.", "RETRY"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
 if _modo_fp is None:
     os.environ.pop("SENTINELA_MODO", None)
 else:

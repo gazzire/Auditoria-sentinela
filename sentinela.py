@@ -1775,7 +1775,8 @@ _MARCADORES_DE_FATO = re.compile(
     r"retomar|retomo|retomamos|retomarei)\b"
     r"|\bre(enviar|envio|publicar|publico|mandar|mando|criar|crio|fazer|faco|abrir|abro|escrever|"
     r"instalar|configurar|agendar|executar|rodar|subir|gerar|exportar|processar|aplicar|postar|"
-    r"validar|testar|carregar|upar|deployar|tentar|tento)\b"
+    r"validar|testar|carregar|upar|deployar|tentar|tento)(ei|emos)?\b"
+    r"|\b(terminar|continuar|voltar|acabar)(ei|emos) (de|a|o|com)\b|\bretomar(ei|emos)\b"
     # pendencia que afirma o resto concluido ("so falta", "falta pouco").
     r"|\b(so|apenas|somente) (falta|faltam|resta|restam)\b|\bfalta(m)? (pouco|quase nada)\b"
     # participio de acao em qualquer posicao ("o arquivo enviado ontem"),
@@ -1870,7 +1871,7 @@ def _frase_permitida(frase_n: str) -> bool:
 _FUTURO_PASSIVO = re.compile(
     r"\b(sera|serao|vai ser|vao ser|vamos ser) (\w+(ado|ada|ados|adas|ido|ida|idos|idas|to|ta|tos|tas|sto|sta)"
     r"|salvo|salva|salvos|salvas|pago|paga|pagos|pagas|entregue|entregues|impresso|impressa)\b")
-_PENDENCIA_FORMA = re.compile(r"\b(falta|faltam|aguarda|aguardam|aguardando|pendente de|pendentes de|depende d[aeo]s?|dependem d[aeo]s?)\b")
+_PENDENCIA_FORMA = re.compile(r"\b(restando|falta|faltam|aguarda|aguardam|aguardando|pendente de|pendentes de|depende d[aeo]s?|dependem d[aeo]s?)\b")
 _NUMERO_POR_EXTENSO = re.compile(
     r"\b(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|"
     r"quinze|vinte|trinta|quarenta|cinquenta|cem|cento|mil|metade|varios|varias|muitos|muitas|poucos|poucas)\b")
@@ -1880,10 +1881,53 @@ _PENDENCIA_COM_FATO = re.compile(
     r"\b(so|apenas|somente) (falta|faltam|resta|restam)\b|\bfalta(m)? (pouco|quase nada)\b")
 
 
+# Futuro simples de primeira pessoa ("enviarei amanha", "faremos o deploy").
+# Lista fechada de verbos: pela terminacao, o futuro de um verbo coincide com
+# o preterito de outro ("comparei" e preterito de comparar, mas teria a forma
+# de futuro de um "compar"), entao so os futuros desta lista contam.
+_VERBOS_FUTURO = (
+    "enviar publicar mandar salvar apagar criar atualizar configurar instalar agendar cancelar pagar "
+    "fechar testar validar aprovar mergear colocar gerar exportar deletar renomear assinar finalizar "
+    "rodar executar migrar liberar ativar subir corrigir resolver responder remover transferir concluir "
+    "abrir escrever revisar preparar verificar conferir analisar montar organizar ajustar comparar checar "
+    "ver ler avisar confirmar retornar entregar terminar comecar iniciar providenciar encaminhar "
+    "compartilhar documentar implementar ligar falar perguntar consultar levantar buscar procurar "
+    "calcular medir registrar anotar incluir adicionar alterar mudar trocar substituir separar juntar "
+    "baixar carregar importar imprimir digitalizar publicar desenhar projetar planejar estudar "
+    "investigar pesquisar acompanhar monitorar cobrar lembrar marcar desmarcar reservar contratar"
+).split()
+_FUTUROS_1P = {v + s for v in _VERBOS_FUTURO for s in ("ei", "emos")} | {
+    "farei", "faremos", "direi", "diremos", "trarei", "traremos", "porei", "poremos", "reporei", "reporemos"}
+_INFINITIVO_DO_FUTURO = {v + s: v for v in _VERBOS_FUTURO for s in ("ei", "emos")}
+_INFINITIVO_DO_FUTURO.update({"farei": "fazer", "faremos": "fazer", "direi": "dizer", "diremos": "dizer",
+                              "trarei": "trazer", "traremos": "trazer", "porei": "por", "poremos": "por",
+                              "reporei": "repor", "reporemos": "repor"})
+_ANTES_DO_FUTURO = {"eu", "nos", "amanha", "hoje", "depois", "logo", "agora", "entao", "ainda", "em", "seguida",
+                    "mais", "tarde", "cedo", "assim", "que", "possivel", "tambem"}
+
+
+def _futuro_simples(limpa: str) -> bool:
+    """Plano no futuro simples de primeira pessoa, da lista fechada, com o
+    resto da oracao conferido ("enviarei o arquivo que publiquei" falha)."""
+    palavras = limpa.split()
+    for i, p in enumerate(palavras):
+        if p in _FUTUROS_1P:
+            # O futuro vira o infinitivo para conferir a pressuposicao na
+            # oracao inteira ("terminarei de subir" = "terminar de subir").
+            infinitivo = _INFINITIVO_DO_FUTURO.get(p, p)
+            resto = " ".join(palavras[i + 1:])
+            return not _tem_fato(resto) and not _tem_fato(infinitivo + " " + resto)
+        if p not in _ANTES_DO_FUTURO:
+            return False
+    return False
+
+
 def _forma_futura_ou_pendente(limpa: str) -> bool:
     if _PENDENCIA_COM_FATO.search(limpa):
         # "so falta enviar" afirma que todo o resto esta concluido.
         return False
+    if _futuro_simples(limpa):
+        return True
     m = _FUTURO_PASSIVO.search(limpa)
     if m:
         return not _tem_fato(limpa[:m.start()] + " " + limpa[m.end():])
@@ -2323,7 +2367,8 @@ def auditar(pacote: dict) -> dict:
     _GUARDA_DATA = re.compile(
         r"\b(sera|vai ser|vai|vou|posso|pode|salvo engano|acho que|talvez|se|quando)\b")
     for frase in frases(texto_rascunho_n):
-        if frase.endswith("?") or _GUARDA_DATA.search(frase):
+        if frase.endswith("?") or _GUARDA_DATA.search(frase) \
+                or any(p in _FUTUROS_1P for p in re.findall(r"[a-z]+", frase)):
             continue
         if '"' in frase or "esperado" in frase or "obtido" in frase:
             continue

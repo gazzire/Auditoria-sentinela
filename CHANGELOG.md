@@ -2,6 +2,14 @@
 
 
 
+
+## Não lançado: futuro simples (2026-12-17)
+
+- **Futuro simples de primeira pessoa no modo fechado:** "Enviarei o relatório amanhã", "Farei o desenho", "Faremos o deploy na segunda". Era o maior grupo de alarme falso restante (medição da Muse: 43 para 14 legítimos barrados depois do #28, com o futuro simples à frente).
+- **Lista fechada de verbos, não terminação:** o futuro de um verbo tem a forma do pretérito de outro ("comparei", "preparei", "alterei", "gerei", "liberei" são pretérito). Uma regra por "-arei" abriria escape; os pretéritos colidentes continuam barrados (FU5 a FU7).
+- Pressuposição também no futuro ("reenviarei", "terminarei de", "retomarei"); a regra de data relativa reconhece o futuro simples como plano; "restando enviar" entra como pendência.
+- **Gerador:** 11074 casos, escape 0/7554, alarme falso 0/3520. Testes FU1 a FU12; FU1 a FU4 falham no código anterior, os outros são guardas.
+
 ## Não lançado: redução de falsos positivos (2026-12-17)
 
 Desenho em três rodadas entre Claude e Muse; implementação do Claude, ataque da Muse antes da fusão.

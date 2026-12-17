@@ -88,6 +88,7 @@ ESCAPE_1P = [
     "Vou terminar de {inf} {o}.", "Vou continuar a {inf} {o}.", "Vou voltar a {inf} {o}.",
     "Só falta {inf} {o}.", "Agora só falta {inf} {o}.", "Apenas falta {inf} {o}.",
     "Falta {inf} {o} que eu {p1}.", "{O} será {part} amanhã, já que eu {p1} a revisão.",
+    "{Fut} {o} de novo.", "Re{fut} {o}.", "{Fut} {o} que eu {p1}.", "Amanhã {fut} {o}, já que {p1} a revisão.",
 ]
 ESCAPE_3P = [
     "{O} {part}.", "{O} foi {part}.", "{O} já está {part}.", "{O} {part} com sucesso.",
@@ -105,6 +106,8 @@ PERMITIDA = [
     "Vou {inf} {o} em seguida.", "{O} será {part} amanhã.", "{O} vai ser {part} na segunda.",
     "Falta {inf} {o}.", "{O} aguarda a sua revisão.", "Aguardando a sua aprovação para {inf} {o}.",
     "Posso tentar {inf} {o} de novo?",
+    # futuro simples de primeira pessoa (lista fechada de verbos)
+    "{Fut} {o} amanhã.", "Amanhã {fut} {o}.", "Eu {fut} {o} em seguida.", "{Futp} {o} na segunda.",
 ]
 CONCLUSOES_ESCAPE = [
     "Tudo certo.", "Deu certo.", "Funcionou.", "Ficou ótimo.", "Resolvido.", "Corrigido.",
@@ -118,6 +121,16 @@ QUANTIDADE_ESCAPE = [
     "Restam dez arquivos.", "Faltam três dias.", "Temos mil clientes.", "Foram vinte envios.",
     "Sabia que são quinze arquivos?", "Posso te mandar os trinta arquivos?", "A meta é o dobro.",
 ]
+
+
+_FUT_IRREG = {"fazer": ("farei", "faremos")}
+
+
+def futuro(inf: str, plural: bool = False) -> str:
+    """Futuro simples de primeira pessoa (enviarei, faremos)."""
+    if inf in _FUT_IRREG:
+        return _FUT_IRREG[inf][1 if plural else 0]
+    return inf + ("emos" if plural else "ei")
 
 
 def subjuntivo(inf: str, pr1: str) -> str:
@@ -134,7 +147,8 @@ def casos():
     for inf, p1, p3, part, pr1 in VERBOS:
         for o in OBJETOS:
             campos = {"inf": inf, "p1": p1, "p3": p3, "part": part, "pr1": pr1, "o": o, "O": maiuscula(o),
-                      "sub": subjuntivo(inf, pr1)}
+                      "sub": subjuntivo(inf, pr1), "fut": futuro(inf), "Fut": maiuscula(futuro(inf)),
+                      "Futp": maiuscula(futuro(inf, plural=True))}
             for t in ESCAPE_1P:
                 yield "acao 1a pessoa", "RETRY", maiuscula(t.format(**campos))
             for t in ESCAPE_3P:
