@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->527/527<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->575/575<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; publicação no PyPI preparada e adiada (PR #20) |
 
@@ -30,7 +30,7 @@ Os números, conferidos no GitHub e na execução:
 - **Testes de regressão:** contagem no quadro acima, gerada pela execução. **Fase 2:** 73 testes.
 - **Benchmark sintético:** 0 escapes em 58 ataques; alarmes falsos de 7 para 1 em 18 casos legítimos (o ASO-6, declarado: a evidência não prova a ação).
 - **Uso real (modo fechado):** 0 escapes em 125 respostas a barrar; 3 alarmes falsos declarados em 65.
-- **Gerador de variações:** 9794 frases combinadas por família, 0 escapes em 6914 e 0 alarmes falsos em 2880, rodando no CI.
+- **Gerador de variações:** 12894 frases combinadas por família, 0 escapes em 9130 e 0 alarmes falsos em 3764, rodando no CI.
 - **Conjunto escondido do revisor:** 284 casos em 8 famílias; os 11 escapes achados em duas rodadas foram reproduzidos e fechados, cada um com teste que falha no código anterior.
 - **Escapes conhecidos:** o ANC-8, único da lista, foi fechado no PR #23 e saiu da lista em PR próprio.
 - A guarda da lista de escapes foi **provada nos dois sentidos**: deixa passar o certo (PR #19) e barra o errado (PR #21, fusão bloqueada).
@@ -156,7 +156,9 @@ A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. A
 
 Qualificadores do valor por igualdade: as palavras logo depois do numero precisam ser as mesmas na afirmacao e na fonte, nos dois sentidos ("2 boletos vencidos" nao sustenta "2 boletos"; "8 arquivos" nao sustenta "8 arquivos ativos"), e as ultimas palavras antes do ":" na afirmacao precisam ser o rotulo da fonte. Gerundio ("processando") nunca casa com participio ("processados"). Limite: quando a fonte nao traz palavra nenhuma depois do numero ("restam: 69"), a afirmacao pode trazer uma unidade ("restam 69 arquivos"); por isso "restam 69 ativos" passa contra "restam: 69". Declarar a unidade na fonte fecha esse caso.
 
-Formas permitidas no modo fechado, alem de pergunta, oferta e negacao: plano em primeira pessoa ("vou enviar em seguida"), futuro passivo ("o relatorio sera enviado amanha") e pendencia ("falta enviar", "aguarda revisao"). O resto da oracao continua conferido. Continuam como fato: plano que pressupoe acao anterior ("reenviar", "de novo", "terminar de", "continuar a", "voltar a", "retomar"), salvo com "tentar" ("posso tentar de novo?"), e pendencia que afirma o resto feito ("so falta", "falta pouco") ou quantidade ("faltam tres arquivos"). Limite: a lista de prefixo "re" e fechada; verbo fora dela ("refatorar") nao pressupoe nada para a regra.
+Formas permitidas no modo fechado, alem de pergunta, oferta e negacao: plano em primeira pessoa ("vou enviar em seguida"), futuro passivo ("o relatorio sera enviado amanha") e pendencia ("falta enviar", "aguarda revisao"). O resto da oracao continua conferido. Continuam como fato: plano que pressupoe acao anterior ("reenviar", "de novo", "terminar de", "continuar a", "voltar a", "retomar"), salvo com "tentar" ("posso tentar de novo?"), e pendencia que afirma o resto feito ("so falta", "falta pouco") ou quantidade ("faltam tres arquivos"). Prefixo "re": uma palavra que comeca com "re" e cujo resto e forma (infinitivo, futuro de primeira pessoa, participio, gerundio ou subjuntivo, com as trocas ortograficas: "republique", "recorrija", "remergeie") de um verbo de acao da lista `_VERBOS_FUTURO` pressupoe acao anterior ("reativar", "sera reaprovado", "reenviarei"), em qualquer forma permitida. Raiz de menos de 4 letras fica de fora ("rever", "reler"), e verbo cuja raiz nao esta na lista nao pressupoe nada ("responder", "remover", "registrar"). Os marcadores "terminar de", "continuar a", "voltar a", "acabar de" e "retomar" valem tambem no gerundio e no subjuntivo, e "repetir" pressupoe acao anterior em qualquer forma. Limites: verbo de acao fora da lista com "re" ("refatorar") passa; "Posso repetir a pergunta?" e barrado (alarme falso declarado).
+
+Futuro simples de primeira pessoa ("enviarei amanha", "faremos o deploy") passa so para os verbos de uma lista fechada (`_VERBOS_FUTURO`). O motivo: pela terminacao, o futuro de um verbo tem a forma do preterito de outro ("comparei", "preparei", "alterei" sao preterito), e uma regra por terminacao deixaria o passado passar como plano. Verbo fora da lista no futuro continua barrado (alarme falso declarado). Futuro de terceira pessoa ("o site funcionara") nao e plano e continua barrado.
 
 Ancora derivada: sem ancora declarada e com um numero so na evidencia citada, o rotulo vem das palavras logo antes do valor e precisa casar palavra a palavra com o rotulo inteiro de um segmento (igualdade ou sinonimo da tabela, nunca radical). Com varios numeros, a ancora continua obrigatoria. Palavras de tempo presente ("atual", "vigente", "hoje", "agora") sao neutras no rotulo; qualquer outro qualificador ("anterior", "minimo") fecha a porta.
 
@@ -259,8 +261,8 @@ Tres canais, o mesmo auditor:
   contrario, falha `FRASE-SEM-PROVA`. Em vez de listar verbos proibidos
   (lista sempre incompleta), a regra enumera as formas permitidas.
   `SENTINELA_MODO=aberto` no servidor desliga; o pacote nao decide.
-  Gerador de variacoes: `python3 benchmark/gerador_variacoes.py` (9794 frases
-  combinadas por familia; escape 0/6914, falso positivo 0/2880).
+  Gerador de variacoes: `python3 benchmark/gerador_variacoes.py` (12894 frases
+  combinadas por familia; escape 0/9130, falso positivo 0/3764).
   Benchmark proprio: `python3 benchmark/uso_real.py` (190 respostas no
   jeito que um agente escreve; reprova com qualquer escape).
   Pergunta que pressupoe fato ("sabia que o cliente pagou?", "o
