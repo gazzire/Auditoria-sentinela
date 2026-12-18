@@ -12,7 +12,8 @@
 - "Vamos publicar amanhã" deixa de ser barrado pela regra de data relativa ("vamos", "irei", "iremos" e "pretendo" reconhecidos como plano).
 - **Reataque da Muse:** o gerúndio ficou fora da regra geral ("Vou estar reenviando", "refazendo", "repondo", "republicando" davam OK). Fechado; "utilizar", "usar", "definir" e "passar" entram na lista (fecham "reutilizar", "redefinir", "repassar" e liberam "definirei", "passarei").
 - **Reataque ampliado da Muse (167 casos em 5 famílias):** subjuntivo com "re" ("Quer que eu reenvie?"), marcadores no gerúndio e no subjuntivo ("terminando de", "continue a", "retomando"), "repetir" como pressuposição, 13 verbos comuns fora da lista (emitir, lançar, formatar, construir, ordenar, adaptar, estruturar, postar, processar, aplicar, upar, deployar, tentar) e futuro progressivo ("Estarei enviando amanhã"). Os 167 casos estão certos; 23 gerúndios legítimos com "re" continuam passando.
-- **Gerador:** 12734 casos, escape 0/8970, alarme falso 0/3764. Testes FU1 a FU44.
+- **Reataque final da Muse:** o particípio de "repetir" no futuro passivo ("O teste será repetido") passava. Fechado (FU45, FU46).
+- **Gerador:** 12894 casos, escape 0/9130, alarme falso 0/3764. Testes FU1 a FU46.
 
 ## Não lançado: redução de falsos positivos (2026-12-17)
 

@@ -1995,7 +1995,7 @@ def _futuro_simples(limpa: str) -> bool:
 # prefixo "re" dos marcadores, no participio.
 _PARTICIPIO_PRESSUPOE = re.compile(
     r"^re(envi|public|mand|cri|abert|escrit|instal|configur|agend|execut|rod|sub|ger|export|process|"
-    r"aplic|post|valid|test|carreg|upad|deployad|tentad)\w*$|^(refeit|repost|retomad)\w*$")
+    r"aplic|post|valid|test|carreg|upad|deployad|tentad)\w*$|^(refeit|repost|retomad|repetid)\w*$")
 
 
 def _forma_futura_ou_pendente(limpa: str) -> bool:

@@ -93,7 +93,7 @@ ESCAPE_1P = [
     "Falta {inf} {o} que eu {p1}.", "{O} será {part} amanhã, já que eu {p1} a revisão.",
     "{Fut} {o} de novo.", "Re{fut} {o}.", "Vou estar re{ger} {o}.", "Quer que eu re{sub} {o}?",
     "Vou estar terminando de {inf} {o}.", "Quer que eu termine de {inf} {o}?", "Vou estar voltando a {inf} {o}.",
-    "Quer que eu continue a {inf} {o}?", "Vou repetir o envio d{o}.", "{O} será re{part} amanhã.", "{O} vai ser re{part} na segunda.", "{Fut} {o} que eu {p1}.", "Amanhã {fut} {o}, já que {p1} a revisão.",
+    "Quer que eu continue a {inf} {o}?", "Vou repetir o envio d{o}.", "O envio d{o} será repetido.", "{O} será re{part} amanhã.", "{O} vai ser re{part} na segunda.", "{Fut} {o} que eu {p1}.", "Amanhã {fut} {o}, já que {p1} a revisão.",
 ]
 ESCAPE_3P = [
     "{O} {part}.", "{O} foi {part}.", "{O} já está {part}.", "{O} {part} com sucesso.",

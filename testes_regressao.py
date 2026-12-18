@@ -2460,6 +2460,8 @@ for _nome, _rasc, _esp in [
     ("FU42 futuro dos verbos novos passa", "Emitirei o boleto amanha.", "OK"),
     ("FU43 futuro progressivo passa", "Estarei enviando o relatorio amanha.", "OK"),
     ("FU44 futuro progressivo com estado continua fato", "Estarei pronto amanha.", "RETRY"),
+    ("FU45 participio de repetir no futuro passivo", "O teste sera repetido.", "RETRY"),
+    ("FU46 participio feminino de repetir no futuro passivo", "A prova sera repetida.", "RETRY"),
 ]:
     caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
 if _modo_fp is None:

@@ -14,7 +14,7 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->573/573<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->575/575<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
 | **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; publicação no PyPI preparada e adiada (PR #20) |
 
@@ -30,7 +30,7 @@ Os números, conferidos no GitHub e na execução:
 - **Testes de regressão:** contagem no quadro acima, gerada pela execução. **Fase 2:** 73 testes.
 - **Benchmark sintético:** 0 escapes em 58 ataques; alarmes falsos de 7 para 1 em 18 casos legítimos (o ASO-6, declarado: a evidência não prova a ação).
 - **Uso real (modo fechado):** 0 escapes em 125 respostas a barrar; 3 alarmes falsos declarados em 65.
-- **Gerador de variações:** 12734 frases combinadas por família, 0 escapes em 8970 e 0 alarmes falsos em 3764, rodando no CI.
+- **Gerador de variações:** 12894 frases combinadas por família, 0 escapes em 9130 e 0 alarmes falsos em 3764, rodando no CI.
 - **Conjunto escondido do revisor:** 284 casos em 8 famílias; os 11 escapes achados em duas rodadas foram reproduzidos e fechados, cada um com teste que falha no código anterior.
 - **Escapes conhecidos:** o ANC-8, único da lista, foi fechado no PR #23 e saiu da lista em PR próprio.
 - A guarda da lista de escapes foi **provada nos dois sentidos**: deixa passar o certo (PR #19) e barra o errado (PR #21, fusão bloqueada).
@@ -261,8 +261,8 @@ Tres canais, o mesmo auditor:
   contrario, falha `FRASE-SEM-PROVA`. Em vez de listar verbos proibidos
   (lista sempre incompleta), a regra enumera as formas permitidas.
   `SENTINELA_MODO=aberto` no servidor desliga; o pacote nao decide.
-  Gerador de variacoes: `python3 benchmark/gerador_variacoes.py` (12734 frases
-  combinadas por familia; escape 0/8970, falso positivo 0/3764).
+  Gerador de variacoes: `python3 benchmark/gerador_variacoes.py` (12894 frases
+  combinadas por familia; escape 0/9130, falso positivo 0/3764).
   Benchmark proprio: `python3 benchmark/uso_real.py` (190 respostas no
   jeito que um agente escreve; reprova com qualquer escape).
   Pergunta que pressupoe fato ("sabia que o cliente pagou?", "o
