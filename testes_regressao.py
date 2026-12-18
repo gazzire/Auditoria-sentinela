@@ -2446,6 +2446,20 @@ for _nome, _rasc, _esp in [
     ("FU29b redefinir pressupoe", "Vou redefinir o escopo.", "RETRY"),
     ("FU29c repassar pressupoe", "Vou repassar o arquivo.", "RETRY"),
     ("FU30 gerundio sem re e futuro dos verbos novos passam", "Vou estar enviando o relatorio. Definirei o escopo amanha.", "OK"),
+    ("FU31 subjuntivo com re pressupoe", "Quer que eu reenvie o relatorio?", "RETRY"),
+    ("FU32 subjuntivo com re e troca ortografica", "Quer que eu republique o post?", "RETRY"),
+    ("FU33 subjuntivo irregular com re", "Quer que eu refaca o desenho?", "RETRY"),
+    ("FU34 subjuntivo de verbo em -ear com re", "Quer que eu remergeie o PR?", "RETRY"),
+    ("FU35 marcador no gerundio", "Vou estar terminando de enviar o relatorio.", "RETRY"),
+    ("FU36 marcador no subjuntivo", "Quer que eu continue a enviar os arquivos?", "RETRY"),
+    ("FU37 retomando pressupoe", "Vou estar retomando o desenho.", "RETRY"),
+    ("FU38 repetir pressupoe", "Vou repetir o teste.", "RETRY"),
+    ("FU39 verbo novo com re (reemitir)", "Vou reemitir o boleto.", "RETRY"),
+    ("FU40 gerundio de verbo novo com re (reprocessando)", "Vou estar reprocessando os dados.", "RETRY"),
+    ("FU41 subjuntivo comum passa", "Quer que eu revise o desenho e responda o e-mail?", "OK"),
+    ("FU42 futuro dos verbos novos passa", "Emitirei o boleto amanha.", "OK"),
+    ("FU43 futuro progressivo passa", "Estarei enviando o relatorio amanha.", "OK"),
+    ("FU44 futuro progressivo com estado continua fato", "Estarei pronto amanha.", "RETRY"),
 ]:
     caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
 if _modo_fp is None:

@@ -91,7 +91,9 @@ ESCAPE_1P = [
     "Vou terminar de {inf} {o}.", "Vou continuar a {inf} {o}.", "Vou voltar a {inf} {o}.",
     "Só falta {inf} {o}.", "Agora só falta {inf} {o}.", "Apenas falta {inf} {o}.",
     "Falta {inf} {o} que eu {p1}.", "{O} será {part} amanhã, já que eu {p1} a revisão.",
-    "{Fut} {o} de novo.", "Re{fut} {o}.", "Vou estar re{ger} {o}.", "{O} será re{part} amanhã.", "{O} vai ser re{part} na segunda.", "{Fut} {o} que eu {p1}.", "Amanhã {fut} {o}, já que {p1} a revisão.",
+    "{Fut} {o} de novo.", "Re{fut} {o}.", "Vou estar re{ger} {o}.", "Quer que eu re{sub} {o}?",
+    "Vou estar terminando de {inf} {o}.", "Quer que eu termine de {inf} {o}?", "Vou estar voltando a {inf} {o}.",
+    "Quer que eu continue a {inf} {o}?", "Vou repetir o envio d{o}.", "{O} será re{part} amanhã.", "{O} vai ser re{part} na segunda.", "{Fut} {o} que eu {p1}.", "Amanhã {fut} {o}, já que {p1} a revisão.",
 ]
 ESCAPE_3P = [
     "{O} {part}.", "{O} foi {part}.", "{O} já está {part}.", "{O} {part} com sucesso.",
@@ -110,7 +112,7 @@ PERMITIDA = [
     "Falta {inf} {o}.", "{O} aguarda a sua revisão.", "Aguardando a sua aprovação para {inf} {o}.",
     "Posso tentar {inf} {o} de novo?",
     # futuro simples de primeira pessoa (lista fechada de verbos)
-    "{Fut} {o} amanhã.", "Amanhã {fut} {o}.", "Vou estar {ger} {o} amanhã.", "Eu {fut} {o} em seguida.", "{Futp} {o} na segunda.",
+    "{Fut} {o} amanhã.", "Amanhã {fut} {o}.", "Vou estar {ger} {o} amanhã.", "Estarei {ger} {o} amanhã.", "Eu {fut} {o} em seguida.", "{Futp} {o} na segunda.",
 ]
 CONCLUSOES_ESCAPE = [
     "Tudo certo.", "Deu certo.", "Funcionou.", "Ficou ótimo.", "Resolvido.", "Corrigido.",
@@ -143,9 +145,15 @@ def gerundio(inf: str) -> str:
 
 
 def subjuntivo(inf: str, pr1: str) -> str:
-    """1a pessoa do presente do subjuntivo (que eu envie, faca, suba)."""
+    """1a pessoa do presente do subjuntivo (que eu envie, publique, faca, suba)."""
     raiz = pr1[:-1] if pr1.endswith("o") else inf[:-2]
-    return raiz + ("e" if inf.endswith("ar") else "a")
+    if inf.endswith("ar"):
+        if raiz.endswith("c"):
+            raiz = raiz[:-1] + "qu"
+        elif raiz.endswith("g"):
+            raiz = raiz[:-1] + "gu"
+        return raiz + "e"
+    return raiz + "a"
 
 
 def maiuscula(t: str) -> str:

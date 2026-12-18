@@ -1777,6 +1777,10 @@ _MARCADORES_DE_FATO = re.compile(
     r"instalar|configurar|agendar|executar|rodar|subir|gerar|exportar|processar|aplicar|postar|"
     r"validar|testar|carregar|upar|deployar|tentar|tento)(ei|emos)?\b"
     r"|\b(terminar|continuar|voltar|acabar)(ei|emos) (de|a|o|com)\b|\bretomar(ei|emos)\b"
+    r"|\b(terminando|termine|acabando|acabe) de\b|\b(continuando|continue) (a|o|com)\b"
+    r"|\b(voltando|volte) a\b|\b(retomando|retome|retomem)\b"
+    # repetir pressupoe acao anterior pelo sentido, como repor.
+    r"|\b(repetir|repito|repita|repitamos|repetindo|repetirei|repetiremos)\b"
     # repor afirma que algo foi tirado ou precisa ser substituido.
     r"|\b(repor|reporei|reporemos|reponho|repomos|reponha)\b"
     # pendencia que afirma o resto concluido ("so falta", "falta pouco").
@@ -1911,10 +1915,12 @@ _VERBOS_FUTURO = (
     "calcular medir registrar anotar incluir adicionar alterar mudar trocar substituir separar juntar "
     "baixar carregar importar imprimir digitalizar publicar desenhar projetar planejar estudar "
     "investigar pesquisar acompanhar monitorar cobrar lembrar marcar desmarcar reservar contratar "
-    "utilizar usar definir passar"
+    "utilizar usar definir passar emitir lancar formatar construir ordenar adaptar estruturar postar "
+    "processar aplicar upar deployar tentar"
 ).split()
 _FUTUROS_1P = {v + s for v in _VERBOS_FUTURO for s in ("ei", "emos")} | {
-    "farei", "faremos", "direi", "diremos", "trarei", "traremos", "porei", "poremos", "reporei", "reporemos"}
+    "farei", "faremos", "direi", "diremos", "trarei", "traremos", "porei", "poremos", "reporei", "reporemos",
+    "estarei", "estaremos"}
 def _formas_de_acao() -> set:
     """Infinitivo, futuro de primeira pessoa e participio dos verbos da
     lista, para reconhecer o prefixo "re" (raiz de 4 letras ou mais: "rever"
@@ -1926,16 +1932,44 @@ def _formas_de_acao() -> set:
         raiz, vogal = v[:-2], v[-2]
         part = raiz + ("ad" if vogal == "a" else "id")
         gerundio = raiz + {"a": "ando", "e": "endo", "i": "indo"}.get(vogal, "ndo")
-        formas |= {v, v + "ei", v + "emos", part + "o", part + "a", part + "os", part + "as", gerundio}
+        formas |= {v, v + "ei", v + "emos", part + "o", part + "a", part + "os", part + "as", gerundio,
+                   _subjuntivo(v)}
     return formas | {"feito", "feita", "aberto", "aberta", "escrito", "escrita", "posto", "posta",
-                     "fazer", "farei", "faremos", "fazendo", "pondo", "porei", "poremos"}
+                     "fazer", "farei", "faremos", "fazendo", "faca", "pondo", "ponha", "porei", "poremos"}
+
+
+_SUBJ_IRREGULAR = {"fazer": "faca", "dizer": "diga", "trazer": "traga", "transferir": "transfira",
+                   "conferir": "confira", "medir": "meca", "ver": "veja", "ler": "leia", "por": "ponha",
+                   "repor": "reponha"}
+
+
+def _subjuntivo(v: str) -> str:
+    """1a pessoa do presente do subjuntivo ("que eu envie", "publique",
+    "corrija"), forma normalizada sem acento."""
+    if v in _SUBJ_IRREGULAR:
+        return _SUBJ_IRREGULAR[v]
+    raiz = v[:-2]
+    if v.endswith("ear"):  # mergear, renomear: que eu mergeie, renomeie
+        return raiz + "ie"
+    if v.endswith("ar"):
+        if v in ("lancar", "comecar", "forcar"):  # c com cedilha: lance, comece
+            return raiz + "e"
+        if raiz.endswith("c"):
+            raiz = raiz[:-1] + "qu"
+        elif raiz.endswith("g"):
+            raiz = raiz[:-1] + "gu"
+        return raiz + "e"
+    if raiz.endswith("g"):
+        raiz = raiz[:-1] + "j"
+    return raiz + "a"
 
 
 _FORMAS_DE_ACAO = _formas_de_acao()
 _INFINITIVO_DO_FUTURO = {v + s: v for v in _VERBOS_FUTURO for s in ("ei", "emos")}
 _INFINITIVO_DO_FUTURO.update({"farei": "fazer", "faremos": "fazer", "direi": "dizer", "diremos": "dizer",
                               "trarei": "trazer", "traremos": "trazer", "porei": "por", "poremos": "por",
-                              "reporei": "repor", "reporemos": "repor"})
+                              "reporei": "repor", "reporemos": "repor",
+                              "estarei": "estar", "estaremos": "estar"})
 _ANTES_DO_FUTURO = {"eu", "nos", "amanha", "hoje", "depois", "logo", "agora", "entao", "ainda", "em", "seguida",
                     "mais", "tarde", "cedo", "assim", "que", "possivel", "tambem"}
 

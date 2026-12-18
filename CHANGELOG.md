@@ -11,7 +11,8 @@
 - **Ataque da Muse:** escape da família "repor" ("Reporei o arquivo", "Vou repor o arquivo"; o segundo já escapava no main). Fechado, e a família foi generalizada pelo gerador: o futuro passivo do #28 deixava passar "será reenviado" e "vai ser republicado" (escape que estava no main), e palavras reais fora da lista fechada de "re" passavam ("reativar", "reaprovado", "recolocar"). Agora o prefixo "re" sobre qualquer forma de verbo de ação da lista pressupõe ação anterior; "rever", "revisar", "responder" e "remover" continuam passando.
 - "Vamos publicar amanhã" deixa de ser barrado pela regra de data relativa ("vamos", "irei", "iremos" e "pretendo" reconhecidos como plano).
 - **Reataque da Muse:** o gerúndio ficou fora da regra geral ("Vou estar reenviando", "refazendo", "repondo", "republicando" davam OK). Fechado; "utilizar", "usar", "definir" e "passar" entram na lista (fecham "reutilizar", "redefinir", "repassar" e liberam "definirei", "passarei").
-- **Gerador:** 11634 casos, escape 0/8026, alarme falso 0/3608. Testes FU1 a FU30.
+- **Reataque ampliado da Muse (167 casos em 5 famílias):** subjuntivo com "re" ("Quer que eu reenvie?"), marcadores no gerúndio e no subjuntivo ("terminando de", "continue a", "retomando"), "repetir" como pressuposição, 13 verbos comuns fora da lista (emitir, lançar, formatar, construir, ordenar, adaptar, estruturar, postar, processar, aplicar, upar, deployar, tentar) e futuro progressivo ("Estarei enviando amanhã"). Os 167 casos estão certos; 23 gerúndios legítimos com "re" continuam passando.
+- **Gerador:** 12734 casos, escape 0/8970, alarme falso 0/3764. Testes FU1 a FU44.
 
 ## Não lançado: redução de falsos positivos (2026-12-17)
 
