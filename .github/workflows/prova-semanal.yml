@@ -1,0 +1,43 @@
+name: Prova semanal
+
+on:
+  schedule:
+    - cron: "0 11 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gerar a prova contra o main
+        id: gerar
+        run: python3 provas/gerar_prova.py "$(git rev-parse --short HEAD)"
+      - name: Publicar a prova na branch prova-semanal
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/prova-out
+          cp provas/ULTIMA.md /tmp/prova-out/ 2>/dev/null || true
+          cp provas/2*.md /tmp/prova-out/ 2>/dev/null || true
+          if git rev-parse --verify origin/prova-semanal >/dev/null 2>&1; then
+            git checkout -B prova-semanal origin/prova-semanal
+          else
+            git checkout --orphan prova-semanal
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p provas
+          cp /tmp/prova-out/*.md provas/
+          git add provas/
+          git commit -m "Prova semanal $(date -u +%F)" || echo "sem mudanca"
+          git push origin prova-semanal
