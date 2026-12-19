@@ -1,0 +1,49 @@
+name: Publicar no PyPI
+
+# So por release publicada: nunca por disparo manual, que permitiria
+# publicar a partir de qualquer branch, inclusive codigo nao revisado.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    # Ambiente com revisor obrigatorio (o dono): nenhuma publicacao sai
+    # sem o clique dele.
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tag da release igual a versao do pacote
+        run: |
+          VERSAO=$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          test "${{ github.event.release.tag_name }}" = "v$VERSAO" || { echo "tag diferente de v$VERSAO"; exit 1; }
+      - name: Testes antes de construir (qualquer falha interrompe)
+        run: |
+          python3 testes_regressao.py
+          python3 fase2/testes_fase2.py
+          python3 benchmark/benchmark.py
+          python3 fase2/testes_invariantes.py --repo
+      - name: Constroi o pacote
+        run: |
+          python -m pip install build==1.2.2
+          python -m build
+      - name: Confere o pacote instalado num ambiente limpo
+        run: |
+          python -m venv /tmp/limpo
+          /tmp/limpo/bin/pip install dist/*.whl
+          # Fora do repositorio: o diretorio mcp/ local nao pode mascarar a conferencia.
+          cd /tmp
+          /tmp/limpo/bin/python -c "import importlib.util, sys; sys.exit(1 if importlib.util.find_spec('mcp') else 0)"
+          SENTINELA_LOG=/tmp/x.jsonl /tmp/limpo/bin/sentinela "$GITHUB_WORKSPACE/exemplos/pacote_aprovado.json" | grep -q "RESULTADO: OK"
+          echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"versao","arguments":{}}}' | SENTINELA_LOG=/tmp/x.jsonl /tmp/limpo/bin/sentinela-mcp | grep -q SENTINELA
+      - name: Publica no PyPI (Trusted Publishing)
+        uses: pypa/gh-action-pypi-publish@release/v1
