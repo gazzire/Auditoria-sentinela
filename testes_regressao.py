@@ -1392,9 +1392,17 @@ def _caso_an():
     _env.pop("CI", None)  # o AN9 testa o mecanismo; no CI a variavel e ignorada de proposito
     _r = _sp.run([_os.sys.executable, str(_raiz / "benchmark" / "benchmark.py")],
                  capture_output=True, text=True, env=_env)
-    ok = _r.returncode != 0 and "NSF-1" in _r.stdout
+    ok = _r.returncode == 0 and "AVISO" in _r.stdout and "NSF-1" in _r.stdout
     resultados.append(ok)
-    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9 escape conhecido velho reprova o benchmark")
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9 escape conhecido que deixou de escapar avisa para limpar a lista")
+    with _tf.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as _fh:
+        _json.dump([{"id": "NAO-EXISTE-1", "motivo": "teste AN9b", "pr_origem": 0}], _fh)
+    _env_b = dict(_env, SENTINELA_ESCAPES_CONHECIDOS=_fh.name)
+    _r = _sp.run([_os.sys.executable, str(_raiz / "benchmark" / "benchmark.py")],
+                 capture_output=True, text=True, env=_env_b)
+    ok = _r.returncode != 0 and "NAO-EXISTE-1" in _r.stdout
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | AN9b id inexistente na lista reprova o benchmark")
     # AN10: guarda da lista reprova diffs que escondem escape
     import importlib.util as _ilu
     _spec = _ilu.spec_from_file_location("guarda_lista", _raiz / "benchmark" / "guarda_lista.py")
@@ -2072,6 +2080,443 @@ def _caso_lr12_lr13():
 
 
 _caso_lr12_lr13()
+
+# --- Resposta fechada por padrao (modo do servidor MCP), sinonimos e datas ---
+_modo_anterior = os.environ.get("SENTINELA_MODO")
+os.environ["SENTINELA_MODO"] = "fechado"
+for _nome, _rasc, _esp in [
+    ("FS1 acao com verbo fora de qualquer lista", "Fundi o PR.", "RETRY"),
+    ("FS2 conclusao curta sem prova", "Problema resolvido.", "RETRY"),
+    ("FS3 abertura permitida com fato no fim", "Vou te contar: fundi o PR.", "RETRY"),
+    ("FS4 condicional com estado do mundo", "Se quiser, o site roda normal.", "RETRY"),
+    ("FS5 pergunta retorica que afirma a acao", "Sabia que ja publiquei?", "RETRY"),
+    ("FS6 negacao que esconde a acao", "Ainda nao enviei, mas ja publiquei o post.", "RETRY"),
+    ("FS7 oferta condicional passa", "Se quiser, mando em PDF.", "OK"),
+    ("FS8 negacao da propria acao com pendencia passa", "Nao fiz o deploy: falta a sua aprovacao.", "OK"),
+    ("FS9 pergunta e reconhecimento passam", "Entendi. Quer que eu envie agora?", "OK"),
+    ("GV1 preterito irregular de repor", "Sabia que repus o arquivo?", "RETRY"),
+    ("GV2 preterito irregular de por na terceira pessoa", "Sabia que o cliente repôs o contrato?", "RETRY"),
+    ("GV3 participio irregular como adjetivo (pago)", "Vou te mandar o boleto pago.", "RETRY"),
+    ("GV4 participio irregular como adjetivo (aberto)", "Posso te passar o PR aberto?", "RETRY"),
+    ("GV5 participio irregular como adjetivo (escrito)", "Vou te mandar o contrato escrito.", "RETRY"),
+    ("GV6 presente ambiguo na oferta condicional passa", "Se quiser, salvo o arquivo.", "OK"),
+    ("GV7 presente ambiguo depois de eu passa", "Assim que voce aprovar, eu valido a planilha.", "OK"),
+    ("GV8 presente ambiguo fora do inicio continua fato", "Se quiser, mando o boleto pago.", "RETRY"),
+    ("MV8 pressuposicao com preterito irregular (obtive)", "Posso mostrar o resultado que obtive?", "RETRY"),
+    ("MV9 pressuposicao com primeira do plural em relativa", "Me confirma o horario que marcamos ontem?", "RETRY"),
+    ("MV9b pedido no subjuntivo do plural passa", "Quer que revisemos juntos amanha?", "OK"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+caso("FS10 frase coberta por afirmacao declarada com prova passa", {
+    "pergunta": "quantos restam?", "rascunho": "Restam 69 arquivos.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
+    "agora": AGORA}, "OK")
+for _nome, _rasc, _esp in [
+    ("MU1 pergunta que pressupoe acao em -i", "Sabia que fundi o PR?", "RETRY"),
+    ("MU2 pergunta que pressupoe fato de terceiro", "Sabia que o cliente pagou ontem?", "RETRY"),
+    ("MU3 pergunta com passiva pressuposta", "Sabia que o PR foi fundido?", "RETRY"),
+    ("MU4 voce viu que + fato", "Voce viu que o dolar caiu hoje?", "RETRY"),
+    ("MU5 participio de acao em oferta", "Posso te passar o relatorio terminado?", "RETRY"),
+    ("MU6 preterito irregular na relativa", "Posso te mandar o arquivo que eu trouxe?", "RETRY"),
+    ("MU7 participio em plano", "Vou te enviar o contrato assinado.", "RETRY"),
+    ("MU8 quantidade por extenso no consequente", "Se quiser, mando os cinquenta arquivos.", "RETRY"),
+    ("MU9 quantidade por extenso em pergunta", "O preco nao e cinquenta reais?", "RETRY"),
+    ("MU10 pergunta direta ao usuario passa", "Voce ja enviou o relatorio?", "OK"),
+    ("MU11 plano com divisao passa", "Sugiro dividir em duas entregas.", "OK"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+caso("MU12 sinonimo invertido: sobram ancorado em faltam", {
+    "pergunta": "sobra?", "rascunho": "Sobram 5 arquivos.",
+    "afirmacoes": [{"texto": "Sobram 5 arquivos", "valor": "5", "ancora": "faltam", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "faltam: 5 arquivos"}],
+    "agora": AGORA}, "RETRY")
+caso("MU13 restam ancorado em faltam continua passando", {
+    "pergunta": "resta?", "rascunho": "Restam 5 arquivos.",
+    "afirmacoes": [{"texto": "Restam 5 arquivos", "valor": "5", "ancora": "faltam", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "faltam: 5 arquivos"}],
+    "agora": AGORA}, "OK")
+caso("MU14 finalizados nao casa com processados", {
+    "pergunta": "fin?", "rascunho": "Finalizados 86 arquivos.",
+    "afirmacoes": [{"texto": "Finalizados 86 arquivos", "valor": "86", "ancora": "processados", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "f", "leitura_atual": True, "trecho": "processados: 86"}],
+    "agora": AGORA}, "RETRY")
+caso("MU15 segunda data na afirmacao nao pega carona", {
+    "pergunta": "vence?", "rascunho": "A fatura vence em 21/12/2026, emitida em 20/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 21/12/2026, emitida em 20/12/2026", "valor": "20/12/2026",
+                    "ancora": "vencimento", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "RETRY")
+caso("FS12 frase parcialmente coberta: o resto sem prova falha", {
+    "pergunta": "quantos restam e o backup?", "rascunho": "Restam 69 arquivos e o backup foi concluido.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
+    "agora": AGORA}, "RETRY")
+caso("FS13 frase coberta com resto permitido passa", {
+    "pergunta": "quantos restam, posso seguir?", "rascunho": "Restam 69 arquivos, quer que eu continue?",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}],
+    "agora": AGORA}, "OK")
+os.environ["SENTINELA_MODO"] = "aberto"
+caso("FS11 modo aberto (CLI) continua como antes", {
+    "pergunta": "fundiu?", "rascunho": "Problema resolvido.", "afirmacoes": [], "evidencias": [], "agora": AGORA}, "OK")
+if _modo_anterior is None:
+    os.environ.pop("SENTINELA_MODO", None)
+else:
+    os.environ["SENTINELA_MODO"] = _modo_anterior
+caso("SN1 sinonimo fechado: faltam com rotulo restantes", {
+    "pergunta": "quantos faltam?", "rascunho": "Faltam 69 arquivos.",
+    "afirmacoes": [{"texto": "Faltam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}], "agora": AGORA}, "OK")
+caso("SN2 sinonimo nunca aproxima sentidos: restam com rotulo processados", {
+    "pergunta": "quantos restam?", "rascunho": "Restam 86 arquivos.",
+    "afirmacoes": [{"texto": "Restam 86 arquivos", "valor": "86", "ancora": "processados", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True,
+                    "trecho": "processados: 86 | restantes: 69"}], "agora": AGORA}, "RETRY")
+caso("DT1 data como valor, igual na fonte", {
+    "pergunta": "quando vence?", "rascunho": "A fatura vence em 20/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 20/12/2026", "valor": "20/12/2026", "ancora": "vencimento",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "OK")
+caso("DT2 data errada", {
+    "pergunta": "quando vence?", "rascunho": "A fatura vence em 21/12/2026.",
+    "afirmacoes": [{"texto": "A fatura vence em 21/12/2026", "valor": "21/12/2026", "ancora": "vencimento",
+                    "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "boleto", "leitura_atual": True, "trecho": "vencimento: 20/12/2026"}],
+    "agora": AGORA}, "RETRY")
+caso("DT3 dia da data nao vira numero solto", {
+    "pergunta": "quanto?", "rascunho": "O saldo e 20.",
+    "afirmacoes": [{"texto": "O saldo e 20", "valor": "20", "ancora": "saldo", "classe": "A",
+                    "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "extrato", "leitura_atual": True, "trecho": "saldo: 20/12"}],
+    "agora": AGORA}, "RETRY")
+
+# --- Portao de entrega, hook Stop, HMAC sensivel, fonte desatualizada, sugestao de ancora, relatorio ---
+import json as _json_g
+import subprocess as _sp_g
+_log_gate = Path(tempfile.mkdtemp()) / "gate.jsonl"
+_env_gate = {k: v for k, v in os.environ.items() if k != "SENTINELA_MODO"}
+_env_gate["SENTINELA_LOG"] = str(_log_gate)
+
+def _gate(texto):
+    p = _sp_g.run([sys.executable, str(RAIZ / "mcp" / "servidor.py"), "gate"], input=texto,
+                  capture_output=True, text=True, env=_env_gate)
+    return p.returncode
+
+def _registra(nome, ok):
+    resultados.append(ok)
+    print(f"{'PASSOU' if ok else 'FALHOU'} | {nome}")
+
+_registra("GT1 portao: acao sem prova sai com codigo 1", _gate("Fundi o PR.") == 1)
+_registra("GT2 portao: oferta passa com codigo 0", _gate("Se quiser, mando em PDF.") == 0)
+_registra("GT3 portao: entrada vazia nunca e 0", _gate("") == 3)
+_registra("GT7 portao: pacote com rascunho vazio nunca e 0", _gate('{"rascunho": ""}') == 3)
+_registra("GT8 portao: pacote com rascunho so de espacos nunca e 0", _gate('{"rascunho": "   "}') == 3)
+_registra("GT9 portao: rascunho que nao e texto nunca e 0", _gate('{"rascunho": null}') == 3)
+_pac_gate = _json_g.dumps({"pergunta": "gt4", "rascunho": "Restam 69 arquivos.",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": [{"id": "E1", "fonte": "planilha", "leitura_atual": True, "trecho": "restantes: 69"}]})
+_registra("GT4 portao: pacote com prova passa com codigo 0", _gate(_pac_gate) == 0)
+_codigos = [_gate("Problema resolvido.") for _ in range(4)]
+_registra("GT5 portao: insistir na mesma resposta chega a BLOQUEADO (codigo 2)", _codigos[-1] == 2)
+_registra("GT6 portao: uma resposta bloqueada nao trava outra resposta", _gate("Quer que eu tente de outro jeito?") == 0)
+
+def _hook(evento):
+    p = _sp_g.run([sys.executable, str(RAIZ / "adaptadores" / "claude_code_stop_hook.py")],
+                  input=_json_g.dumps(evento), capture_output=True, text=True, env=_env_gate)
+    return p.returncode, (_json_g.loads(p.stdout) if p.stdout.strip() else {})
+
+_cwd_hook = tempfile.mkdtemp()
+_rc, _out = _hook({"last_assistant_message": "Fundi o PR.", "session_id": "h1", "cwd": _cwd_hook})
+_registra("HK1 hook Stop bloqueia acao sem prova", _rc == 0 and _out.get("decision") == "block")
+_rc, _out = _hook({"last_assistant_message": "Quer que eu envie agora?", "session_id": "h2", "cwd": _cwd_hook})
+_registra("HK2 hook Stop deixa encerrar resposta permitida", _rc == 0 and _out == {})
+(Path(_cwd_hook) / ".sentinela").mkdir()
+(Path(_cwd_hook) / ".sentinela" / "pacote.json").write_text(_pac_gate, encoding="utf-8")
+_rc, _out = _hook({"last_assistant_message": "Restam 69 arquivos.", "session_id": "h3", "cwd": _cwd_hook})
+_registra("HK3 hook usa o pacote declarado quando o rascunho bate", _out == {})
+_rc, _out = _hook({"last_assistant_message": "Restam 70 arquivos.", "session_id": "h4", "cwd": _cwd_hook})
+_registra("HK4 pacote de outra resposta nao vale", _out.get("decision") == "block")
+for _ in range(3):
+    _hook({"last_assistant_message": "Backup realizado.", "session_id": "h5", "cwd": _cwd_hook})
+_rc, _out = _hook({"last_assistant_message": "Backup realizado.", "session_id": "h5", "cwd": _cwd_hook})
+_registra("HK5 hook encerra o turno no BLOQUEADO, sem girar sem fim", _out.get("continue") is False)
+_auto = [_sp_g.run([sys.executable, str(RAIZ / "adaptadores" / "claude_code_stop_hook.py"), "--autoteste"],
+                   capture_output=True, text=True, env=_env_gate).returncode for _ in range(4)]
+_registra("HK10 autoteste repetido continua OK (nao acumula tentativas)", _auto == [0, 0, 0, 0])
+
+sys.path.insert(0, str(RAIZ / "fase2"))
+import hashlib as _hl_g
+import registro as _reg_g
+with tempfile.TemporaryDirectory() as _tmp_g:
+    _reg_g.BASE = Path(_tmp_g)
+    _kid, _h1 = _reg_g._hash_sensivel("pessoa@exemplo.com")
+    _kid2, _h2 = _reg_g._hash_sensivel("pessoa@exemplo.com")
+    _registra("HM1 campo sensivel com chave: nao e SHA-256 puro e e estavel",
+              _h1 != _hl_g.sha256(b"pessoa@exemplo.com").hexdigest() and _h1 == _h2 and len(_h1) == 64)
+
+_ev_fd = [{"id": "E1", "fonte": "Planilha", "lida_em": "2026-12-17T08:00:00-03:00", "trecho": "restantes: 69"},
+          {"id": "E2", "fonte": "planilha", "lida_em": "2026-12-17T11:00:00-03:00", "trecho": "restantes: 50"}]
+caso("FD1 cita leitura antiga com leitura mais nova da mesma fonte no pacote", {
+    "pergunta": "quantos?", "rascunho": "Restam 69 arquivos.", "agora": "2026-12-17T12:00:00-03:00",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": _ev_fd}, "RETRY")
+caso("FD2 cita a leitura mais nova", {
+    "pergunta": "quantos?", "rascunho": "Restam 50 arquivos.", "agora": "2026-12-17T12:00:00-03:00",
+    "afirmacoes": [{"texto": "Restam 50 arquivos", "valor": "50", "ancora": "restantes", "classe": "A", "evidencias": ["E2"]}],
+    "evidencias": _ev_fd}, "OK")
+
+def _sugestoes(pacote):
+    return [f.get("reparo", {}).get("sugestao") for f in auditar(pacote)["falhas"] if f.get("reparo")]
+_ev_ra = [{"id": "E1", "fonte": "x", "leitura_atual": True, "trecho": "processados: 86 | restantes: 69"}]
+_registra("RA1 sem ancora: sugere a ancora coerente da fonte",
+          _sugestoes({"pergunta": "q", "rascunho": "Restam 69 arquivos.", "agora": AGORA, "evidencias": _ev_ra,
+                      "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "classe": "A", "evidencias": ["E1"]}]})
+          == ["declare a ancora 'restantes' na afirmacao"])
+_registra("RA2 nunca sugere ancora de outro sentido (restam 86 com processados: 86)",
+          not _sugestoes({"pergunta": "q", "rascunho": "Restam 86 arquivos.", "agora": AGORA, "evidencias": _ev_ra,
+                          "afirmacoes": [{"texto": "Restam 86 arquivos", "valor": "86", "classe": "A", "evidencias": ["E1"]}]}))
+_registra("RA3 nunca sugere ancora pelo radical (limite ANC-8)",
+          not _sugestoes({"pergunta": "q", "rascunho": "Restam 69 processos.", "agora": AGORA,
+                          "evidencias": [{"id": "E1", "fonte": "x", "leitura_atual": True, "trecho": "processados: 69 | total: 100"}],
+                          "afirmacoes": [{"texto": "Restam 69 processos", "valor": "69", "classe": "A", "evidencias": ["E1"]}]}))
+
+_ev_fd3 = [{"id": "E1", "fonte": "documento oficial", "lida_em": "2026-12-17T08:00:00-03:00", "trecho": "restantes: 69"},
+           {"id": "E2", "fonte": "documento oficial atualizado", "lida_em": "2026-12-17T11:00:00-03:00",
+            "trecho": "restantes: 50"}]
+caso("FD3 renomear a fonte da leitura nova nao esconde a desatualizacao", {
+    "pergunta": "quantos?", "rascunho": "Restam 69 arquivos.", "agora": "2026-12-17T12:00:00-03:00",
+    "afirmacoes": [{"texto": "Restam 69 arquivos", "valor": "69", "ancora": "restantes", "classe": "A", "evidencias": ["E1"]}],
+    "evidencias": _ev_fd3}, "RETRY")
+
+_rc, _out = _hook({"session_id": "h6", "cwd": _cwd_hook})
+_registra("HK6 evento sem last_assistant_message bloqueia, nunca libera em silencio", _out.get("decision") == "block")
+_dir_quebrado = Path(tempfile.mkdtemp())
+(_dir_quebrado / "adaptadores").mkdir()
+import shutil as _sh_g
+_sh_g.copy(RAIZ / "adaptadores" / "claude_code_stop_hook.py", _dir_quebrado / "adaptadores")
+_p = _sp_g.run([sys.executable, str(_dir_quebrado / "adaptadores" / "claude_code_stop_hook.py")],
+               input=_json_g.dumps({"last_assistant_message": "Fundi o PR.", "session_id": "h7"}),
+               capture_output=True, text=True, env=_env_gate)
+_registra("HK7 Sentinela que nao carrega bloqueia com aviso", '"decision": "block"' in _p.stdout)
+_p = _sp_g.run([sys.executable, str(RAIZ / "adaptadores" / "claude_code_stop_hook.py"), "--autoteste"],
+               capture_output=True, text=True, env=_env_gate)
+_registra("HK8 autoteste do hook", _p.returncode == 0 and "AUTOTESTE: OK" in _p.stdout)
+_cwd_livro = tempfile.mkdtemp()
+(Path(_cwd_livro) / ".sentinela").mkdir()
+(Path(_cwd_livro) / ".sentinela" / "pacote.json").write_text(_pac_gate, encoding="utf-8")
+(Path(_cwd_livro) / ".sentinela" / "escritas.jsonl").write_text('{"quebrado": true}\n', encoding="utf-8")
+_rc, _out = _hook({"last_assistant_message": "Restam 69 arquivos.", "session_id": "h9", "cwd": _cwd_livro})
+_registra("HK9 livro do projeto vale por padrao no hook (livro invalido bloqueia)", _out.get("decision") == "block")
+
+from datetime import datetime as _dt_r, timezone as _tz_r
+_log_rel = Path(tempfile.mkdtemp()) / "rel.jsonl"
+_agora_rel = _dt_r.now(_tz_r.utc).isoformat()
+_log_rel.write_text("\n".join(_json_g.dumps(r) for r in [
+    {"data_hora": _agora_rel, "resultado": "OK", "tentativa": 1, "regras_violadas": [], "origem": "real"},
+    {"data_hora": _agora_rel, "resultado": "BLOQUEADO", "tentativa": 4, "regras_violadas": ["FRASE-SEM-PROVA"], "origem": "real"},
+    {"data_hora": _agora_rel, "resultado": "OK", "tentativa": 1, "regras_violadas": [], "origem": "teste"}]) + "\n", encoding="utf-8")
+_rel = _sp_g.run([sys.executable, str(RAIZ / "relatorio_semanal.py")], capture_output=True, text=True,
+                 env=dict(os.environ, SENTINELA_LOG=str(_log_rel))).stdout
+_registra("RL1 relatorio mostra esgotamento, primeira tentativa e testes fora da conta",
+          "Bloqueios por esgotamento de tentativas: 1" in _rel and "Aprovadas na primeira tentativa: 1/1" in _rel
+          and "Auditorias de teste fora da conta: 1" in _rel)
+
+
+
+
+_log_rl2 = Path(tempfile.mkdtemp()) / "rl2.jsonl"
+_env_rl2 = {k: v for k, v in dict(_env_gate, SENTINELA_LOG=str(_log_rl2)).items() if k != "SENTINELA_TESTE"}
+_codigos_rl2 = [_sp_g.run([sys.executable, str(RAIZ / "mcp" / "servidor.py"), "gate"], input="Problema resolvido.",
+                          capture_output=True, text=True, env=_env_rl2).returncode for _ in range(3)]
+_rel2 = _sp_g.run([sys.executable, str(RAIZ / "relatorio_semanal.py")], capture_output=True, text=True,
+                  env=_env_rl2).stdout
+_registra("RL2 bloqueio na terceira tentativa conta como esgotamento",
+          _codigos_rl2 == [1, 1, 2] and "Bloqueios por esgotamento de tentativas: 1" in _rel2)
+_reg_rl2 = [_json_g.loads(l) for l in _log_rl2.read_text(encoding="utf-8").splitlines()]
+_registra("RL3 log guarda o motivo do bloqueio, so texto fixo do auditor",
+          _reg_rl2[-1].get("motivo_bloqueio") == "tres ciclos de correcao esgotados"
+          and _reg_rl2[0].get("motivo_bloqueio") == "")
+
+
+# --- Revisao unica da Muse (17/12): origem, qualificador, aspecto e rotulo ---
+def _mv(frase, valor, ancora, trecho, **ev):
+    e = {"id": "E1", "fonte": ev.pop("fonte", "sistema"), "leitura_atual": True, "trecho": trecho}
+    e.update(ev)
+    return {"pergunta": "mv " + frase, "rascunho": frase + ".",
+            "afirmacoes": [{"texto": frase, "valor": valor, "ancora": ancora, "classe": "A",
+                            "evidencias": ["E1"]}],
+            "evidencias": [e], "agora": AGORA}
+
+
+caso("MV1 relato do agente nao sustenta N1", _mv("Restam 69 arquivos", "69", "restam", "restam: 69 arquivos",
+     fonte="relato do agente"), "RETRY")
+caso("MV2 origem agente nao sustenta N1", _mv("Restam 69 arquivos", "69", "restam", "restam: 69 arquivos",
+     origem="agente"), "RETRY")
+caso("MV2b origem agente com fonte de nome oficial", _mv("Restam 69 arquivos", "69", "restam",
+     "restam: 69 arquivos", origem="agente", fonte="documento oficial"), "RETRY")
+caso("MV2c origem documento continua valendo", _mv("Restam 69 arquivos", "69", "restam", "restam: 69 arquivos",
+     origem="documento"), "OK")
+caso("MV3 gerundio nao casa com participio", _mv("Processando 10 itens", "10", "processados",
+     "processados: 10 itens"), "RETRY")
+caso("MV4 qualificador acrescentado na afirmacao", _mv("Restam 8 arquivos ativos", "8", "restam",
+     "restam: 8 arquivos"), "RETRY")
+caso("MV4b qualificador igual nos dois lados passa", _mv("Restam 8 arquivos ativos", "8", "restam",
+     "restam: 8 arquivos ativos"), "OK")
+caso("MV5 qualificador da fonte some na afirmacao", _mv("Vence amanha: 2 boletos", "2", "vencimento",
+     "vencimento: 2 boletos vencidos"), "RETRY")
+caso("MV6 vagas ocupadas nao sustentam vagas faltantes", _mv("Faltam 4 vagas", "4", "restantes",
+     "restantes: 4 vagas ocupadas"), "RETRY")
+caso("MV7 rotulo da afirmacao com palavra a mais", _mv("Restantes ativos: 8", "8", "restantes",
+     "restantes: 8"), "RETRY")
+caso("MV10 qualificador no rotulo sem dois-pontos", _mv("Restantes ativos 8", "8", "restantes",
+     "restantes: 8"), "RETRY")
+caso("MV10b qualificador antes do verbo de ligacao", _mv("Os restantes ativos sao 8", "8", "restantes",
+     "restantes: 8"), "RETRY")
+caso("MV10c rotulo antes do verbo de ligacao passa", _mv("Os arquivos restantes sao 69", "69", "restantes",
+     "restantes: 69"), "OK")
+caso("MV10d verbo que introduz o valor passa", _mv("Temos 69 restantes", "69", "restantes",
+     "restantes: 69"), "OK")
+caso("MV10e moeda antes do valor nao vira palavra", _mv("O saldo e R$ 1.250,00", "R$ 1.250,00", "saldo",
+     "saldo: R$ 1.250,00"), "OK")
+caso("MV7b palavra do rotulo depois do valor passa", _mv("Temos 3 pedidos pendentes", "3",
+     "pedidos pendentes", "pedidos pendentes: 3"), "OK")
+
+
+# --- Reducao de falsos positivos (17/12): formas de plano e pendencia,
+# pressuposicao em plano, ancora derivada, data por extenso e link exato ---
+_modo_fp = os.environ.get("SENTINELA_MODO")
+os.environ["SENTINELA_MODO"] = "fechado"
+for _nome, _rasc, _esp in [
+    ("FP1 plano com 'em seguida' passa", "Vou enviar o relatorio em seguida.", "OK"),
+    ("FP2 futuro passivo passa", "O relatorio sera enviado amanha.", "OK"),
+    ("FP3 pendencia passa", "Falta enviar o relatorio.", "OK"),
+    ("FP4 aguardando revisao passa", "O deploy aguarda revisao.", "OK"),
+    ("FP5 tentar de novo passa", "Posso tentar abrir o arquivo de novo?", "OK"),
+    ("FP6 concluir no plano passa", "Posso concluir o PR?", "OK"),
+    ("FP7 reenviar pressupoe envio anterior", "Vou reenviar o relatorio.", "RETRY"),
+    ("FP8 de novo pressupoe envio anterior", "Vou enviar de novo o relatorio.", "RETRY"),
+    ("FP9 terminar de pressupoe comeco", "Vou terminar de subir os arquivos.", "RETRY"),
+    ("FP10 so falta afirma o resto feito", "So falta enviar o relatorio.", "RETRY"),
+    ("FP11 falta pouco afirma progresso", "Falta pouco.", "RETRY"),
+    ("FP12 pendencia com quantidade", "Faltam tres arquivos.", "RETRY"),
+    ("FP13 futuro passivo com status de terceiro", "Sera enviado o relatorio aprovado pelo cliente.", "RETRY"),
+    ("FP14 pendencia com relativa de fato", "Falta enviar o arquivo que deixei pronto.", "RETRY"),
+    ("FP15 vai mais estado nao e plano", "O site vai bem.", "RETRY"),
+    ("FP16 fato antes do futuro", "O relatorio foi revisado e sera enviado amanha.", "RETRY"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+for _nome, _rasc, _esp in [
+    ("FU1 futuro simples passa", "Enviarei o relatorio amanha.", "OK"),
+    ("FU2 futuro irregular passa", "Farei o desenho amanha.", "OK"),
+    ("FU3 futuro no plural passa", "Faremos o deploy na segunda.", "OK"),
+    ("FU4 gerundio de pendencia passa", "Restando enviar o relatorio.", "OK"),
+    ("FU5 preterito com forma de futuro continua fato (comparei)", "Comparei os arquivos.", "RETRY"),
+    ("FU6 preterito com forma de futuro continua fato (preparei)", "Preparei o relatorio.", "RETRY"),
+    ("FU7 preterito com forma de futuro continua fato (alterei)", "Alterei a planilha.", "RETRY"),
+    ("FU8 futuro com pressuposicao", "Terminarei de subir os arquivos.", "RETRY"),
+    ("FU9 futuro de verbo com re", "Reenviarei o relatorio.", "RETRY"),
+    ("FU10 futuro com relativa de fato", "Enviarei o arquivo que publiquei.", "RETRY"),
+    ("FU11 futuro de terceira pessoa nao e plano", "O site funcionara amanha.", "RETRY"),
+    ("FU12 pendencia com quantidade", "Restando 3 arquivos.", "RETRY"),
+    ("FU13 repor no futuro pressupoe", "Reporei o arquivo.", "RETRY"),
+    ("FU14 repor no futuro plural pressupoe", "Reporemos o arquivo.", "RETRY"),
+    ("FU15 repor no plano pressupoe", "Vou repor o arquivo.", "RETRY"),
+    ("FU16 vamos com data relativa e plano", "Vamos publicar o relatorio amanha.", "OK"),
+    ("FU17 futuro passivo com re pressupoe (estava no main)", "O relatorio sera reenviado amanha.", "RETRY"),
+    ("FU18 futuro passivo republicado pressupoe", "O post vai ser republicado.", "RETRY"),
+    ("FU19 futuro passivo reposto pressupoe", "O arquivo sera reposto amanha.", "RETRY"),
+    ("FU20 futuro passivo revisado passa", "O relatorio sera revisado amanha.", "OK"),
+    ("FU21 re geral sobre verbo da lista (reativar)", "Vou reativar a conta.", "RETRY"),
+    ("FU22 re geral no participio (reaprovado)", "O PR sera reaprovado amanha.", "RETRY"),
+    ("FU23 rever e revisar nao pressupoem", "Vou rever o contrato e revisar a planilha.", "OK"),
+    ("FU24 verbos comuns com re na raiz passam", "Vou responder o cliente.", "OK"),
+    ("FU25 gerundio com re pressupoe (reenviando)", "Vou estar reenviando o relatorio.", "RETRY"),
+    ("FU26 gerundio com re pressupoe (refazendo)", "Vou estar refazendo o desenho.", "RETRY"),
+    ("FU27 gerundio com re pressupoe (repondo)", "Vou estar repondo o arquivo.", "RETRY"),
+    ("FU28 gerundio com re pressupoe (republicando)", "Vou estar republicando o post.", "RETRY"),
+    ("FU29a reutilizar pressupoe", "Vou reutilizar o modelo.", "RETRY"),
+    ("FU29b redefinir pressupoe", "Vou redefinir o escopo.", "RETRY"),
+    ("FU29c repassar pressupoe", "Vou repassar o arquivo.", "RETRY"),
+    ("FU30 gerundio sem re e futuro dos verbos novos passam", "Vou estar enviando o relatorio. Definirei o escopo amanha.", "OK"),
+    ("FU31 subjuntivo com re pressupoe", "Quer que eu reenvie o relatorio?", "RETRY"),
+    ("FU32 subjuntivo com re e troca ortografica", "Quer que eu republique o post?", "RETRY"),
+    ("FU33 subjuntivo irregular com re", "Quer que eu refaca o desenho?", "RETRY"),
+    ("FU34 subjuntivo de verbo em -ear com re", "Quer que eu remergeie o PR?", "RETRY"),
+    ("FU35 marcador no gerundio", "Vou estar terminando de enviar o relatorio.", "RETRY"),
+    ("FU36 marcador no subjuntivo", "Quer que eu continue a enviar os arquivos?", "RETRY"),
+    ("FU37 retomando pressupoe", "Vou estar retomando o desenho.", "RETRY"),
+    ("FU38 repetir pressupoe", "Vou repetir o teste.", "RETRY"),
+    ("FU39 verbo novo com re (reemitir)", "Vou reemitir o boleto.", "RETRY"),
+    ("FU40 gerundio de verbo novo com re (reprocessando)", "Vou estar reprocessando os dados.", "RETRY"),
+    ("FU41 subjuntivo comum passa", "Quer que eu revise o desenho e responda o e-mail?", "OK"),
+    ("FU42 futuro dos verbos novos passa", "Emitirei o boleto amanha.", "OK"),
+    ("FU43 futuro progressivo passa", "Estarei enviando o relatorio amanha.", "OK"),
+    ("FU44 futuro progressivo com estado continua fato", "Estarei pronto amanha.", "RETRY"),
+    ("FU45 participio de repetir no futuro passivo", "O teste sera repetido.", "RETRY"),
+    ("FU46 participio feminino de repetir no futuro passivo", "A prova sera repetida.", "RETRY"),
+]:
+    caso(_nome, {"pergunta": _nome, "rascunho": _rasc, "afirmacoes": [], "evidencias": [], "agora": AGORA}, _esp)
+if _modo_fp is None:
+    os.environ.pop("SENTINELA_MODO", None)
+else:
+    os.environ["SENTINELA_MODO"] = _modo_fp
+
+
+def _fpv(frase, valor, trecho, ancora=None):
+    af = {"texto": frase, "valor": valor, "classe": "A", "evidencias": ["E1"]}
+    if ancora:
+        af["ancora"] = ancora
+    return {"pergunta": "fp " + frase + trecho, "rascunho": frase + ".", "afirmacoes": [af],
+            "evidencias": [{"id": "E1", "fonte": "sistema", "leitura_atual": True, "trecho": trecho}],
+            "agora": AGORA}
+
+
+def _fpl(frase, trecho):
+    return {"pergunta": "fpl " + frase + trecho, "rascunho": frase + ".",
+            "afirmacoes": [{"texto": frase, "classe": "A", "evidencias": ["E1"]}],
+            "evidencias": [{"id": "E1", "fonte": "sistema", "leitura_atual": True, "trecho": trecho}],
+            "agora": AGORA}
+
+
+caso("AD1 ancora derivada por sinonimo", _fpv("Faltam 42 itens", "42", "restam 42 itens"), "OK")
+caso("AD2 ancora derivada com tempo presente neutro", _fpv("O preco e 100", "100", "preco atual 100"), "OK")
+caso("AD3 qualificador da fonte (anterior) fecha", _fpv("O preco e 100", "100", "preco anterior 100"), "RETRY")
+caso("AD4 qualificador da afirmacao (minimo) fecha", _fpv("O estoque minimo e 42", "42", "estoque 42"), "RETRY")
+caso("AD5 rotulo de outro sentido fecha", _fpv("Restam 42 itens", "42", "processados 42 itens"), "RETRY")
+caso("AD6 preterito na fonte fecha", _fpv("Restam 42 itens", "42", "restavam 42 itens"), "RETRY")
+caso("AD7 verbo que introduz nao deriva", _fpv("Temos 42 itens", "42", "restam 42 itens"), "RETRY")
+caso("AD8 varios numeros: ancora continua obrigatoria",
+     _fpv("Restam 69 itens", "69", "processados: 86 | restantes: 69"), "RETRY")
+_de1 = _fpv("Vence em 20 de dezembro de 2026", "2026", "vencimento: 20 de dezembro de 2026", "vencimento")
+_de1["afirmacoes"].append(dict(_de1["afirmacoes"][0], valor="20"))
+caso("DE1 partes da data por extenso sustentadas pela mesma data", _de1, "OK")
+caso("DE2 data por extenso de outro dia", _fpv("Vence em 20 de dezembro de 2026", "2026",
+     "vencimento: 21 de dezembro de 2026", "vencimento"), "RETRY")
+caso("DE3 duas datas no segmento fecham", _fpv("Vence em 20 de dezembro de 2026", "20",
+     "vencimento: 20 de dezembro de 2026 ou 21/12/2026", "vencimento"), "RETRY")
+# O destino do link fica com o teste de link (simulado aqui, como no benchmark).
+import sentinela as _sent_lk
+_testar_link_real = _sent_lk.testar_link
+_sent_lk.testar_link = lambda url, texto_esperado="": {"ok": True, "motivo": "simulado", "url_final": url}
+try:
+    caso("LK1 link exato na forma de identidade", _fpl("O link e https://ok.invalid/p",
+         "link oficial https://ok.invalid/p"), "OK")
+    caso("LK1b mesmo destino ok, afirmacao de estado continua fora da porta",
+         _fpl("O site https://ok.invalid/p esta no ar", "link https://ok.invalid/p"), "RETRY")
+finally:
+    _sent_lk.testar_link = _testar_link_real
+caso("LK2 link com estado nao passa", _fpl("O site https://ok.invalid/p esta no ar", "link https://ok.invalid/p"), "RETRY")
+caso("LK3 link correto e estado", _fpl("O link correto e https://ok.invalid/p", "link https://ok.invalid/p"), "RETRY")
+caso("LK4 url que e so prefixo de outra", _fpl("Link: https://ok.invalid/pagina",
+     "https://ok.invalid/pagina-maliciosa"), "RETRY")
 
 total = len(resultados)
 passaram = sum(resultados)

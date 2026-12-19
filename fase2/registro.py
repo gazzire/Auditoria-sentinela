@@ -459,7 +459,8 @@ def registrar_ferramenta(identificador, funcao, campos=None, guardar_saida=False
     """Registra uma ferramenta executavel e os campos do recibo.
 
     campos: dict nome -> "opaco" ou "sensivel". Campo sensivel e
-    guardado so como hash SHA-256 (I3). O registro em memoria nao
+    guardado so como HMAC-SHA256 com subchave local (I3; ver
+    _hash_sensivel). O registro em memoria nao
     basta: quem vale e o selo persistido no livro."""
     _FERRAMENTAS[identificador] = {"funcao": funcao, "campos": campos or {},
                                    "guardar_saida": bool(guardar_saida)}
@@ -522,9 +523,20 @@ def _extrair_recibo(ferramenta, resposta):
         if isinstance(resposta, dict) and nome in resposta:
             valor = resposta[nome]
             if tipo == "sensivel":
-                valor = hashlib.sha256(str(valor).encode("utf-8")).hexdigest()
+                kid_s, valor = _hash_sensivel(valor)
+                recibo["kid_sensivel"] = kid_s
             recibo[nome] = valor
     return recibo
+
+
+def _hash_sensivel(valor):
+    """Campo sensivel vira HMAC-SHA256 com uma subchave derivada da chave
+    local, nunca SHA-256 puro: sem a chave, um dicionario de e-mails ou
+    telefones nao reverte o valor. Devolve (kid, hex). Quem tem a chave
+    local consegue conferir; isso e "quem controla a maquina"."""
+    kid, chave = _chave()
+    subchave = hmac.new(chave, b"sentinela/campo-sensivel/v1", hashlib.sha256).digest()
+    return kid, hmac.new(subchave, str(valor).encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def executar(senha_id, carga):

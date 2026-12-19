@@ -16,6 +16,7 @@ def main() -> None:
         return
     limite = datetime.now(timezone.utc) - timedelta(days=7)
     registros = []
+    testes = 0
     for linha in LOG.read_text(encoding="utf-8").splitlines():
         try:
             r = json.loads(linha)
@@ -25,6 +26,8 @@ def main() -> None:
             # Auditorias de teste nao entram na linha de base.
             if quando >= limite and r.get("origem", "real") != "teste":
                 registros.append(r)
+            elif quando >= limite:
+                testes += 1
         except Exception:
             continue
     if not registros:
@@ -37,6 +40,29 @@ def main() -> None:
     print(f"Aprovadas: {resultados.get('OK', 0)}")
     print(f"RETRY: {resultados.get('RETRY', 0)}")
     print(f"Bloqueadas: {resultados.get('BLOQUEADO', 0)}")
+    print(f"Nao verificadas: {resultados.get('NAO VERIFICADO', 0)}")
+    # Atrito: bloqueio por esgotamento de tentativas (a regra travou uma
+    # tarefa ate o fim) e taxa de aprovacao na primeira tentativa.
+    # O auditor bloqueia na 3a tentativa reprovada ("tres ciclos de correcao
+    # esgotados") ou quando a mesma falha se repete em duas versoes seguidas.
+    # Log antigo, sem o motivo: conta como esgotamento a partir da 3a.
+    def _motivo(r):
+        if "motivo_bloqueio" in r:
+            return r.get("motivo_bloqueio") or ""
+        return "tres ciclos de correcao esgotados" if int(r.get("tentativa", 0) or 0) >= 3 else ""
+    bloqueados = [r for r in registros if r.get("resultado") == "BLOQUEADO"]
+    esgotadas = sum(1 for r in bloqueados if "esgotad" in _motivo(r))
+    repetidas = sum(1 for r in bloqueados if "mesma falha" in _motivo(r))
+    outros_bloqueios = len(bloqueados) - esgotadas - repetidas
+    primeiras = [r for r in registros if int(r.get("tentativa", 1) or 1) == 1]
+    ok_primeira = sum(1 for r in primeiras if r.get("resultado") == "OK")
+    print(f"Bloqueios por esgotamento de tentativas: {esgotadas}")
+    print(f"Bloqueios por falha repetida em duas versoes: {repetidas}")
+    if outros_bloqueios:
+        print(f"Bloqueios por outro motivo: {outros_bloqueios}")
+    if primeiras:
+        print(f"Aprovadas na primeira tentativa: {ok_primeira}/{len(primeiras)}")
+    print(f"Auditorias de teste fora da conta: {testes}")
     if regras:
         print("Regra que mais reprovou: " + regras.most_common(1)[0][0])
         for regra, total in regras.most_common():
@@ -60,6 +86,8 @@ def main() -> None:
             print(f"  {tipo}: {total}")
         com_sentinela = sum(1 for c in semana if c.get("sentinela_rodou"))
         print(f"  Dessas, com a Sentinela tendo rodado: {com_sentinela}")
+        falsos = sum(1 for c in semana if "falso" in str(c.get("tipo", "")).lower())
+        print(f"  Falsos positivos confirmados pelo usuario: {falsos}")
 
 
 if __name__ == "__main__":

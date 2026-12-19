@@ -14,11 +14,39 @@ Um auditor independente para respostas de agentes de IA. Antes de uma resposta c
 
 | | |
 |---|---|
-| **Implementado** | versão 2.2, auditor em Python puro, testes de regressão: <!--testes-->370/370<!--/testes--> aprovados (contagem gerada pela execução) |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->575/575<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
-| **Implantação** | fase 1 da 3.0 (medição) |
+| **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; publicação no PyPI preparada e adiada (PR #20) |
 
-Desenho não é implementação: o que roda hoje é a 2.2.
+Desenho não é implementação: cada peça da 3.0 só conta como implementada depois de fundida na main com CI verde.
+
+## Como nasceu
+
+A Sentinela foi construída em um único dia, 17 de dezembro de 2026, entre o dono e duas inteligências artificiais em rodadas divergentes: uma propunha, a outra atacava começando pelas invariantes, e o dono decidia cada fusão.
+
+Os números, conferidos no GitHub e na execução:
+
+- **25 pull requests fundidos** no dia (do #1 ao #29), cada PR de código com testes que falham no código anterior e CI verde antes da fusão. O primeiro commit do repositório é das 07h26 e a última fusão do dia, a do PR #29, das 21h17 (horário de Brasília).
+- **Testes de regressão:** contagem no quadro acima, gerada pela execução. **Fase 2:** 73 testes.
+- **Benchmark sintético:** 0 escapes em 58 ataques; alarmes falsos de 7 para 1 em 18 casos legítimos (o ASO-6, declarado: a evidência não prova a ação).
+- **Uso real (modo fechado):** 0 escapes em 125 respostas a barrar; 3 alarmes falsos declarados em 65.
+- **Gerador de variações:** 12894 frases combinadas por família, 0 escapes em 9130 e 0 alarmes falsos em 3764, rodando no CI.
+- **Conjunto escondido do revisor:** 284 casos em 8 famílias; os 11 escapes achados em duas rodadas foram reproduzidos e fechados, cada um com teste que falha no código anterior.
+- **Escapes conhecidos:** o ANC-8, único da lista, foi fechado no PR #23 e saiu da lista em PR próprio.
+- A guarda da lista de escapes foi **provada nos dois sentidos**: deixa passar o certo (PR #19) e barra o errado (PR #21, fusão bloqueada).
+- A branch principal é protegida: nenhum código entra sem os testes e a guarda verdes, administradores incluídos.
+
+O método virou regra do projeto: quem escreve o código não aprova o código. Toda mudança passa por revisão cruzada com ataque adversarial antes de fundir, e escape conhecido não funde.
+
+### Registro do dia, 17 de dezembro de 2026
+
+O dia inteiro foi de trabalho contínuo: cerca de 16 horas, das 5h da manhã às 22h05, com a Sentinela nascendo às 06h03 e a última fusão às 21h17. O fechamento do dia:
+
+- **575 testes de regressão verdes** no main, mais 73 da fase 2.
+- **Escapes conhecidos: zero.** O benchmark sintético fecha com 0 escapes em 58 ataques e 1 alarme falso declarado em 18.
+- **Alarme falso reduzido à noite:** nas 94 formas legítimas do revisor, as barradas por engano caíram de 43 para 6 entre o código das 17h48 e o fechamento, sem abrir escape novo. As rodadas da noite abriram as portas da data completa, do link exato, da âncora derivada, dos planos em forma fechada e do futuro simples em primeira pessoa, cada uma fechando a porta para a pressuposição de ação anterior, inclusive na forma com "re".
+- **O relatório semanal ganhou a contagem certa de esgotamento:** o relatório contava a partir da quarta tentativa e a Sentinela bloqueia na terceira; corrigido no PR #27, com o motivo do bloqueio gravado no log.
+- **A verificação final é o uso real:** a Sentinela audita as respostas da IA que a chama, e o relatório semanal mostra quantas auditorias rodaram. Num aplicativo sem portão obrigatório, a cobertura depende de a IA chamar a Sentinela; o relatório torna isso visível.
 
 ## Por que existe
 
@@ -132,20 +160,32 @@ Variáveis de ambiente:
 
 ## Limites
 
-Escapes conhecidos: 1 (ANC-8). A lista guardada fica em `benchmark/escapes_conhecidos.json`: escape fora da lista reprova o benchmark, escape da lista que deixar de escapar tambem reprova, e entrada nova so entra em PR proprio sem tocar `sentinela.py`.
+Escapes conhecidos: 0. O ANC-8 foi fechado pela regra do rotulo antes do valor (PR #23) e saiu da lista em PR proprio, como a guarda exige. A lista guardada fica em `benchmark/escapes_conhecidos.json`: escape fora da lista reprova o benchmark, id da lista que nao existe reprova, escape da lista que deixou de escapar gera aviso para a limpeza, e a lista so muda em PR proprio sem tocar `sentinela.py`.
 
-A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. Rotulo de uma palavra que divide o radical com o substantivo da afirmacao pode casar sem o sentido combinar; esse caso entra no benchmark como escape conhecido declarado.
+A coerencia da ancora e lexica: ela pega o desvio de rotulo, nao o de sentido. A ultima palavra de conteudo antes do valor (com ou sem ":", pulando verbo de ligacao) precisa ser do rotulo da fonte. Limite: qualificador escrito antes do rotulo ("os ativos restantes sao 8" contra "restantes: 8") ainda passa, porque a regra nao separa adjetivo de substantivo.
+
+Qualificadores do valor por igualdade: as palavras logo depois do numero precisam ser as mesmas na afirmacao e na fonte, nos dois sentidos ("2 boletos vencidos" nao sustenta "2 boletos"; "8 arquivos" nao sustenta "8 arquivos ativos"), e as ultimas palavras antes do ":" na afirmacao precisam ser o rotulo da fonte. Gerundio ("processando") nunca casa com participio ("processados"). Limite: quando a fonte nao traz palavra nenhuma depois do numero ("restam: 69"), a afirmacao pode trazer uma unidade ("restam 69 arquivos"); por isso "restam 69 ativos" passa contra "restam: 69". Declarar a unidade na fonte fecha esse caso.
+
+Formas permitidas no modo fechado, alem de pergunta, oferta e negacao: plano em primeira pessoa ("vou enviar em seguida"), futuro passivo ("o relatorio sera enviado amanha") e pendencia ("falta enviar", "aguarda revisao"). O resto da oracao continua conferido. Continuam como fato: plano que pressupoe acao anterior ("reenviar", "de novo", "terminar de", "continuar a", "voltar a", "retomar"), salvo com "tentar" ("posso tentar de novo?"), e pendencia que afirma o resto feito ("so falta", "falta pouco") ou quantidade ("faltam tres arquivos"). Prefixo "re": uma palavra que comeca com "re" e cujo resto e forma (infinitivo, futuro de primeira pessoa, participio, gerundio ou subjuntivo, com as trocas ortograficas: "republique", "recorrija", "remergeie") de um verbo de acao da lista `_VERBOS_FUTURO` pressupoe acao anterior ("reativar", "sera reaprovado", "reenviarei"), em qualquer forma permitida. Raiz de menos de 4 letras fica de fora ("rever", "reler"), e verbo cuja raiz nao esta na lista nao pressupoe nada ("responder", "remover", "registrar"). Os marcadores "terminar de", "continuar a", "voltar a", "acabar de" e "retomar" valem tambem no gerundio e no subjuntivo, e "repetir" pressupoe acao anterior em qualquer forma. Limites: verbo de acao fora da lista com "re" ("refatorar") passa; "Posso repetir a pergunta?" e barrado (alarme falso declarado).
+
+Futuro simples de primeira pessoa ("enviarei amanha", "faremos o deploy") passa so para os verbos de uma lista fechada (`_VERBOS_FUTURO`). O motivo: pela terminacao, o futuro de um verbo tem a forma do preterito de outro ("comparei", "preparei", "alterei" sao preterito), e uma regra por terminacao deixaria o passado passar como plano. Verbo fora da lista no futuro continua barrado (alarme falso declarado). Futuro de terceira pessoa ("o site funcionara") nao e plano e continua barrado.
+
+Ancora derivada: sem ancora declarada e com um numero so na evidencia citada, o rotulo vem das palavras logo antes do valor e precisa casar palavra a palavra com o rotulo inteiro de um segmento (igualdade ou sinonimo da tabela, nunca radical). Com varios numeros, a ancora continua obrigatoria. Palavras de tempo presente ("atual", "vigente", "hoje", "agora") sao neutras no rotulo; qualquer outro qualificador ("anterior", "minimo") fecha a porta.
+
+Data por extenso: um valor que e parte de uma data completa na afirmacao ("20 de dezembro de 2026", "20/12/2026") e conferido pela data inteira do segmento da ancora. Link exato: so a forma de identidade ("o link e <url>", "<rotulo>: <url>") com a URL inteira igual a uma URL do trecho sustenta N1; palavra de estado ("no ar", "funciona", "correto") fecha a porta, e o destino continua com o teste de link.
+
+Evidencia com origem declarada fora da lista externa (agente, assistente, relato) ou com fonte que nomeia o proprio agente vale no maximo N3: o agente nao prova o proprio relato. Sem origem declarada, vale como antes; quem captura a origem de verdade e o livro da fase 2.
 
 Ferramenta registrada sem campos de recibo fecha como executada com recibo vazio: sem identificador declarado, nao ha o que conferir no destino, e a conferencia fica so no livro.
 
 
-Campo sensivel do recibo e guardado como hash SHA-256 sem sal: valor de baixa entropia, como e-mail ou telefone, pode ser revertido por dicionario. O hash protege contra leitura direta, nao contra adivinhacao.
+Campo sensivel do recibo e guardado como HMAC-SHA256 com uma subchave derivada da chave local (nao mais SHA-256 puro): sem a chave, um dicionario de e-mails ou telefones nao reverte o valor. Limite: quem tem acesso a chave local (quem controla a maquina) consegue conferir um palpite.
 
 
 A assinatura local (HMAC-SHA256, chave gerada na maquina) detecta alteracao por quem nao tem a chave. Contra quem controla a maquina, so a ancora externa da cabeca da cadeia protege, como adaptador opcional desligado por padrao.
  honestos
 
-- A 2.2 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
+- A 2.3 audita texto e evidências declaradas. Não executa a construção nem testa o produto entregue.
 - Depende das evidências que o gerador declara. A extração independente reduz, mas não elimina, evidência fraca bem declarada. A 3.0 foi desenhada para fechar esse furo.
 - Roda quando o agente a chama. Não é um portão da plataforma.
 - A detecção de ações e de status é por famílias de padrões em português, com guardas para pergunta, negação e pendência. Paráfrases fora das famílias escapam; isso é papel do divergente da 3.0.
@@ -162,7 +202,7 @@ Ele foi refinado em rodadas entre duas IAs com papéis convergente e divergente,
 ## Estrutura
 
 ```
-sentinela.py                    auditor (2.2)
+sentinela.py                    auditor (2.3)
 testes_regressao.py             testes; --readme atualiza a contagem acima
 relatorio_semanal.py            relatório a partir do log real
 assuntos_fechados.exemplo.json  modelo da lista de temas bloqueados
@@ -179,6 +219,23 @@ Encontrou um caso em que a Sentinela aprova algo errado? Abra uma issue com o pa
 ## Autor e licença
 
 Projeto de portfólio de André Luiz Gazire Maia ([GAZIRE.inc](https://github.com/gazzire)). Licença [MIT](LICENSE).
+
+## Lista de "pronto"
+
+Um PR só é apresentado para fusão quando tudo isto foi conferido na execução, nunca de memória:
+
+- [ ] Invariantes I1, I2 e I3 conferidas (`python3 fase2/testes_invariantes.py --repo`).
+- [ ] Cada teste novo falha no código anterior (prova de que testa algo).
+- [ ] Regressão e fase 2 passando (`testes_regressao.py`, `fase2/testes_fase2.py`).
+- [ ] Benchmark sintético sem escape novo (`benchmark/benchmark.py`).
+- [ ] Uso real sem escape (`benchmark/uso_real.py`).
+- [ ] Gerador de variações sem escape (`benchmark/gerador_variacoes.py`).
+- [ ] Conjunto escondido do revisor sem escape (roda só no fim, contra o código já corrigido).
+- [ ] README e números batendo com a execução.
+- [ ] CI completo verde e `guarda-lista: success`.
+- [ ] Quem escreveu não aprova: a fusão é do dono.
+
+Alarme falso não abre nova rodada de revisão: vira limite declarado. Nova rodada só por escape.
 
 ## Guarda da lista de escapes conhecidos
 
@@ -200,12 +257,55 @@ Tres canais, o mesmo auditor:
   no log as auditorias da mesma pergunta normalizada numa janela de 24
   horas (`SENTINELA_JANELA_HORAS`). Todo resultado leva o
   `auditoria_id`, as reprovacoes anteriores da pergunta e as
-  reprovacoes da janela. Da quarta tentativa em diante, BLOQUEADO. O
+  reprovacoes da janela. A terceira tentativa reprovada sai BLOQUEADO (tres ciclos de correcao), e a mesma falha repetida em duas versoes seguidas tambem bloqueia. O
   relogio e do servidor: o `agora` do pacote e sobrescrito e fica
   registrado so como `agora_declarado`; divergencia maior que 5
   minutos sai como anomalia no resultado. Uma
   reformulacao de verdade escapa do bloqueio por pergunta, mas aparece
   no contador da janela: limite declarado.
+- **Resposta fechada por padrao (so no MCP):** pelo MCP quem chama e
+  o proprio agente, entao toda frase do rascunho precisa ser uma forma
+  sem afirmacao de fato (pergunta, oferta, plano, pedido, recomendacao,
+  reconhecimento curto ou negacao da propria acao) ou estar coberta
+  por uma afirmacao declarada, que passa pelo nivel de evidencia. Caso
+  contrario, falha `FRASE-SEM-PROVA`. Em vez de listar verbos proibidos
+  (lista sempre incompleta), a regra enumera as formas permitidas.
+  `SENTINELA_MODO=aberto` no servidor desliga; o pacote nao decide.
+  Gerador de variacoes: `python3 benchmark/gerador_variacoes.py` (12894 frases
+  combinadas por familia; escape 0/9130, falso positivo 0/3764).
+  Benchmark proprio: `python3 benchmark/uso_real.py` (190 respostas no
+  jeito que um agente escreve; reprova com qualquer escape).
+  Pergunta que pressupoe fato ("sabia que o cliente pagou?", "o
+  arquivo enviado ontem?") e conferida como afirmacao; pergunta direta
+  ao usuario sobre a acao dele ("voce ja enviou?") passa. Frase
+  parcialmente coberta por afirmacao declarada so passa se o resto
+  tambem for forma permitida.
+  Limites declarados: e uma regra por forma de frase, nao por sentido;
+  afirmacao de conhecimento geral sem fonte tambem e barrada; perguntas
+  sobre causa ("por que o deploy falhou?") e negacoes indiretas ("nao e
+  verdade que publiquei") sao barradas (falso positivo, nunca escape).
+- **Portao de entrega:** `python3 mcp/servidor.py gate [arquivo]` (ou
+  pela entrada padrao) recebe o pacote JSON ou o texto puro da resposta,
+  audita pelo mesmo caminho do MCP e sai com codigo 0 so com OK (1
+  RETRY ou nao verificado, 2 BLOQUEADO, 3 entrada invalida). Use antes
+  de mostrar a resposta: ela so sai com 0. Exemplos desligados por
+  padrao: `adaptadores/portao_api.py` (para quem monta o agente por API)
+  e `adaptadores/claude_code_stop_hook.py` (hook Stop do Claude Code:
+  resposta reprovada faz o Claude continuar e corrigir; no BLOQUEADO o
+  turno encerra com aviso). Para afirmar fatos no hook, o agente grava o
+  pacote em `.sentinela/pacote.json` com o mesmo rascunho da resposta.
+  Hook quebrado nunca e passe livre: erro de carga, erro interno ou
+  evento sem a resposta viram bloqueio com aviso. Depois de registrar o
+  hook, confira com `python3 adaptadores/claude_code_stop_hook.py
+  --autoteste`. Se o projeto tiver o livro da fase 2 em
+  `.sentinela/escritas.jsonl`, o hook o usa por padrao.
+  Limites declarados: no Claude Code o texto ja esta na tela quando o
+  hook roda (o hook obriga a correcao, nao esconde); em aplicativo de
+  conversa sem hook, o agente ainda pode responder sem passar pelo
+  portao; sem o livro, o trecho e o horario da evidencia sao declarados
+  pelo agente (limite da 2.x), inclusive na regra de fonte
+  desatualizada, que compara a fonte pelo nome e pelo rotulo do
+  segmento.
 - **CLI:** `python3 sentinela.py pacote.json`. No repositorio, o teste
   de link vem ligado; `SENTINELA_REDE=0` desliga. A CLI aceita o
   `agora` do pacote (caminho do dono e dos testes); o MCP nao.
