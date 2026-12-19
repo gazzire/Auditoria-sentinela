@@ -36,6 +36,23 @@ def extrair(padrao, texto):
     return m.group(1) if m else "nao encontrado"
 
 
+def fracao_ok(valor, modo):
+    """Toda contagem exige denominador maior que zero: amostra vazia
+    nao passa. modo: 'igual' (a == b), 'zero' (a == 0) ou 'medido'
+    (so exige denominador maior que zero)."""
+    m = re.fullmatch(r"(\d+)/(\d+)", str(valor).strip())
+    if not m:
+        return False
+    a, b = int(m.group(1)), int(m.group(2))
+    if b <= 0:
+        return False
+    if modo == "igual":
+        return a == b
+    if modo == "zero":
+        return a == 0
+    return True
+
+
 def rodar_uso_real():
     """Roda os casos de uso real com o mesmo isolamento do benchmark:
     log temporario, assuntos temporarios e link simulado."""
@@ -71,7 +88,7 @@ def rodar_uso_real():
     return f"{escapes}/{ruins}", f"{falsos}/{bons}"
 
 
-def main():
+def gerar():
     commit = sys.argv[1] if len(sys.argv) > 1 else "main"
     agora = datetime.now(timezone.utc)
     data = agora.astimezone(BRASILIA).strftime("%Y-%m-%d")
@@ -82,13 +99,13 @@ def main():
 
     codigo, saida = rodar([sys.executable, "testes_regressao.py"])
     regressao = extrair(r"REGRESSAO: (\d+/\d+)", saida)
-    ok = codigo == 0 and regressao != "nao encontrado"
+    ok = codigo == 0 and fracao_ok(regressao, "igual")
     tudo_ok = tudo_ok and ok
     linhas.append(("Testes de regressao", regressao, ok))
 
     codigo, saida = rodar([sys.executable, "fase2/testes_fase2.py"])
     fase2 = extrair(r"FASE2: (\d+/\d+)", saida)
-    ok = codigo == 0 and fase2 != "nao encontrado"
+    ok = codigo == 0 and fracao_ok(fase2, "igual")
     tudo_ok = tudo_ok and ok
     linhas.append(("Testes da fase 2", fase2, ok))
 
@@ -96,33 +113,39 @@ def main():
     escape = extrair(r"Taxa de escape: (\S+)", saida)
     conhecidos = extrair(r"Escapes conhecidos: (\S+)", saida)
     fp = extrair(r"Taxa de falso positivo: (\S+)", saida)
-    ok = codigo == 0 and escape.startswith("0/")
+    ok = codigo == 0 and fracao_ok(escape, "zero")
     tudo_ok = tudo_ok and ok
     linhas.append(("Benchmark sintetico, escapes", escape, ok))
-    linhas.append(("Escapes conhecidos", conhecidos, conhecidos == "0"))
-    linhas.append(("Benchmark sintetico, alarmes falsos declarados", fp, True))
+    ok = conhecidos == "0"
+    tudo_ok = tudo_ok and ok
+    linhas.append(("Escapes conhecidos", conhecidos, ok))
+    ok = fracao_ok(fp, "medido")
+    tudo_ok = tudo_ok and ok
+    linhas.append(("Benchmark sintetico, alarmes falsos declarados", fp, ok))
 
     escape_real, fp_real = rodar_uso_real()
-    ok = escape_real.startswith("0/")
+    ok = fracao_ok(escape_real, "zero")
     tudo_ok = tudo_ok and ok
     linhas.append(("Uso real, escapes", escape_real, ok))
-    linhas.append(("Uso real, alarmes falsos declarados", fp_real, True))
+    ok = fracao_ok(fp_real, "medido")
+    tudo_ok = tudo_ok and ok
+    linhas.append(("Uso real, alarmes falsos declarados", fp_real, ok))
 
     codigo, saida = rodar([sys.executable, "benchmark/gerador_variacoes.py"])
     escape_gen = extrair(r"Gerador \(modo fechado\): \d+ casos \| escape (\S+)", saida)
-    ok = codigo == 0 and escape_gen.startswith("0/")
+    ok = codigo == 0 and fracao_ok(escape_gen, "zero")
     tudo_ok = tudo_ok and ok
     linhas.append(("Gerador de variacoes, escapes", escape_gen, ok))
 
     codigo, saida = rodar([sys.executable, "sentinela.py", "exemplos/pacote_aprovado.json"])
-    ok = "RESULTADO: OK" in saida
+    ok = codigo == 0 and "RESULTADO: OK" in saida
     tudo_ok = tudo_ok and ok
     linhas.append(("Exemplo aprovado aceito", "OK" if ok else "falhou", ok))
 
     codigo, saida = rodar([sys.executable, "sentinela.py", "exemplos/pacote_reprovado.json"])
-    ok = "RESULTADO: OK" not in saida
+    ok = codigo != 0 and "RESULTADO: RETRY" in saida
     tudo_ok = tudo_ok and ok
-    linhas.append(("Exemplo reprovado barrado", "barrado" if ok else "passou", ok))
+    linhas.append(("Exemplo reprovado barrado (exige RETRY)", "RETRY" if ok else "falhou", ok))
 
     veredito = "FUNCIONANDO" if tudo_ok else "FALHOU"
     corpo = [f"# Prova semanal: {veredito}",
@@ -148,6 +171,33 @@ def main():
     (destino / "ULTIMA.md").write_text(texto, encoding="utf-8")
     print(texto)
     return 0 if tudo_ok else 1
+
+
+def main():
+    commit = sys.argv[1] if len(sys.argv) > 1 else "main"
+    try:
+        return gerar()
+    except Exception as erro:
+        agora = datetime.now(timezone.utc).astimezone(BRASILIA)
+        data = agora.strftime("%Y-%m-%d")
+        hora_br = agora.strftime("%H:%M")
+        texto = "\n".join([
+            "# Prova semanal: FALHOU",
+            "",
+            f"Data: {data}, {hora_br} (horario de Brasilia).",
+            f"Codigo provado: commit `{commit}` do main.",
+            "",
+            f"O gerador da prova nao concluiu: {type(erro).__name__}: {erro}",
+            "",
+            "A prova foi escrita como FALHOU para a pagina nao continuar",
+            "mostrando um veredito antigo. A execucao fica vermelha.",
+            ""])
+        destino = RAIZ / "provas"
+        destino.mkdir(exist_ok=True)
+        (destino / f"{data}.md").write_text(texto, encoding="utf-8")
+        (destino / "ULTIMA.md").write_text(texto, encoding="utf-8")
+        print(texto)
+        return 1
 
 
 if __name__ == "__main__":
