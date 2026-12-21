@@ -3,8 +3,15 @@
 [![testes](https://github.com/gazzire/auditoria-sentinela/actions/workflows/testes.yml/badge.svg)](https://github.com/gazzire/auditoria-sentinela/actions/workflows/testes.yml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B%2C%20sem%20dependencias-blue)](#instalação)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey)](LICENSE)
+[![prova semanal](https://img.shields.io/badge/prova%20semanal-ver%20a%20%C3%BAltima-brightgreen)](https://github.com/gazzire/auditoria-sentinela/blob/prova-semanal/provas/ULTIMA.md) [![PyPI](https://img.shields.io/pypi/v/auditoria-sentinela)](https://pypi.org/project/auditoria-sentinela/)
 
 > O agente disse que fez. A Sentinela pede a prova.
+
+```
+pip install auditoria-sentinela
+```
+
+Toda segunda-feira uma prova datada roda contra o código real e fica publicada neste repositório: [última prova semanal](https://github.com/gazzire/auditoria-sentinela/blob/prova-semanal/provas/ULTIMA.md). Se algo quebrar, a prova diz FALHOU em público.
 
 Um auditor independente para respostas de agentes de IA. Antes de uma resposta com números, datas, preços, links, listas ou anúncio de ação chegar ao usuário, a Sentinela confere o rascunho contra regras fixas e devolve **OK**, **RETRY**, **BLOQUEADO** ou **NÃO VERIFICADO**.
 
