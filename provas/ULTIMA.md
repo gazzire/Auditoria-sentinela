@@ -1,7 +1,7 @@
 # Prova semanal: FUNCIONANDO
 
-Data: 2026-12-19, 13:42 (horario de Brasilia).
-Codigo provado: commit `c143fe7` do main.
+Data: 2026-12-21, 09:33 (horario de Brasilia).
+Codigo provado: commit `7f9f483f754caa65bcb03b9ac88162b4e5c957e1` do main.
 
 | Verificacao | Resultado |
 | --- | --- |
@@ -14,11 +14,19 @@ Codigo provado: commit `c143fe7` do main.
 | Uso real, alarmes falsos declarados | 3/65 |
 | Gerador de variacoes, escapes | 0/9130 |
 | Exemplo aprovado aceito | OK |
-| Exemplo reprovado barrado | barrado |
+| Exemplo reprovado barrado (exige RETRY) | RETRY |
 
-Primeira prova, gerada em 19/12/2026 pela conversa GitHub rodando
-provas/gerar_prova.py do pedido de fusao 31 contra o commit c143fe7
-do main: as suites e os benchmarks rodaram contra o codigo do main
-nesta data. A partir da fusao do pedido 31, o GitHub gera esta prova
-sozinho toda segunda. Se algo falhar, esta pagina diz FALHOU e a
-execucao fica vermelha. Nenhum numero aqui e escrito a mao.
+Origem desta execucao: execucao local da conversa GitHub, em
+21/12/2026, rodando provas/gerar_prova.py do pedido de fusao 31
+contra o commit atual do main. O agendamento do GitHub ainda nao
+roda sozinho, porque o pedido de fusao 31 continua aberto, sem
+fusao. Nao foi uma execucao do GitHub Actions.
+
+O que mudou desde a prova anterior, de 19/12/2026: o main avancou
+do commit c143fe7 para o commit 7f9f483, com a fusao do pedido 20
+(publicacao no indice de pacotes) em 19/12/2026. As suites e os
+benchmarks rodaram de novo contra o codigo atual nesta data e os
+numeros sairam iguais aos da prova anterior: regressao 575/575,
+fase 2 73/73, escapes 0/58, uso real 0/125, gerador 0/9130. Se
+algo falhar, esta pagina diz FALHOU. Nenhum numero aqui e escrito
+a mao.
