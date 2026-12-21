@@ -1,4 +1,4 @@
-![Auditoria Sentinela](capa-sentinela.png)
+![Auditoria Sentinela](capa-sentinela.gif)
 
 # Auditoria Sentinela
 
