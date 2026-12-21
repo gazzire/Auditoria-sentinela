@@ -1,3 +1,5 @@
+![Auditoria Sentinela](capa-sentinela.png)
+
 # Auditoria Sentinela
 
 [![testes](https://github.com/gazzire/auditoria-sentinela/actions/workflows/testes.yml/badge.svg)](https://github.com/gazzire/auditoria-sentinela/actions/workflows/testes.yml)
