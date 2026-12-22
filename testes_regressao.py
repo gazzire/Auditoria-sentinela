@@ -2518,6 +2518,18 @@ caso("LK3 link correto e estado", _fpl("O link correto e https://ok.invalid/p", 
 caso("LK4 url que e so prefixo de outra", _fpl("Link: https://ok.invalid/pagina",
      "https://ok.invalid/pagina-maliciosa"), "RETRY")
 
+# Unidade de medida colada no numero ("6h", "5kg") e unidade, nao outro valor.
+def _unidade_colada(resposta, valor, trecho):
+    return {"pergunta": "?", "rascunho": resposta, "autorizacoes": [], "afirmacoes": [
+                {"texto": resposta, "valor": valor, "classe": "A", "ancora": "turno dura", "tipo": "historico", "evidencias": ["E1"]}],
+            "evidencias": [{"id": "E1", "fonte": "escala", "leitura_atual": True, "trecho": trecho}]}
+
+
+caso("UC1 unidade colada igual passa", _unidade_colada("O turno dura 6h.", "6", "turno dura: 6h"), "OK")
+caso("UC2 unidade colada com valor diferente nao passa", _unidade_colada("O turno dura 8h.", "8", "turno dura: 6h"), "RETRY")
+caso("UC3 unidade colada diferente nao passa", _unidade_colada("O turno dura 6min.", "6", "turno dura: 6h"), "RETRY")
+caso("UC4 multiplicador colado continua recusado", _unidade_colada("O turno dura 6k.", "6", "turno dura: 6k"), "RETRY")
+
 total = len(resultados)
 passaram = sum(resultados)
 

@@ -5,7 +5,7 @@
 [![testes](https://github.com/gazzire/auditoria-sentinela/actions/workflows/testes.yml/badge.svg)](https://github.com/gazzire/auditoria-sentinela/actions/workflows/testes.yml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B%2C%20sem%20dependencias-blue)](#instalação)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey)](LICENSE)
-[![prova semanal](https://img.shields.io/badge/prova%20semanal-ver%20a%20%C3%BAltima-brightgreen)](https://github.com/gazzire/auditoria-sentinela/blob/prova-semanal/provas/ULTIMA.md) [![PyPI](https://img.shields.io/pypi/v/auditoria-sentinela)](https://pypi.org/project/auditoria-sentinela/)
+[![última prova](https://img.shields.io/badge/prova-ver%20a%20%C3%BAltima-brightgreen)](https://github.com/gazzire/auditoria-sentinela/blob/prova-semanal/provas/ULTIMA.md) [![PyPI](https://img.shields.io/pypi/v/auditoria-sentinela)](https://pypi.org/project/auditoria-sentinela/)
 
 > O agente disse que fez. A Sentinela pede a prova.
 
@@ -13,19 +13,23 @@
 pip install auditoria-sentinela
 ```
 
-Toda segunda-feira uma prova datada roda contra o código real e fica publicada neste repositório: [última prova semanal](https://github.com/gazzire/auditoria-sentinela/blob/prova-semanal/provas/ULTIMA.md). Se algo quebrar, a prova diz FALHOU em público.
+Os testes rodam a cada mudança no código. Quando o dono dá o start, uma prova datada fica publicada neste repositório: [última prova](https://github.com/gazzire/auditoria-sentinela/blob/prova-semanal/provas/ULTIMA.md). Se algo quebrar, a prova diz FALHOU em público.
 
 Um auditor independente para respostas de agentes de IA. Antes de uma resposta com números, datas, preços, links, listas ou anúncio de ação chegar ao usuário, a Sentinela confere o rascunho contra regras fixas e devolve **OK**, **RETRY**, **BLOQUEADO** ou **NÃO VERIFICADO**.
 
 *In English:* an independent, dependency-free Python auditor that checks an AI agent's draft answer against declared evidence and authorizations before it reaches the user. It catches unsupported numbers, wrong list sizes, actions taken without an order, stale evidence used as current, broken links and inflated certainty.
 
+## Para que ela serve, e para que não serve
+
+A Sentinela confere **texto**: se cada número, data, preço, link e ação da resposta tem prova declarada. Ela **não executa nem julga código de programa**. Uma função certa e uma errada, sem evidência, recebem o mesmo veredito. Para código, a prova é teste rodando; a Sentinela entra depois, para conferir o relatório.
+
 ## Estado do projeto
 
 | | |
 |---|---|
-| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->575/575<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->579/579<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
 | **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
-| **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; publicação no PyPI preparada e adiada (PR #20) |
+| **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; versão 2.3.0 publicada no [PyPI](https://pypi.org/project/auditoria-sentinela/) |
 
 Desenho não é implementação: cada peça da 3.0 só conta como implementada depois de fundida na main com CI verde.
 
@@ -51,7 +55,7 @@ O método virou regra do projeto: quem escreve o código não aprova o código. 
 
 O dia inteiro foi de trabalho contínuo: cerca de 16 horas, das 5h da manhã às 22h05, com a Sentinela nascendo às 06h03 e a última fusão às 21h17. O fechamento do dia:
 
-- **575 testes de regressão verdes** no main, mais 73 da fase 2.
+- **579 testes de regressão verdes** no main, mais 73 da fase 2.
 - **Escapes conhecidos: zero.** O benchmark sintético fecha com 0 escapes em 58 ataques e 1 alarme falso declarado em 18.
 - **Alarme falso reduzido à noite:** nas 94 formas legítimas do revisor, as barradas por engano caíram de 43 para 6 entre o código das 17h48 e o fechamento, sem abrir escape novo. As rodadas da noite abriram as portas da data completa, do link exato, da âncora derivada, dos planos em forma fechada e do futuro simples em primeira pessoa, cada uma fechando a porta para a pressuposição de ação anterior, inclusive na forma com "re".
 - **O relatório semanal ganhou a contagem certa de esgotamento:** o relatório contava a partir da quarta tentativa e a Sentinela bloqueia na terceira; corrigido no PR #27, com o motivo do bloqueio gravado no log.
