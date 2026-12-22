@@ -1349,10 +1349,18 @@ def _e_intervalo(texto_apos_numero: str) -> bool:
     return bool(re.match(r"\s*(?:[-–~]|a|ate|até|ou)\s*[+-]?\d", texto_apos_numero))
 
 
+_UNIDADES_COLADAS = "h|hs|hrs|min|kg|g|mg|km|cm|mm|ml|l|gb|mb|tb"
+
+
 def _palavra_apos(texto: str):
     """Primeira palavra depois do numero, normalizada. None em fim
     de segmento ou pontuacao. Sufixo colado no numero nao e numero
     puro: devolve a marca "COLADO"."""
+    unidade = re.match(r"(%s)\b" % _UNIDADES_COLADAS, texto, re.IGNORECASE)
+    if unidade:
+        # Unidade de medida colada ("8h", "5kg") e a unidade do numero. "k" e
+        # "m" ficam fora: multiplicam ou confundem o valor.
+        return norm(unidade.group(1))
     if texto[:1].isalpha() or re.match(r"/\d", texto):
         # Sufixo colado ("10k") ou parte de data ("20/12"): nao e numero puro.
         return "COLADO"
