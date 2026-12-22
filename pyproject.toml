@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "auditoria-sentinela"
-version = "2.3.0"
+version = "2.3.1"
 description = "Auditor deterministico de respostas de IA: confere fatos, numeros, links e acoes contra evidencias antes da entrega."
 readme = "README.md"
 requires-python = ">=3.10"
