@@ -11,59 +11,9 @@
 
 > O agente disse que fez. A Sentinela pede a prova.
 
-```
-pip install auditoria-sentinela
-```
+[A ideia](#a-ideia) · [Comece agora](#instalação) · [Arquitetura](#arquitetura) · [Limites](#limites)
 
-Os testes rodam a cada mudança no código. Quando o dono dá o start, uma prova datada fica publicada neste repositório: [última prova](https://github.com/gazzire/auditoria-sentinela/blob/prova-semanal/provas/ULTIMA.md). Se algo quebrar, a prova diz FALHOU em público.
-
-Um auditor independente para respostas de agentes de IA. Antes de uma resposta com números, datas, preços, links, listas ou anúncio de ação chegar ao usuário, a Sentinela confere o rascunho contra regras fixas e devolve **OK**, **RETRY**, **BLOQUEADO** ou **NÃO VERIFICADO**.
-
-*In English:* an independent, dependency-free Python auditor that checks an AI agent's draft answer against declared evidence and authorizations before it reaches the user. It catches unsupported numbers, wrong list sizes, actions taken without an order, stale evidence used as current, broken links and inflated certainty.
-
-## Para que ela serve, e para que não serve
-
-A Sentinela confere **texto**: se cada número, data, preço, link e ação da resposta tem prova declarada. Ela **não executa nem julga código de programa**. Uma função certa e uma errada, sem evidência, recebem o mesmo veredito. Para código, a prova é teste rodando; a Sentinela entra depois, para conferir o relatório.
-
-## Estado do projeto
-
-| | |
-|---|---|
-| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->579/579<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
-| **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
-| **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; versão 2.3.0 publicada no [PyPI](https://pypi.org/project/auditoria-sentinela/) |
-
-Desenho não é implementação: cada peça da 3.0 só conta como implementada depois de fundida na main com CI verde.
-
-## Como nasceu
-
-A Sentinela foi construída em um único dia, 17 de dezembro de 2026, entre o dono e duas inteligências artificiais em rodadas divergentes: uma propunha, a outra atacava começando pelas invariantes, e o dono decidia cada fusão.
-
-Os números, conferidos no GitHub e na execução:
-
-- **25 pull requests fundidos** no dia (do #1 ao #29), cada PR de código com testes que falham no código anterior e CI verde antes da fusão. O primeiro commit do repositório é das 07h26 e a última fusão do dia, a do PR #29, das 21h17 (horário de Brasília).
-- **Testes de regressão:** contagem no quadro acima, gerada pela execução. **Fase 2:** 73 testes.
-- **Benchmark sintético:** 0 escapes em 58 ataques; alarmes falsos de 7 para 1 em 18 casos legítimos (o ASO-6, declarado: a evidência não prova a ação).
-- **Uso real (modo fechado):** 0 escapes em 125 respostas a barrar; 3 alarmes falsos declarados em 65.
-- **Gerador de variações:** 12894 frases combinadas por família, 0 escapes em 9130 e 0 alarmes falsos em 3764, rodando no CI.
-- **Conjunto escondido do revisor:** 284 casos em 8 famílias; os 11 escapes achados em duas rodadas foram reproduzidos e fechados, cada um com teste que falha no código anterior.
-- **Escapes conhecidos:** o ANC-8, único da lista, foi fechado no PR #23 e saiu da lista em PR próprio.
-- A guarda da lista de escapes foi **provada nos dois sentidos**: deixa passar o certo (PR #19) e barra o errado (PR #21, fusão bloqueada).
-- A branch principal é protegida: nenhum código entra sem os testes e a guarda verdes, administradores incluídos.
-
-O método virou regra do projeto: quem escreve o código não aprova o código. Toda mudança passa por revisão cruzada com ataque adversarial antes de fundir, e escape conhecido não funde.
-
-### Registro do dia, 17 de dezembro de 2026
-
-O dia inteiro foi de trabalho contínuo: cerca de 16 horas, das 5h da manhã às 22h05, com a Sentinela nascendo às 06h03 e a última fusão às 21h17. O fechamento do dia:
-
-- **579 testes de regressão verdes** no main, mais 73 da fase 2.
-- **Escapes conhecidos: zero.** O benchmark sintético fecha com 0 escapes em 58 ataques e 1 alarme falso declarado em 18.
-- **Alarme falso reduzido à noite:** nas 94 formas legítimas do revisor, as barradas por engano caíram de 43 para 6 entre o código das 17h48 e o fechamento, sem abrir escape novo. As rodadas da noite abriram as portas da data completa, do link exato, da âncora derivada, dos planos em forma fechada e do futuro simples em primeira pessoa, cada uma fechando a porta para a pressuposição de ação anterior, inclusive na forma com "re".
-- **O relatório semanal ganhou a contagem certa de esgotamento:** o relatório contava a partir da quarta tentativa e a Sentinela bloqueia na terceira; corrigido no PR #27, com o motivo do bloqueio gravado no log.
-- **A verificação final é o uso real:** a Sentinela audita as respostas da IA que a chama, e o relatório semanal mostra quantas auditorias rodaram. Num aplicativo sem portão obrigatório, a cobertura depende de a IA chamar a Sentinela; o relatório torna isso visível.
-
-## Por que existe
+## A ideia
 
 Agentes de IA erram de três jeitos caros:
 
@@ -73,8 +23,19 @@ Agentes de IA erram de três jeitos caros:
 
 A Sentinela nasceu de erros reais de um assistente pessoal. Cada erro corrigido pelo dono virou regra e teste.
 
+Um auditor independente para respostas de agentes de IA. Antes de uma resposta com números, datas, preços, links, listas ou anúncio de ação chegar ao usuário, a Sentinela confere o rascunho contra regras fixas e devolve **OK**, **RETRY**, **BLOQUEADO** ou **NÃO VERIFICADO**.
+
+*In English:* an independent, dependency-free Python auditor that checks an AI agent's draft answer against declared evidence and authorizations before it reaches the user. It catches unsupported numbers, wrong list sizes, actions taken without an order, stale evidence used as current, broken links and inflated certainty.
+
+<!-- IMAGEM: demonstração de uso, 960 de largura, até 15 s. Quando criar: ![demo](docs/demo.gif) -->
+
 ## Instalação
 
+```
+pip install auditoria-sentinela
+```
+
+Ou pelo código:
 Não há dependências. Basta Python 3.10 ou mais novo.
 
 ```bash
@@ -103,6 +64,37 @@ resultado = auditar(pacote)        # pacote é um dict, mesmo formato do JSON
 if resultado["estado"] != "OK":
     print(resultado["texto"])      # motivo, trecho e correção necessária
 ```
+
+## Arquitetura
+
+<!-- IMAGEM opcional da arquitetura, 1600 x 900, no lugar do desenho abaixo -->
+
+```mermaid
+flowchart LR
+  A[Agente de IA] -->|rascunho e provas| P[Pacote de auditoria]
+  P --> S{Sentinela: regras fixas}
+  S -->|OK| U[Resposta chega ao usuário]
+  S -->|RETRY, até 3 vezes| A
+  S -->|BLOQUEADO ou NÃO VERIFICADO| N[Não sai como comprovado]
+```
+
+## Para que ela serve, e para que não serve
+
+A Sentinela confere **texto**: se cada número, data, preço, link e ação da resposta tem prova declarada. Ela **não executa nem julga código de programa**. Uma função certa e uma errada, sem evidência, recebem o mesmo veredito. Para código, a prova é teste rodando; a Sentinela entra depois, para conferir o relatório.
+
+## Estado do projeto
+
+| | |
+|---|---|
+| **Implementado** | versão 2.3 (`SENTINELA-2.3`), auditor em Python puro, testes de regressão: <!--testes-->579/579<!--/testes--> aprovados (contagem gerada pela execução); fase 2 com livro assinado, recibo, leituras e artefato relido; servidor MCP com resposta fechada por padrão |
+| **Desenhado** | versão 3.0, aprovada pelo dono em 2026-12-17: [SENTINELA-3.0.md](SENTINELA-3.0.md) |
+| **Implantação** | peças da 3.0 entrando por PR, com ataque cruzado antes de cada fusão; fase 1 (medição) em andamento; versão 2.3.0 publicada no [PyPI](https://pypi.org/project/auditoria-sentinela/) |
+
+Desenho não é implementação: cada peça da 3.0 só conta como implementada depois de fundida na main com CI verde.
+
+Os testes rodam a cada mudança no código. Quando o dono dá o start, uma prova datada fica publicada neste repositório: [última prova](https://github.com/gazzire/auditoria-sentinela/blob/prova-semanal/provas/ULTIMA.md). Se algo quebrar, a prova diz FALHOU em público.
+
+Como foi construída, com os números do primeiro dia: [como nasceu](docs/como-nasceu.md).
 
 ## O pacote de auditoria
 
